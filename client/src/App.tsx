@@ -64,6 +64,7 @@ import AddStaffSuccessPage from '@/pages/add-staff-success'
 import EmploymentAssignmentsPage from '@/pages/employment-assignments'
 import ClassesManagementPage from '@/pages/classes-management'
 import ClassStreamConfigurationPage from '@/pages/class-stream-configuration'
+import StudentDirectoryPage from '@/pages/student-directory'
 
 // ============================================================================
 // PROTECTED ROUTE COMPONENT
@@ -433,6 +434,14 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <ClassStreamConfigurationPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/student-directory"
+        element={
+          <ProtectedRoute>
+            <StudentDirectoryPage />
           </ProtectedRoute>
         }
       />

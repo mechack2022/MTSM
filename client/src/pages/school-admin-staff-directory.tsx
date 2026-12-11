@@ -12,6 +12,8 @@
 // ============================================================================
 
 import { useState, useMemo } from 'react'
+import { CodeSetSelect } from '@/components/code-sets/CodeSetField'
+import { useCodeSetOptions } from '@/hooks/use-application-code-sets'
 import { useNavigate } from 'react-router-dom'
 import { PageHeader, Sidebar } from '@/components/layout'
 import { useStaff } from '@/hooks/use-staff'
@@ -27,12 +29,13 @@ const getSectionFromSchoolSection = (schoolSection: string): string[] => {
   return [sectionMap[schoolSection] || 'Whole School', 'Whole School']
 }
 
-const mapStaffToUIFormat = (staff: Staff) => ({
+const mapStaffToUIFormat = (staff: Staff, departmentLabel: (code: string) => string) => ({
   id: staff.id,
   staffNumber: staff.staffNumber,
   name: staff.fullName,
   role: staff.primaryRoleDisplay,
-  department: staff.department ? staff.department.replace(/_/g, ' ') : 'General',
+  departmentCode: staff.department ?? '',
+  department: staff.department ? departmentLabel(staff.department) : 'General',
   trcn: staff.trcnLicenseNumber || 'N/A',
   email: staff.email,
   phone: staff.phone || 'N/A',
@@ -172,6 +175,9 @@ export default function SchoolAdminStaffDirectoryPage() {
   const navigate = useNavigate()
   const [selectedScope, setSelectedScope] = useState('Whole School')
   const [selectedStatus, setSelectedStatus] = useState('All')
+  const [departmentFilter, setDepartmentFilter] = useState('')
+  // Department labels come from the tenant's STAFF_DEPARTMENT code set (retired values included)
+  const { data: departments } = useCodeSetOptions('STAFF_DEPARTMENT', { includeRetired: true })
 
   // Fetch real staff data
   const { data: realStaffData, isLoading } = useStaff()
@@ -180,15 +186,17 @@ export default function SchoolAdminStaffDirectoryPage() {
   const ALL_STAFF = useMemo(() => {
     // If data is defined (even if empty array), use real data
     if (realStaffData !== undefined) {
-      return realStaffData.map(mapStaffToUIFormat)
+      const labels = new Map((departments?.options ?? []).map((o) => [o.code, o.label]))
+      const departmentLabel = (code: string) => labels.get(code) ?? code.replace(/_/g, ' ')
+      return realStaffData.map((s) => mapStaffToUIFormat(s, departmentLabel))
     }
     // Only use mock data if loading or data hasn't loaded yet
     return []
-  }, [realStaffData])
+  }, [realStaffData, departments])
 
   // Filter staff based on selected scope
   const filteredStaff = ALL_STAFF.filter((staff) => {
-    return staff.sections.includes(selectedScope)
+    return staff.sections.includes(selectedScope) && (!departmentFilter || staff.departmentCode === departmentFilter)
   })
 
   // Calculate filtered statistics
@@ -357,16 +365,17 @@ export default function SchoolAdminStaffDirectoryPage() {
                         />
                       </div>
                       <div className="flex items-center gap-2 w-full sm:w-auto">
-                        <select className="px-3 py-2 bg-white border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 flex-1 sm:flex-none">
-                          <option>All Departments</option>
-                          <option>Science & STEM</option>
-                          <option>Humanities & Arts</option>
-                          <option>Mathematics</option>
-                          <option>Languages</option>
-                          <option>Administration</option>
-                        </select>
+                        <CodeSetSelect
+                          codeSet="STAFF_DEPARTMENT"
+                          value={departmentFilter}
+                          onChange={setDepartmentFilter}
+                          placeholder="All Departments"
+                          aria-label="Filter by department"
+                          className="px-3 py-2 bg-white border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 flex-1 sm:flex-none"
+                        />
                         <select className="px-3 py-2 bg-white border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 flex-1 sm:flex-none">
                           <option>All Types</option>
+                          {/* TODO: staff records have no category yet; options mirror the STAFF_CATEGORY code set */}
                           <option>Teaching</option>
                           <option>Administrative</option>
                           <option>Support</option>

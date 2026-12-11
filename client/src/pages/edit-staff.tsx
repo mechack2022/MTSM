@@ -13,6 +13,7 @@ import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useStaffById, useUpdateStaff } from '@/hooks/use-staff'
 import toast from 'react-hot-toast'
+import { CodeSetLabel, CodeSetSelect } from '@/components/code-sets/CodeSetField'
 
 export default function EditStaffPage() {
   const navigate = useNavigate()
@@ -252,7 +253,7 @@ export default function EditStaffPage() {
                     </span>
                   </div>
                   <p className="text-sm text-[var(--md-sys-color-on-surface-variant,#44474e)]">
-                    Staff Number: {staffData.staffNumber} · {staffData.department ? staffData.department.replace(/_/g, ' ') : 'General'}
+                    Staff Number: {staffData.staffNumber} · <CodeSetLabel codeSet="STAFF_DEPARTMENT" value={staffData.department} fallback="General" />
                   </p>
                 </div>
                 <div className="flex gap-2">
@@ -370,15 +371,18 @@ export default function EditStaffPage() {
                         Gender
                       </label>
                       {isEditing ? (
-                        <select
-                          defaultValue={staffData.gender}
+                        <CodeSetSelect
+                          codeSet="GENDER"
+                          name="gender"
+                          defaultValue={staffData.gender ?? ''}
+                          includeRetired
+                          placeholder="Select gender"
                           className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-                        >
-                          <option value="Male">Male</option>
-                          <option value="Female">Female</option>
-                        </select>
+                        />
                       ) : (
-                        <p className="text-sm font-medium text-gray-900">{staffData.gender}</p>
+                        <p className="text-sm font-medium text-gray-900">
+                          <CodeSetLabel codeSet="GENDER" value={staffData.gender} />
+                        </p>
                       )}
                     </div>
 
@@ -390,7 +394,9 @@ export default function EditStaffPage() {
                         {staffData.nextOfKin?.name || 'Not provided'}
                       </p>
                       {staffData.nextOfKin?.relationship && (
-                        <p className="text-xs text-gray-600">{staffData.nextOfKin.relationship}</p>
+                        <p className="text-xs text-gray-600">
+                          <CodeSetLabel codeSet="RELATIONSHIP" value={staffData.nextOfKin.relationship} />
+                        </p>
                       )}
                     </div>
 
@@ -425,7 +431,7 @@ export default function EditStaffPage() {
                         Department
                       </label>
                       <p className="text-sm font-medium text-gray-900">
-                        {staffData.department ? staffData.department.replace(/_/g, ' ') : 'General'}
+                        <CodeSetLabel codeSet="STAFF_DEPARTMENT" value={staffData.department} fallback="General" />
                       </p>
                     </div>
                     <div>
@@ -447,7 +453,7 @@ export default function EditStaffPage() {
                         Employment Type
                       </label>
                       <p className="text-sm font-medium text-gray-900">
-                        {staffData.employmentType ? staffData.employmentType.replace('_', ' ') : 'Full Time'}
+                        <CodeSetLabel codeSet="EMPLOYMENT_TYPE" value={staffData.employmentType} fallback="Full Time" />
                       </p>
                     </div>
                   </div>

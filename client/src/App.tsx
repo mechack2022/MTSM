@@ -47,7 +47,6 @@ import AuditLogsPage from '@/pages/audit-logs'
 import GeneralSettingsPage from '@/pages/general-settings'
 import CampusArchitecturePage from '@/pages/campus-architecture'
 import PrincipalsRegistrarsPage from '@/pages/principals-registrars'
-import CodeSetsPage from '@/pages/code-sets'
 import SchoolsPage from '@/pages/schools'
 import AttendancePage from '@/pages/attendance'
 import LearnersPage from '@/pages/learners'
@@ -65,6 +64,23 @@ import EmploymentAssignmentsPage from '@/pages/employment-assignments'
 import ClassesManagementPage from '@/pages/classes-management'
 import ClassStreamConfigurationPage from '@/pages/class-stream-configuration'
 import StudentDirectoryPage from '@/pages/student-directory'
+import AdmissionsEnrollmentPage from '@/pages/admissions-enrollment'
+import EnrollStudentPage from '@/pages/enroll-student'
+import AcademicRecordsGradesPage from '@/pages/academic-records-grades'
+import StudentAttendancePage from '@/pages/student-attendance'
+import ClassesSectionsPage from '@/pages/classes-sections'
+import DocumentsIdsPage from '@/pages/documents-ids'
+import DisciplineBehaviorPage from '@/pages/discipline-behavior'
+import ImportExportPage from '@/pages/import-export'
+import TenantConfigOverviewPage from '@/pages/tenant-config-overview'
+import TenantConfigAcademicCalendarPage from '@/pages/tenant-config-academic-calendar'
+import TenantConfigCodeSetsPage from '@/pages/tenant-config-code-sets'
+import TenantConfigSubjectsPage from '@/pages/tenant-config-subjects'
+import TenantConfigSportsHousesPage from '@/pages/tenant-config-sports-houses'
+import TenantConfigFeeTemplatesPage from '@/pages/tenant-config-fee-templates'
+import TenantConfigGeneralDefaultsPage from '@/pages/tenant-config-general-defaults'
+import SchoolSettingsPage from '@/pages/school-settings'
+import { usePrefetchCodeSetBundle } from '@/hooks/use-application-code-sets'
 
 // ============================================================================
 // PROTECTED ROUTE COMPONENT
@@ -103,7 +119,18 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   }
 
   console.log('✅ ProtectedRoute: AUTHENTICATED as', user.fullName, 'role:', user.roleName)
-  return <>{children}</>
+  return (
+    <>
+      <CodeSetBundlePrefetch />
+      {children}
+    </>
+  )
+}
+
+/** Loads all application code sets once after sign-in (one request, cached + offline). */
+function CodeSetBundlePrefetch() {
+  usePrefetchCodeSetBundle()
+  return null
 }
 
 // ============================================================================
@@ -310,10 +337,67 @@ function AppRoutes() {
         }
       />
       <Route
-        path="/code-sets"
+        path="/tenant-config/overview"
         element={
           <ProtectedRoute>
-            <CodeSetsPage />
+            <TenantConfigOverviewPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/tenant-config/academic-calendar"
+        element={
+          <ProtectedRoute>
+            <TenantConfigAcademicCalendarPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/tenant-config/code-sets"
+        element={
+          <ProtectedRoute>
+            <TenantConfigCodeSetsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/tenant-config/subjects"
+        element={
+          <ProtectedRoute>
+            <TenantConfigSubjectsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/tenant-config/sports-houses"
+        element={
+          <ProtectedRoute>
+            <TenantConfigSportsHousesPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/tenant-config/fee-templates"
+        element={
+          <ProtectedRoute>
+            <TenantConfigFeeTemplatesPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/tenant-config/general-defaults"
+        element={
+          <ProtectedRoute>
+            <TenantConfigGeneralDefaultsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route path="/school-settings" element={<Navigate to="/school-settings/academic-calendar" replace />} />
+      <Route
+        path="/school-settings/:module"
+        element={
+          <ProtectedRoute>
+            <SchoolSettingsPage />
           </ProtectedRoute>
         }
       />
@@ -442,6 +526,70 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <StudentDirectoryPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admissions-enrollment"
+        element={
+          <ProtectedRoute>
+            <AdmissionsEnrollmentPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/enroll-student"
+        element={
+          <ProtectedRoute>
+            <EnrollStudentPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/academic-records-grades"
+        element={
+          <ProtectedRoute>
+            <AcademicRecordsGradesPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/student-attendance"
+        element={
+          <ProtectedRoute>
+            <StudentAttendancePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/classes-sections"
+        element={
+          <ProtectedRoute>
+            <ClassesSectionsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/documents-ids"
+        element={
+          <ProtectedRoute>
+            <DocumentsIdsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/discipline-behavior"
+        element={
+          <ProtectedRoute>
+            <DisciplineBehaviorPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/import-export"
+        element={
+          <ProtectedRoute>
+            <ImportExportPage />
           </ProtectedRoute>
         }
       />

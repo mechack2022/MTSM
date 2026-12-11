@@ -1,7 +1,5 @@
 package com.school.attendance.user.dto;
 
-import com.school.attendance.user.entity.Department;
-import com.school.attendance.user.entity.HighestQualification;
 import com.school.attendance.user.entity.NextOfKin;
 import com.school.attendance.user.entity.SchoolSection;
 import com.school.attendance.user.entity.StaffRole;
@@ -35,9 +33,9 @@ public class StaffResponse {
     private StaffRole primaryRole;
     private String primaryRoleDisplay;
 
-    private Department department;
+    private String department;
 
-    private HighestQualification highestQualification;
+    private String highestQualification;
 
     private String trcnLicenseNumber;
     private Boolean trcnVerified;

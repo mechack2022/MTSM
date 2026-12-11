@@ -143,12 +143,6 @@ export const queryKeys = {
     detail: (id: string) => ['schools', id] as const,
   },
 
-  // Code Sets
-  codeSets: {
-    all: ['code-sets'] as const,
-    byGroup: (group: string) => ['code-sets', group] as const,
-  },
-
   // Learners
   learners: {
     all: ['learners'] as const,

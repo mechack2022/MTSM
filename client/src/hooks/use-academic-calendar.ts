@@ -1,0 +1,128 @@
+// ============================================================================
+// ACADEMIC CALENDAR — hooks for /api/v1/academic-calendar
+// ============================================================================
+// Reads: any signed-in user (tenant from the token). Writes: tenant admin.
+// Every write refreshes the session list, the summary and the affected session.
+// ============================================================================
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import api from '@/lib/api-client'
+import type {
+  AcademicSession,
+  CalendarHoliday,
+  CalendarSummary,
+  HolidayInput,
+  SessionInput,
+  SessionStatus,
+} from '@/types'
+
+const BASE = '/academic-calendar'
+
+export const calendarKeys = {
+  all: ['academic-calendar'] as const,
+  summary: () => [...calendarKeys.all, 'summary'] as const,
+  sessions: (status?: SessionStatus) => [...calendarKeys.all, 'sessions', status ?? 'all'] as const,
+  session: (id: string) => [...calendarKeys.all, 'session', id] as const,
+  holidays: (sessionId: string) => [...calendarKeys.all, 'holidays', sessionId] as const,
+}
+
+// ----------------------------------------------------------------------------
+// Queries
+// ----------------------------------------------------------------------------
+
+/** Current session + term, e.g. for the header ("2024/2025 Session • Term 2 Active"). */
+export function useCalendarSummary() {
+  return useQuery({
+    queryKey: calendarKeys.summary(),
+    queryFn: async () => (await api.get<CalendarSummary>(`${BASE}/summary`)).data,
+    staleTime: 5 * 60 * 1000,
+  })
+}
+
+/** All sessions (newest first), optionally filtered by status. */
+export function useAcademicSessions(status?: SessionStatus) {
+  return useQuery({
+    queryKey: calendarKeys.sessions(status),
+    queryFn: async () =>
+      (await api.get<AcademicSession[]>(`${BASE}/sessions`, { params: status ? { status } : undefined })).data,
+    staleTime: 60 * 1000,
+  })
+}
+
+export function useAcademicSession(id: string | null) {
+  return useQuery({
+    queryKey: calendarKeys.session(id ?? ''),
+    queryFn: async () => (await api.get<AcademicSession>(`${BASE}/sessions/${id}`)).data,
+    enabled: !!id,
+  })
+}
+
+export function useSessionHolidays(sessionId: string | null) {
+  return useQuery({
+    queryKey: calendarKeys.holidays(sessionId ?? ''),
+    queryFn: async () => (await api.get<CalendarHoliday[]>(`${BASE}/sessions/${sessionId}/holidays`)).data,
+    enabled: !!sessionId,
+  })
+}
+
+// ----------------------------------------------------------------------------
+// Mutations
+// ----------------------------------------------------------------------------
+
+/** Session writes can change several sessions (activation archives another), so refresh the lot. */
+function useCalendarMutation<TVars, TResult>(fn: (vars: TVars) => Promise<TResult>) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: calendarKeys.all }),
+  })
+}
+
+export const useCreateSession = () =>
+  useCalendarMutation(async (input: SessionInput) => (await api.post<AcademicSession>(`${BASE}/sessions`, input)).data)
+
+/** Replaces details and terms. */
+export const useUpdateSession = () =>
+  useCalendarMutation(
+    async ({ id, input }: { id: string; input: SessionInput }) =>
+      (await api.put<AcademicSession>(`${BASE}/sessions/${id}`, input)).data
+  )
+
+/** Set as current; the previous current session is archived. */
+export const useActivateSession = () =>
+  useCalendarMutation(async (id: string) => (await api.post<AcademicSession>(`${BASE}/sessions/${id}/activate`)).data)
+
+export const useArchiveSession = () =>
+  useCalendarMutation(async (id: string) => (await api.post<AcademicSession>(`${BASE}/sessions/${id}/archive`)).data)
+
+/** Only sessions that were never current. */
+export const useDeleteSession = () =>
+  useCalendarMutation(async (id: string) => {
+    await api.delete(`${BASE}/sessions/${id}`)
+    return id
+  })
+
+export const useAddHoliday = () =>
+  useCalendarMutation(
+    async ({ sessionId, input }: { sessionId: string; input: HolidayInput }) =>
+      (await api.post<CalendarHoliday>(`${BASE}/sessions/${sessionId}/holidays`, input)).data
+  )
+
+export const useUpdateHoliday = () =>
+  useCalendarMutation(
+    async ({ sessionId, holidayId, input }: { sessionId: string; holidayId: string; input: HolidayInput }) =>
+      (await api.put<CalendarHoliday>(`${BASE}/sessions/${sessionId}/holidays/${holidayId}`, input)).data
+  )
+
+export const useDeleteHoliday = () =>
+  useCalendarMutation(async ({ sessionId, holidayId }: { sessionId: string; holidayId: string }) => {
+    await api.delete(`${BASE}/sessions/${sessionId}/holidays/${holidayId}`)
+    return holidayId
+  })
+
+/** Adds missing Nigerian public holidays to the session. Safe to repeat. */
+export const useGenerateStatutoryHolidays = () =>
+  useCalendarMutation(
+    async (sessionId: string) =>
+      (await api.post<CalendarHoliday[]>(`${BASE}/sessions/${sessionId}/holidays/statutory`)).data
+  )

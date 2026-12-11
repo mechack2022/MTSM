@@ -5,24 +5,6 @@ export enum SchoolSection {
   SENIOR_SECONDARY = 'SENIOR_SECONDARY',
 }
 
-export enum Department {
-  SCIENCES_AND_STEM = 'SCIENCES_AND_STEM',
-  HUMANITIES_AND_LANGUAGES = 'HUMANITIES_AND_LANGUAGES',
-  PRIMARY_HOMEROOM = 'PRIMARY_HOMEROOM',
-  EYFS_AND_CRECHE = 'EYFS_AND_CRECHE',
-  ADMINISTRATION_AND_OPERATIONS = 'ADMINISTRATION_AND_OPERATIONS',
-}
-
-export enum HighestQualification {
-  NCE = 'NCE',
-  B_ED = 'B_ED',
-  B_SC_PGDE = 'B_SC_PGDE',
-  M_ED_M_SC = 'M_ED_M_SC',
-  PGDE = 'PGDE',
-  REGISTERED_NURSE = 'REGISTERED_NURSE',
-  OND_HND_GENERAL = 'OND_HND_GENERAL',
-}
-
 export enum StaffRole {
   PRINCIPAL = 'PRINCIPAL',
   VICE_PRINCIPAL = 'VICE_PRINCIPAL',
@@ -107,8 +89,10 @@ export interface Staff {
   schoolSectionDisplay: string
   primaryRole: StaffRole
   primaryRoleDisplay: string
-  department: Department | null
-  highestQualification: HighestQualification | null
+  /** STAFF_DEPARTMENT code set code */
+  department: string | null
+  /** QUALIFICATION code set code */
+  highestQualification: string | null
   trcnLicenseNumber: string | null
   trcnVerified: boolean
   dateOfBirth: string | null
@@ -137,13 +121,17 @@ export interface CreateStaffRequest {
   phone?: string
   schoolSection: SchoolSection
   primaryRole: StaffRole
-  department?: Department
-  highestQualification?: HighestQualification
+  /** STAFF_DEPARTMENT code set code */
+  department?: string
+  /** QUALIFICATION code set code */
+  highestQualification?: string
   trcnLicenseNumber?: string
   dateOfBirth?: string
-  gender?: 'MALE' | 'FEMALE' | 'OTHER'
+  /** GENDER code set code */
+  gender?: string
   nextOfKin?: NextOfKin
-  employmentType: 'FULL_TIME' | 'PART_TIME' | 'CONTRACT' | 'TEMPORARY'
+  /** EMPLOYMENT_TYPE code set code */
+  employmentType: string
   employmentStatus: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'TERMINATED' | 'ON_LEAVE'
   sendInvitationEmail?: boolean
 }
@@ -155,14 +143,18 @@ export interface UpdateStaffRequest {
   phone?: string
   schoolSection?: SchoolSection
   primaryRole?: StaffRole
-  department?: Department
-  highestQualification?: HighestQualification
+  /** STAFF_DEPARTMENT code set code */
+  department?: string
+  /** QUALIFICATION code set code */
+  highestQualification?: string
   trcnLicenseNumber?: string
   trcnVerified?: boolean
   dateOfBirth?: string
-  gender?: 'MALE' | 'FEMALE' | 'OTHER'
+  /** GENDER code set code */
+  gender?: string
   nextOfKin?: NextOfKin
-  employmentType?: 'FULL_TIME' | 'PART_TIME' | 'CONTRACT' | 'TEMPORARY'
+  /** EMPLOYMENT_TYPE code set code */
+  employmentType?: string
   employmentStatus?: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'TERMINATED' | 'ON_LEAVE'
 }
 
@@ -173,31 +165,6 @@ export const SCHOOL_SECTION_LABELS: Record<SchoolSection, string> = {
   [SchoolSection.SENIOR_SECONDARY]: 'Senior Secondary',
 }
 
-export const DEPARTMENT_LABELS: Record<Department, string> = {
-  [Department.SCIENCES_AND_STEM]: 'Sciences & STEM',
-  [Department.HUMANITIES_AND_LANGUAGES]: 'Humanities & Languages',
-  [Department.PRIMARY_HOMEROOM]: 'Primary Homeroom',
-  [Department.EYFS_AND_CRECHE]: 'EYFS & Crèche',
-  [Department.ADMINISTRATION_AND_OPERATIONS]: 'Administration & Operations',
-}
-
-export const HIGHEST_QUALIFICATION_LABELS: Record<HighestQualification, string> = {
-  [HighestQualification.NCE]: 'NCE (National Certificate in Education)',
-  [HighestQualification.B_ED]: 'B.Ed (Bachelor of Education)',
-  [HighestQualification.B_SC_PGDE]: 'B.Sc / B.A + PGDE',
-  [HighestQualification.M_ED_M_SC]: 'M.Ed / M.Sc',
-  [HighestQualification.PGDE]: 'PGDE',
-  [HighestQualification.REGISTERED_NURSE]: 'Registered Nurse (RN / RM)',
-  [HighestQualification.OND_HND_GENERAL]: 'OND / HND / General',
-}
-
-export const EMPLOYMENT_TYPE_LABELS = {
-  FULL_TIME: 'Full Time',
-  PART_TIME: 'Part Time',
-  CONTRACT: 'Contract',
-  TEMPORARY: 'Temporary',
-}
-
 export const EMPLOYMENT_STATUS_LABELS = {
   ACTIVE: 'Active',
   INACTIVE: 'Inactive',
@@ -206,8 +173,3 @@ export const EMPLOYMENT_STATUS_LABELS = {
   ON_LEAVE: 'On Leave',
 }
 
-export const GENDER_LABELS = {
-  MALE: 'Male',
-  FEMALE: 'Female',
-  OTHER: 'Other',
-}

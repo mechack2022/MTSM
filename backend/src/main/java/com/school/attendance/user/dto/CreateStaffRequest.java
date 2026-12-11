@@ -1,8 +1,6 @@
 package com.school.attendance.user.dto;
 
 import com.school.attendance.common.validation.AgeRange;
-import com.school.attendance.user.entity.Department;
-import com.school.attendance.user.entity.HighestQualification;
 import com.school.attendance.user.entity.NextOfKin;
 import com.school.attendance.user.entity.SchoolSection;
 import com.school.attendance.user.entity.StaffRole;
@@ -36,9 +34,13 @@ public class CreateStaffRequest {
     @NotNull(message = "Primary role is required")
     private StaffRole primaryRole;
 
-    private Department department;
+    /** STAFF_DEPARTMENT code set code. */
+    @Pattern(regexp = "^[A-Z][A-Z0-9_]{0,39}$", message = "Department must be a code set code (UPPER_SNAKE_CASE)")
+    private String department;
 
-    private HighestQualification highestQualification;
+    /** QUALIFICATION code set code. */
+    @Pattern(regexp = "^[A-Z][A-Z0-9_]{0,39}$", message = "Qualification must be a code set code (UPPER_SNAKE_CASE)")
+    private String highestQualification;
 
     private String trcnLicenseNumber;
 
@@ -46,14 +48,15 @@ public class CreateStaffRequest {
     @AgeRange(min = 18, max = 70, message = "Staff member must be between 18 and 70 years old")
     private LocalDate dateOfBirth;
 
-    @Pattern(regexp = "^(MALE|FEMALE|OTHER)$", message = "Gender must be MALE, FEMALE, or OTHER")
+    /** GENDER code set code. */
+    @Pattern(regexp = "^[A-Z][A-Z0-9_]{0,39}$", message = "Gender must be a code set code (UPPER_SNAKE_CASE)")
     private String gender;
 
     private NextOfKin nextOfKin;
 
     @NotBlank(message = "Employment type is required")
-    @Pattern(regexp = "^(FULL_TIME|PART_TIME|CONTRACT|TEMPORARY)$",
-             message = "Employment type must be FULL_TIME, PART_TIME, CONTRACT, or TEMPORARY")
+    /** EMPLOYMENT_TYPE code set code. */
+    @Pattern(regexp = "^[A-Z][A-Z0-9_]{0,39}$", message = "Employment type must be a code set code (UPPER_SNAKE_CASE)")
     private String employmentType;
 
     @NotBlank(message = "Employment status is required")

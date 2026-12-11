@@ -63,13 +63,13 @@ public class Staff {
     @Column(name = "primary_role", nullable = false, length = 100)
     private StaffRole primaryRole;
 
-    @Enumerated(EnumType.STRING)
+    /** Code from the tenant's STAFF_DEPARTMENT code set. */
     @Column(name = "department", length = 100)
-    private Department department;
+    private String department;
 
-    @Enumerated(EnumType.STRING)
+    /** Code from the tenant's QUALIFICATION code set. */
     @Column(name = "highest_qualification", length = 100)
-    private HighestQualification highestQualification;
+    private String highestQualification;
 
     @Column(name = "trcn_license_number", length = 50)
     private String trcnLicenseNumber;

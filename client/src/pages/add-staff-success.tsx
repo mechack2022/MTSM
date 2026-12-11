@@ -9,6 +9,7 @@
 // ============================================================================
 
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { CodeSetLabel } from '@/components/code-sets/CodeSetField'
 
 export default function AddStaffSuccessPage() {
   const navigate = useNavigate()
@@ -85,7 +86,7 @@ export default function AddStaffSuccessPage() {
                   </div>
                   <div>
                     <p className="text-xs font-semibold text-gray-600 uppercase mb-0.5">Department</p>
-                    <p className="text-sm font-bold text-gray-900">{staffData.department}</p>
+                    <p className="text-sm font-bold text-gray-900"><CodeSetLabel codeSet="STAFF_DEPARTMENT" value={staffData.department} /></p>
                   </div>
                   <div>
                     <p className="text-xs font-semibold text-gray-600 uppercase mb-0.5">School Section</p>

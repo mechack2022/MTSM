@@ -12,7 +12,8 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { PageHeader, Sidebar } from '@/components/layout'
 import { useRolesForSection, useCreateStaff } from '@/hooks/use-staff'
-import { Department, DEPARTMENT_LABELS, HighestQualification, HIGHEST_QUALIFICATION_LABELS, type SchoolSection, type StaffRole, type CreateStaffRequest } from '@/types/staff'
+import { type SchoolSection, type StaffRole, type CreateStaffRequest } from '@/types/staff'
+import { CodeSetSelect } from '@/components/code-sets/CodeSetField'
 
 export default function AddStaffPage() {
   const navigate = useNavigate()
@@ -62,7 +63,7 @@ export default function AddStaffPage() {
       lastName: formData.get('last-name') as string,
       phone: formData.get('phone-whatsapp') as string || undefined,
       dateOfBirth: formData.get('dob') as string || undefined,
-      gender: (formData.get('gender') as 'MALE' | 'FEMALE' | 'OTHER') || undefined,
+      gender: (formData.get('gender') as string) || undefined,
 
       // Next of Kin
       nextOfKin: (formData.get('nok-name') || formData.get('nok-phone') || formData.get('nok-relationship')) ? {
@@ -74,14 +75,14 @@ export default function AddStaffPage() {
       // Role & Assignment
       schoolSection: selectedSection,
       primaryRole: formData.get('primary-role') as StaffRole,
-      department: formData.get('department') as Department || undefined,
+      department: (formData.get('department') as string) || undefined,
 
       // Professional Credentials
       trcnLicenseNumber: formData.get('trcn-number') as string || undefined,
-      highestQualification: formData.get('highest-qual') as HighestQualification || undefined,
+      highestQualification: (formData.get('highest-qual') as string) || undefined,
 
       // Employment
-      employmentType: (formData.get('emp-type') as 'FULL_TIME' | 'PART_TIME' | 'CONTRACT' | 'TEMPORARY') || 'FULL_TIME',
+      employmentType: (formData.get('emp-type') as string) || 'FULL_TIME',
       employmentStatus: 'ACTIVE',
 
       // System settings
@@ -257,18 +258,14 @@ export default function AddStaffPage() {
                         <label className="text-xs font-semibold text-[var(--md-sys-color-on-surface,#131b2e)] flex items-center gap-1" htmlFor="gender">
                           Gender <span className="text-[var(--md-sys-color-error,#ba1a1a)]">*</span>
                         </label>
-                        <select
-                          className="w-full px-4 py-2.5 rounded-lg bg-[var(--md-sys-color-surface-container-low,#f2f3ff)] text-[var(--md-sys-color-on-surface,#131b2e)] text-sm focus:outline-none focus:bg-white focus:ring-2 focus:ring-[var(--md-sys-color-primary,#004ac6)] transition-all"
+                        <CodeSetSelect
+                          codeSet="GENDER"
                           id="gender"
                           name="gender"
                           required
-                          defaultValue=""
-                        >
-                          <option value="" disabled>Select gender</option>
-                          <option value="MALE">Male</option>
-                          <option value="FEMALE">Female</option>
-                          <option value="OTHER">Other</option>
-                        </select>
+                          placeholder="Select gender"
+                          className="w-full px-4 py-2.5 rounded-lg bg-[var(--md-sys-color-surface-container-low,#f2f3ff)] text-[var(--md-sys-color-on-surface,#131b2e)] text-sm focus:outline-none focus:bg-white focus:ring-2 focus:ring-[var(--md-sys-color-primary,#004ac6)] transition-all"
+                        />
                       </div>
 
                       <div className="space-y-1.5">
@@ -356,20 +353,13 @@ export default function AddStaffPage() {
                           <span>Relationship</span>
                           <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant,#434655)]">Optional</span>
                         </label>
-                        <select
-                          className="w-full px-4 py-2.5 rounded-lg bg-[var(--md-sys-color-surface-container-low,#f2f3ff)] text-[var(--md-sys-color-on-surface,#131b2e)] text-sm focus:outline-none focus:bg-white focus:ring-2 focus:ring-[var(--md-sys-color-primary,#004ac6)] transition-all"
+                        <CodeSetSelect
+                          codeSet="RELATIONSHIP"
                           id="nok-relationship"
                           name="nok-relationship"
-                          defaultValue=""
-                        >
-                          <option value="">Select relationship</option>
-                          <option value="Spouse">Spouse</option>
-                          <option value="Parent">Parent</option>
-                          <option value="Sibling">Sibling</option>
-                          <option value="Child">Child</option>
-                          <option value="Friend">Friend</option>
-                          <option value="Other">Other</option>
-                        </select>
+                          placeholder="Select relationship"
+                          className="w-full px-4 py-2.5 rounded-lg bg-[var(--md-sys-color-surface-container-low,#f2f3ff)] text-[var(--md-sys-color-on-surface,#131b2e)] text-sm focus:outline-none focus:bg-white focus:ring-2 focus:ring-[var(--md-sys-color-primary,#004ac6)] transition-all"
+                        />
                       </div>
                     </div>
                   </section>
@@ -465,20 +455,14 @@ export default function AddStaffPage() {
                         <label className="text-xs font-semibold text-[var(--md-sys-color-on-surface,#131b2e)] flex items-center gap-1" htmlFor="department">
                           Department <span className="text-[var(--md-sys-color-error,#ba1a1a)]">*</span>
                         </label>
-                        <select
-                          className="w-full px-4 py-2.5 rounded-lg bg-[var(--md-sys-color-surface-container-low,#f2f3ff)] text-[var(--md-sys-color-on-surface,#131b2e)] text-sm focus:outline-none focus:bg-white focus:ring-2 focus:ring-[var(--md-sys-color-primary,#004ac6)] transition-all"
+                        <CodeSetSelect
+                          codeSet="STAFF_DEPARTMENT"
                           id="department"
                           name="department"
                           required
-                          defaultValue=""
-                        >
-                          <option value="" disabled>Assign faculty department</option>
-                          {Object.entries(Department).map(([key, value]) => (
-                            <option key={value} value={value}>
-                              {DEPARTMENT_LABELS[value as Department]}
-                            </option>
-                          ))}
-                        </select>
+                          placeholder="Assign faculty department"
+                          className="w-full px-4 py-2.5 rounded-lg bg-[var(--md-sys-color-surface-container-low,#f2f3ff)] text-[var(--md-sys-color-on-surface,#131b2e)] text-sm focus:outline-none focus:bg-white focus:ring-2 focus:ring-[var(--md-sys-color-primary,#004ac6)] transition-all"
+                        />
                       </div>
                     </div>
                   </section>
@@ -523,38 +507,29 @@ export default function AddStaffPage() {
                         <label className="text-xs font-semibold text-[var(--md-sys-color-on-surface,#131b2e)] flex items-center gap-1" htmlFor="highest-qual">
                           Highest Qualification <span className="text-[var(--md-sys-color-error,#ba1a1a)]">*</span>
                         </label>
-                        <select
-                          className="w-full px-4 py-2.5 rounded-lg bg-[var(--md-sys-color-surface-container-low,#f2f3ff)] text-[var(--md-sys-color-on-surface,#131b2e)] text-sm focus:outline-none focus:bg-white focus:ring-2 focus:ring-[var(--md-sys-color-primary,#004ac6)] transition-all"
+                        <CodeSetSelect
+                          codeSet="QUALIFICATION"
                           id="highest-qual"
                           name="highest-qual"
                           required
-                          defaultValue=""
-                        >
-                          <option value="" disabled>Select qualification</option>
-                          {Object.entries(HighestQualification).map(([key, value]) => (
-                            <option key={value} value={value}>
-                              {HIGHEST_QUALIFICATION_LABELS[value as HighestQualification]}
-                            </option>
-                          ))}
-                        </select>
+                          placeholder="Select qualification"
+                          className="w-full px-4 py-2.5 rounded-lg bg-[var(--md-sys-color-surface-container-low,#f2f3ff)] text-[var(--md-sys-color-on-surface,#131b2e)] text-sm focus:outline-none focus:bg-white focus:ring-2 focus:ring-[var(--md-sys-color-primary,#004ac6)] transition-all"
+                        />
                       </div>
 
                       <div className="space-y-1.5">
                         <label className="text-xs font-semibold text-[var(--md-sys-color-on-surface,#131b2e)] flex items-center gap-1" htmlFor="emp-type">
                           Employment Type <span className="text-[var(--md-sys-color-error,#ba1a1a)]">*</span>
                         </label>
-                        <select
-                          className="w-full px-4 py-2.5 rounded-lg bg-[var(--md-sys-color-surface-container-low,#f2f3ff)] text-[var(--md-sys-color-on-surface,#131b2e)] text-sm focus:outline-none focus:bg-white focus:ring-2 focus:ring-[var(--md-sys-color-primary,#004ac6)] transition-all"
+                        <CodeSetSelect
+                          codeSet="EMPLOYMENT_TYPE"
                           id="emp-type"
                           name="emp-type"
                           required
                           defaultValue="FULL_TIME"
-                        >
-                          <option value="FULL_TIME">Full-time Regular</option>
-                          <option value="PART_TIME">Part-time Specialist</option>
-                          <option value="CONTRACT">Fixed-Term Contract</option>
-                          <option value="TEMPORARY">Temporary</option>
-                        </select>
+                          placeholder="Select employment type"
+                          className="w-full px-4 py-2.5 rounded-lg bg-[var(--md-sys-color-surface-container-low,#f2f3ff)] text-[var(--md-sys-color-on-surface,#131b2e)] text-sm focus:outline-none focus:bg-white focus:ring-2 focus:ring-[var(--md-sys-color-primary,#004ac6)] transition-all"
+                        />
                       </div>
                     </div>
                   </section>

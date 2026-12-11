@@ -13,7 +13,10 @@ export * from './use-tenant-dashboard'
 export * from './use-schools'
 
 // Code Sets
-export * from './use-code-sets'
+export * from './use-application-code-sets'
+
+// Academic calendar
+export * from './use-academic-calendar'
 
 // Learners
 export * from './use-learners'

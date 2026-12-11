@@ -7,7 +7,8 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '@/store'
-import { useTenantDashboard, useCodeSets } from '@/hooks'
+import { useTenantDashboard } from '@/hooks'
+import { useReferenceData } from '@/hooks/use-locations'
 import toast from 'react-hot-toast'
 import api from '@/lib/api-client'
 
@@ -22,7 +23,7 @@ export default function UpdateSchoolPage() {
   const { data: dashboard, isLoading } = useTenantDashboard()
 
   // Fetch code sets
-  const { data: codeSets } = useCodeSets()
+  const { data: codeSets } = useReferenceData()
 
   // Find the specific school from dashboard
   const school = useMemo(() => {

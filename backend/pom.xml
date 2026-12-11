@@ -80,6 +80,12 @@
 
         <!-- CSV Processing -->
         <dependency>
+            <!-- Excel (.xlsx) import/export for application code sets -->
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>5.2.5</version>
+        </dependency>
+        <dependency>
             <groupId>com.opencsv</groupId>
             <artifactId>opencsv</artifactId>
             <version>5.9</version>

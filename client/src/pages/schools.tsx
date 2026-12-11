@@ -11,8 +11,6 @@ import {
   useSchools,
   useCreateSchool,
   useUpdateSchool,
-  useAcademicYears,
-  useAcademicTerms,
   useAllTenants,
 } from '@/hooks'
 import { useAuth } from '@/store'
@@ -76,8 +74,10 @@ export default function SchoolsPage() {
   const { data: tenants } = useAllTenants()
 
   // For update form: load academic years/terms from the school's tenant
-  const { data: academicYears } = useAcademicYears(false, editingSchool?.tenantId)
-  const { data: academicTerms } = useAcademicTerms(false, editingSchool?.tenantId)
+  // TODO: source sessions and terms from the Academic Calendar module once its API exists.
+  // (They used to come from the legacy /code-sets endpoint, which never existed on the backend.)
+  const academicYears: { id: string; displayName: string }[] = []
+  const academicTerms: { id: string; displayName: string }[] = []
 
   // Mutations
   const createSchool = useCreateSchool()

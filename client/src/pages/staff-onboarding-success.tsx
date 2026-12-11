@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
+import { CodeSetLabel } from '@/components/code-sets/CodeSetField'
 
 interface StaffData {
   fullName: string
@@ -25,7 +26,7 @@ export default function StaffOnboardingSuccess() {
     email: 'o.adeleke@crownjewel.edu.ng',
     phone: '803 123 4567',
     designation: 'Senior Mathematics Teacher',
-    department: 'Mathematics & Sciences',
+    department: 'MATHEMATICS',
     staffId: 'CJ-STF-051',
     classes: ['SSS 1A', 'SSS 2B'],
     weeklyPeriods: 18,
@@ -252,7 +253,7 @@ export default function StaffOnboardingSuccess() {
                       <span className="text-lg font-bold text-gray-900">{staffData.fullName}</span>
                       <span className="text-xs text-gray-600 flex items-center gap-1">
                         <span className="w-2 h-2 rounded-full bg-blue-600 inline-block"></span>
-                        Academic Staff • {staffData.department}
+                        Academic Staff • <CodeSetLabel codeSet="STAFF_DEPARTMENT" value={staffData.department} />
                       </span>
                     </div>
                     <div className="bg-white p-4 rounded-lg flex flex-col gap-2 shadow-sm">

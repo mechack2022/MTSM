@@ -1,5 +1,6 @@
 package com.school.attendance.user.service;
 
+import com.school.attendance.codeset.service.CodeSetLookupService;
 import com.school.attendance.common.exception.DuplicateResourceException;
 import com.school.attendance.common.exception.ResourceNotFoundException;
 import com.school.attendance.common.util.PasswordGenerator;
@@ -35,6 +36,7 @@ public class StaffService {
     private final StaffRepository staffRepository;
     private final UserRepository userRepository;
     private final SchoolRepository schoolRepository;
+    private final CodeSetLookupService codeSetLookupService;
     private final EmailService emailService;
     private final KeycloakUserService keycloakUserService;
 
@@ -56,6 +58,10 @@ public class StaffService {
                     request.getSchoolSection().getDisplayName())
             );
         }
+
+        validateCodeSetFields(schoolId, request.getGender(), request.getDepartment(),
+                request.getHighestQualification(), request.getEmploymentType(),
+                request.getNextOfKin() != null ? request.getNextOfKin().getRelationship() : null);
 
         String staffNumber = generateStaffNumber(schoolId, request.getSchoolSection());
 
@@ -219,6 +225,16 @@ public class StaffService {
             if (request.getSchoolSection() != null) staff.setSchoolSection(request.getSchoolSection());
             if (request.getPrimaryRole() != null) staff.setPrimaryRole(request.getPrimaryRole());
         }
+
+        // Only re-validate code set fields that actually change, so records holding a
+        // since-retired value can still be saved
+        validateCodeSetFields(staff.getSchoolId(),
+                changed(request.getGender(), staff.getGender()),
+                changed(request.getDepartment(), staff.getDepartment()),
+                changed(request.getHighestQualification(), staff.getHighestQualification()),
+                changed(request.getEmploymentType(), staff.getEmploymentType()),
+                request.getNextOfKin() == null ? null : changed(request.getNextOfKin().getRelationship(),
+                        staff.getNextOfKin() == null ? null : staff.getNextOfKin().getRelationship()));
 
         if (request.getDepartment() != null) staff.setDepartment(request.getDepartment());
         if (request.getHighestQualification() != null) staff.setHighestQualification(request.getHighestQualification());
@@ -426,5 +442,23 @@ public class StaffService {
                 .createdBy(staff.getCreatedBy())
                 .updatedBy(staff.getUpdatedBy())
                 .build();
+    }
+
+    // =========================================================================
+    // Application code set validation
+    // =========================================================================
+
+    /** Validates code-set-backed staff fields against the tenant's published code sets. */
+    private void validateCodeSetFields(UUID schoolId, String gender, String department, String qualification,
+                                       String employmentType, String nokRelationship) {
+        codeSetLookupService.requireValidCode("GENDER", gender, schoolId, "Gender");
+        codeSetLookupService.requireValidCode("STAFF_DEPARTMENT", department, schoolId, "Department");
+        codeSetLookupService.requireValidCode("QUALIFICATION", qualification, schoolId, "Qualification");
+        codeSetLookupService.requireValidCode("EMPLOYMENT_TYPE", employmentType, schoolId, "Employment type");
+        codeSetLookupService.requireValidCode("RELATIONSHIP", nokRelationship, schoolId, "Next of kin relationship");
+    }
+
+    private static String changed(String requested, String current) {
+        return requested != null && !requested.equals(current) ? requested : null;
     }
 }

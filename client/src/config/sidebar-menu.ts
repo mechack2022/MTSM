@@ -1,0 +1,316 @@
+// ============================================================================
+// SIDEBAR MENU CONFIGURATION
+// ============================================================================
+// Single source of truth for all sidebar menu items with role-based access
+// ============================================================================
+
+export type AccessScope = 'SYSTEM' | 'TENANT' | 'ASSIGNED_SCHOOLS' | 'OWN'
+
+// Icon type - stores the icon name which will be rendered by the component
+export type IconName =
+  | 'dashboard'
+  | 'schools'
+  | 'staff'
+  | 'students'
+  | 'classes'
+  | 'attendance'
+  | 'billing'
+  | 'auditLogs'
+  | 'settings'
+  | 'calendar'
+  | 'database'
+  | 'book'
+  | 'house'
+  | 'money'
+  | 'clipboard'
+  | 'userAdd'
+  | 'checkCircle'
+  | 'userGroup'
+  | 'document'
+  | 'upload'
+  | 'warning'
+  | 'academicRecords'
+
+export interface MenuItem {
+  id: string
+  label: string
+  icon: IconName  // Icon name that will be rendered by the component
+  path?: string
+
+  // Role-based access control
+  roles?: string[] // If specified, only these roles can see this item
+  accessScopes?: AccessScope[] // If specified, only these scopes can see this item
+  requirePlatformAdmin?: boolean // If true, only platform admins can see this
+
+  // Submenu
+  children?: MenuItem[]
+
+  // UI behavior
+  collapsible?: boolean // Can this menu be collapsed?
+  defaultOpen?: boolean // Should it be open by default?
+  badge?: string | number // Optional badge (e.g., notification count)
+}
+
+// ============================================================================
+// MENU CONFIGURATION
+// ============================================================================
+
+export const SIDEBAR_MENU: MenuItem[] = [
+  // ========== DASHBOARD ==========
+  {
+    id: 'dashboard',
+    label: 'Dashboard',
+    icon: 'dashboard',
+    path: '/school-admin-dashboard',
+    accessScopes: ['ASSIGNED_SCHOOLS'],
+  },
+
+  // ========== TENANT ADMIN DASHBOARD ==========
+  {
+    id: 'tenant-dashboard',
+    label: 'Dashboard',
+    icon: 'dashboard',
+    path: '/tenant-admin-dashboard',
+    accessScopes: ['TENANT'],
+  },
+
+  // ========== MY SCHOOLS / CAMPUSES (Tenant Admin only) ==========
+  {
+    id: 'my-schools',
+    label: 'My Schools / Campuses',
+    icon: 'schools',
+    path: '/tenant-admin/my-schools-campuses',
+    accessScopes: ['TENANT'],
+  },
+
+  // ========== STAFF MANAGEMENT ==========
+  {
+    id: 'staff-management',
+    label: 'Staff Management',
+    icon: 'staff',
+    collapsible: true,
+    accessScopes: ['ASSIGNED_SCHOOLS'],
+    children: [
+      {
+        id: 'staff-directory',
+        label: 'Staff Directory',
+        icon: 'staff',
+        path: '/staff-directory',
+      },
+      {
+        id: 'add-staff',
+        label: 'Add Staff',
+        icon: 'userAdd',
+        path: '/add-staff',
+      },
+      {
+        id: 'staff-onboarding',
+        label: 'Staff Onboarding',
+        icon: 'checkCircle',
+        path: '/staff-onboarding',
+      },
+      {
+        id: 'employment-assignments',
+        label: 'Employment & Assignments',
+        icon: 'userGroup',
+        path: '/employment-assignments',
+      },
+      {
+        id: 'staff-attendance-leave',
+        label: 'Staff Attendance & Leave',
+        icon: 'calendar',
+        path: '/staff-attendance-leave',
+      },
+    ],
+  },
+
+  // ========== STAFF & APPOINTEES (Tenant Admin) ==========
+  {
+    id: 'staff-appointees',
+    label: 'Staff & Appointees',
+    icon: 'staff',
+    path: '/tenant-admin/staff-appointees',
+    accessScopes: ['TENANT'],
+  },
+
+  // ========== CLASSES, STREAMS & ARMS ==========
+  {
+    id: 'classes-management',
+    label: 'Classes, Streams & Arms',
+    icon: 'classes',
+    path: '/classes-management',
+    accessScopes: ['ASSIGNED_SCHOOLS'],
+  },
+
+  // ========== STUDENT MANAGEMENT ==========
+  {
+    id: 'student-management',
+    label: 'Student Management',
+    icon: 'students',
+    collapsible: true,
+    accessScopes: ['ASSIGNED_SCHOOLS'],
+    children: [
+      {
+        id: 'student-directory',
+        label: 'Student Directory / Profiles',
+        icon: 'students',
+        path: '/student-directory',
+      },
+      {
+        id: 'admissions-enrollment',
+        label: 'Admissions & Enrollment',
+        icon: 'userAdd',
+        path: '/admissions-enrollment',
+      },
+      {
+        id: 'student-attendance',
+        label: 'Attendance',
+        icon: 'attendance',
+        path: '/student-attendance',
+      },
+      {
+        id: 'classes-sections',
+        label: 'Classes & Sections',
+        icon: 'classes',
+        path: '/classes-sections',
+      },
+      {
+        id: 'academic-records-grades',
+        label: 'Academic Records / Grades',
+        icon: 'academicRecords',
+        path: '/academic-records-grades',
+      },
+      {
+        id: 'discipline-behavior',
+        label: 'Discipline & Behavior',
+        icon: 'warning',
+        path: '/discipline-behavior',
+      },
+      {
+        id: 'documents-ids',
+        label: 'Documents & IDs',
+        icon: 'document',
+        path: '/documents-ids',
+      },
+      {
+        id: 'import-export',
+        label: 'Import / Export',
+        icon: 'upload',
+        path: '/import-export',
+      },
+    ],
+  },
+
+  // ========== STUDENT DIRECTORY (Tenant Admin) ==========
+  {
+    id: 'student-directory-tenant',
+    label: 'Student Directory',
+    icon: 'students',
+    path: '/tenant-admin/student-directory',
+    accessScopes: ['TENANT'],
+  },
+
+  // ========== TENANT SETTINGS (Tenant Admin only) ==========
+  {
+    id: 'tenant-settings',
+    label: 'Tenant Settings',
+    icon: 'settings',
+    collapsible: true,
+    accessScopes: ['TENANT'],
+    children: [
+      {
+        id: 'tenant-overview',
+        label: 'Overview & Setup Wizard',
+        icon: 'clipboard',
+        path: '/tenant-config/overview',
+      },
+      {
+        id: 'academic-calendar',
+        label: 'Academic Calendar',
+        icon: 'calendar',
+        path: '/tenant-config/academic-calendar',
+      },
+      {
+        id: 'code-sets',
+        label: 'Code Sets Hub',
+        icon: 'database',
+        path: '/tenant-config/code-sets',
+      },
+      {
+        id: 'subjects-catalogue',
+        label: 'Subjects Catalogue',
+        icon: 'book',
+        path: '/tenant-config/subjects',
+      },
+      {
+        id: 'sports-houses',
+        label: 'Sports Houses',
+        icon: 'house',
+        path: '/tenant-config/sports-houses',
+      },
+      {
+        id: 'fee-templates',
+        label: 'Fee Templates',
+        icon: 'money',
+        path: '/tenant-config/fee-templates',
+      },
+      {
+        id: 'general-defaults',
+        label: 'General Defaults',
+        icon: 'settings',
+        path: '/tenant-config/general-defaults',
+      },
+    ],
+  },
+
+  // ========== SCHOOL SETTINGS (School Admin: inherited tenant config) ==========
+  {
+    id: 'school-settings',
+    label: 'School Settings',
+    icon: 'settings',
+    collapsible: true,
+    accessScopes: ['ASSIGNED_SCHOOLS'],
+    children: [
+      { id: 'school-academic-calendar', label: 'Academic Calendar', icon: 'calendar', path: '/school-settings/academic-calendar' },
+      { id: 'school-code-sets', label: 'Code Sets', icon: 'database', path: '/school-settings/code-sets' },
+      { id: 'school-subjects', label: 'Subjects Catalogue', icon: 'book', path: '/school-settings/subjects' },
+      { id: 'school-sports-houses', label: 'Sports Houses', icon: 'house', path: '/school-settings/sports-houses' },
+      { id: 'school-fee-templates', label: 'Fee Templates', icon: 'money', path: '/school-settings/fee-templates' },
+      { id: 'school-general-defaults', label: 'General Defaults', icon: 'settings', path: '/school-settings/general-defaults' },
+    ],
+  },
+
+  // ========== DAILY ATTENDANCE ==========
+  {
+    id: 'daily-attendance',
+    label: 'Daily Attendance',
+    icon: 'attendance',
+    path: '/daily-attendance',
+    accessScopes: ['ASSIGNED_SCHOOLS'],
+  },
+
+  // ========== BILLING & PLAN QUOTA (Tenant Admin) ==========
+  {
+    id: 'billing',
+    label: 'Billing & Plan Quota',
+    icon: 'billing',
+    path: '/tenant-admin/billing',
+    accessScopes: ['TENANT'],
+  },
+
+  // ========== AUDIT LOGS ==========
+  {
+    id: 'audit-logs-school',
+    label: 'Audit Logs',
+    icon: 'auditLogs',
+    path: '/audit-logs',
+    accessScopes: ['ASSIGNED_SCHOOLS'],
+  },
+  {
+    id: 'audit-logs-tenant',
+    label: 'Audit Logs',
+    icon: 'auditLogs',
+    path: '/tenant-admin/audit-logs',
+    accessScopes: ['TENANT'],
+  },
+]

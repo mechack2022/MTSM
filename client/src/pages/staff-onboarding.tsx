@@ -1,13 +1,16 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { CodeSetRadioGroup, CodeSetSelect } from '@/components/code-sets/CodeSetField'
 
 interface StaffFormData {
   fullName: string
   email: string
   phone: string
-  gender: 'male' | 'female'
+  /** GENDER code set code */
+  gender: string
   resumptionDate: string
   category: 'academic' | 'administrative' | 'support'
+  /** STAFF_DEPARTMENT code set code */
   department: string
   designation: string
   trcn: string
@@ -24,10 +27,10 @@ export default function StaffOnboarding() {
     fullName: 'Mr. Olumide Adeleke',
     email: 'o.adeleke@crownjewel.edu.ng',
     phone: '803 123 4567',
-    gender: 'male',
+    gender: 'MALE',
     resumptionDate: '15 Jan 2026',
     category: 'academic',
-    department: 'Mathematics & Sciences',
+    department: 'MATHEMATICS',
     designation: 'Senior Mathematics Teacher',
     trcn: 'TRCN/LA/2024/99120',
     primarySubject: 'Further Mathematics & General Mathematics',
@@ -395,44 +398,22 @@ export default function StaffOnboarding() {
                     {/* Gender */}
                     <div className="flex flex-col gap-1.5">
                       <label className="text-xs font-bold text-gray-900">Gender</label>
-                      <div className="grid grid-cols-2 gap-2">
-                        <label className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg cursor-pointer transition-all ${
-                          formData.gender === 'male'
-                            ? 'bg-blue-600 text-white shadow-sm'
-                            : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
-                        }`}>
-                          <input
-                            className="hidden"
-                            type="radio"
-                            name="gender"
-                            value="male"
-                            checked={formData.gender === 'male'}
-                            onChange={(e) => setFormData({ ...formData, gender: e.target.value as 'male' | 'female' })}
-                          />
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                          </svg>
-                          <span className="text-xs font-bold">Male</span>
-                        </label>
-                        <label className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg cursor-pointer transition-all ${
-                          formData.gender === 'female'
-                            ? 'bg-blue-600 text-white shadow-sm'
-                            : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
-                        }`}>
-                          <input
-                            className="hidden"
-                            type="radio"
-                            name="gender"
-                            value="female"
-                            checked={formData.gender === 'female'}
-                            onChange={(e) => setFormData({ ...formData, gender: e.target.value as 'male' | 'female' })}
-                          />
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                          </svg>
-                          <span className="text-xs font-bold">Female</span>
-                        </label>
-                      </div>
+                      <CodeSetRadioGroup
+                        codeSet="GENDER"
+                        name="gender"
+                        value={formData.gender}
+                        onChange={(gender) => setFormData({ ...formData, gender })}
+                        className="grid grid-cols-2 gap-2"
+                        renderOption={(o, selected) => (
+                          <span
+                            className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg transition-all text-xs font-bold ${
+                              selected ? 'bg-blue-600 text-white shadow-sm' : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
+                            }`}
+                          >
+                            {o.label}
+                          </span>
+                        )}
+                      />
                     </div>
 
                     {/* Resumption Date */}
@@ -513,17 +494,13 @@ export default function StaffOnboarding() {
                     <div className="flex flex-col gap-1.5">
                       <label className="text-xs font-bold text-gray-900">Department</label>
                       <div className="relative">
-                        <select
-                          className="w-full bg-gray-50 text-gray-900 text-sm rounded-lg pl-4 pr-10 py-2.5 outline-none appearance-none focus:bg-gray-100 focus:ring-2 focus:ring-blue-500/20 transition-all cursor-pointer"
+                        <CodeSetSelect
+                          codeSet="STAFF_DEPARTMENT"
                           value={formData.department}
-                          onChange={(e) => setFormData({ ...formData, department: e.target.value })}
-                        >
-                          <option>Mathematics & Sciences</option>
-                          <option>Languages & Literature</option>
-                          <option>Humanities & Social Studies</option>
-                          <option>Commercial Studies & Economics</option>
-                          <option>Vocational & Creative Arts</option>
-                        </select>
+                          onChange={(department) => setFormData({ ...formData, department })}
+                          placeholder="Select department"
+                          className="w-full bg-gray-50 text-gray-900 text-sm rounded-lg pl-4 pr-10 py-2.5 outline-none appearance-none focus:bg-gray-100 focus:ring-2 focus:ring-blue-500/20 transition-all cursor-pointer"
+                        />
                         <svg className="w-5 h-5 absolute right-3 top-2.5 text-gray-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                         </svg>

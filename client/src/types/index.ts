@@ -162,31 +162,6 @@ export interface User {
   updatedAt: string
 }
 
-export interface CodeSet {
-  id: string
-  codeSetGroup: string
-  code: string
-  displayName: string
-  description: string | null
-  attributes: Record<string, any> | null
-  sortOrder: number
-  isActive: boolean
-  createdAt: string
-  createdBy: string | null
-}
-
-export type CodeSetGroup =
-  | 'GRADE_LEVEL'
-  | 'ATTENDANCE_STATUS'
-  | 'ABSENCE_REASON'
-  | 'ACADEMIC_YEAR'
-  | 'ACADEMIC_TERM'
-  | 'GENDER'
-  | 'RELIGION'
-  | 'NATIONALITY'
-  | 'BLOOD_GROUP'
-  | 'STUDENT_NUMBER_PATTERN'
-
 export interface Learner {
   id: string
   tenantId: string
@@ -495,3 +470,5 @@ export interface AttendanceFormData {
 
 export * from './staff'
 export * from './class-arm'
+export * from './code-set'
+export * from './academic-calendar'

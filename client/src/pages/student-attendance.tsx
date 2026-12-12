@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useCurrentSchool } from '@/hooks/use-schools'
 import { useAuth } from '@/store'
 import { Sidebar } from '@/components/layout/Sidebar'
+import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
 // Dummy attendance records
 const dummyAttendanceRecords = [
@@ -145,7 +146,7 @@ export default function StudentAttendancePage() {
               <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
-              <span>2024/2025 Session • Term 2 (Week 6)</span>
+              <span><CurrentSessionText format="{session} Session • {term} ({week})" /></span>
             </div>
           </div>
 

@@ -72,15 +72,15 @@ public class CodeSetLookupService {
     // =========================================================================
 
     /**
-     * Cheap fingerprint of everything the bundle would contain: only the code set
-     * rows are read (no values), so a "has anything changed?" check costs one
-     * small query. Any value change bumps its set's revision, so it is covered.
+     * Cheap fingerprint of everything the bundle would contain: the code set rows plus
+     * one aggregate hash over the values (no value rows are loaded). Covers changes
+     * that don't bump a set's revision too, e.g. values edited directly in the DB.
      */
     @Transactional(readOnly = true)
     public String bundleVersion(UUID requestedSchoolId) {
         UUID tenantId = requireTenant();
         UUID schoolId = resolveSchool(tenantId, requestedSchoolId);
-        return fingerprint(tenantId, schoolId, publishedSets(tenantId));
+        return fingerprint(tenantId, schoolId, publishedSets(tenantId), codeValueRepository.contentHashForTenant(tenantId));
     }
 
     @Transactional(readOnly = true)
@@ -89,7 +89,7 @@ public class CodeSetLookupService {
         UUID schoolId = resolveSchool(tenantId, requestedSchoolId);
         List<CodeSet> sets = publishedSets(tenantId);
         return CodeSetBundleResponse.builder()
-                .version(fingerprint(tenantId, schoolId, sets))
+                .version(fingerprint(tenantId, schoolId, sets, codeValueRepository.contentHashForTenant(tenantId)))
                 .schoolId(schoolId)
                 .generatedAt(LocalDateTime.now())
                 // Retired values included so existing records can still show their labels
@@ -101,8 +101,9 @@ public class CodeSetLookupService {
         return codeSetRepository.findByTenantIdAndStatusAndDeletedAtIsNull(tenantId, CodeSetStatus.PUBLISHED);
     }
 
-    private static String fingerprint(UUID tenantId, UUID schoolId, List<CodeSet> sets) {
-        StringBuilder sb = new StringBuilder("v1|").append(tenantId).append('|').append(schoolId).append('|');
+    private static String fingerprint(UUID tenantId, UUID schoolId, List<CodeSet> sets, String valuesHash) {
+        StringBuilder sb = new StringBuilder("v2|").append(tenantId).append('|').append(schoolId).append('|')
+                .append(valuesHash).append('|');
         sets.stream()
                 .sorted(Comparator.comparing(CodeSet::getCode))
                 .forEach(s -> sb.append(s.getCode()).append(':').append(s.getRevision()).append(';'));

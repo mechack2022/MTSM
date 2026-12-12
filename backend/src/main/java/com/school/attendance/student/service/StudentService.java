@@ -1,0 +1,660 @@
+package com.school.attendance.student.service;
+
+import com.school.attendance.academiccalendar.entity.AcademicSession;
+import com.school.attendance.academiccalendar.entity.AcademicTerm;
+import com.school.attendance.academiccalendar.entity.SessionStatus;
+import com.school.attendance.academiccalendar.repository.AcademicSessionRepository;
+import com.school.attendance.academiccalendar.repository.AcademicTermRepository;
+import com.school.attendance.classmanagement.entity.ClassArm;
+import com.school.attendance.classmanagement.repository.ClassArmRepository;
+import com.school.attendance.codeset.service.CodeSetLookupService;
+import com.school.attendance.common.exception.BusinessException;
+import com.school.attendance.common.exception.DuplicateResourceException;
+import com.school.attendance.common.exception.ResourceNotFoundException;
+import com.school.attendance.common.util.PhoneNumberValidator;
+import com.school.attendance.school.entity.School;
+import com.school.attendance.school.enums.EducationalTier;
+import com.school.attendance.school.repository.SchoolRepository;
+import com.school.attendance.storage.service.ImageCategory;
+import com.school.attendance.storage.service.StorageService;
+import com.school.attendance.student.dto.EnrollStudentRequest;
+import com.school.attendance.student.dto.StudentActionRequests;
+import com.school.attendance.student.dto.StudentHistoryResponse;
+import com.school.attendance.student.dto.StudentResponse.GuardianSummary;
+import com.school.attendance.student.dto.UpdateStudentRequest;
+import com.school.attendance.student.entity.StudentGuardian;
+import com.school.attendance.student.entity.StudentHistory;
+import com.school.attendance.student.repository.StudentGuardianRepository;
+import com.school.attendance.student.repository.StudentHistoryRepository;
+import com.school.attendance.student.service.StudentHistoryRecorder.Changes;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.security.access.AccessDeniedException;
+import com.school.attendance.student.dto.StudentResponse;
+import com.school.attendance.student.entity.Student;
+import com.school.attendance.student.repository.StudentRepository;
+import com.school.attendance.user.entity.SchoolSection;
+import com.school.attendance.user.entity.User;
+import com.school.attendance.user.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.time.Year;
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class StudentService {
+
+    private final StudentRepository studentRepository;
+    private final SchoolRepository schoolRepository;
+    private final ClassArmRepository classArmRepository;
+    private final AcademicSessionRepository sessionRepository;
+    private final AcademicTermRepository termRepository;
+    private final CodeSetLookupService codeSetLookupService;
+    private final GuardianAccountService guardianAccountService;
+    private final UserRepository userRepository;
+    private final StorageService storageService;
+    private final StudentGuardianRepository linkRepository;
+    private final StudentGuardianService guardianService;
+    private final GuardianAccessService guardianAccessService;
+    private final StudentHistoryRecorder history;
+    private final StudentHistoryRepository historyRepository;
+    private final ObjectProvider<StudentDependencyCheck> dependencyChecks;
+
+    /**
+     * Enrolls a learner into a class arm and links (or creates) the primary guardian's
+     * login account. Everything is validated before any account is created.
+     */
+    @Transactional
+    public StudentResponse enroll(UUID schoolId, UUID tenantId, Actor actor, EnrollStudentRequest request) {
+        UUID createdBy = actor.userId();
+        School school = schoolRepository.findById(schoolId)
+                .filter(s -> tenantId.equals(s.getTenantId()))
+                .orElseThrow(() -> new ResourceNotFoundException("School not found"));
+
+        SchoolSection section = request.getSchoolSection();
+        if (!school.getEducationalTiers().contains(EducationalTier.valueOf(section.name()))) {
+            throw new BusinessException(school.getName() + " does not offer the " + section.getDisplayName() + " tier.");
+        }
+
+        // ---- Academic placement
+        AcademicSession session = sessionRepository.findByIdAndTenantId(request.getAcademicSessionId(), tenantId)
+                .filter(s -> s.getSchoolId() == null || s.getSchoolId().equals(schoolId))
+                .orElseThrow(() -> new BusinessException("Selected academic session was not found."));
+        if (session.getStatus() == SessionStatus.ARCHIVED) {
+            throw new BusinessException("Session " + session.getName() + " is archived. Pick the current or an upcoming session.");
+        }
+        AcademicTerm term = termRepository.findById(request.getAcademicTermId())
+                .filter(t -> t.getSessionId().equals(session.getId()))
+                .orElseThrow(() -> new BusinessException("Selected term does not belong to session " + session.getName() + "."));
+
+        ClassArm arm = classArmRepository.findByIdForUpdate(request.getClassArmId())
+                .filter(a -> a.getSchoolId().equals(schoolId))
+                .orElseThrow(() -> new BusinessException("Selected classroom arm was not found."));
+        if (!Boolean.TRUE.equals(arm.getIsActive())) {
+            throw new BusinessException(arm.getFullName() + " is not active.");
+        }
+        if (arm.getSchoolSection() != section) {
+            throw new BusinessException(arm.getFullName() + " is not a " + section.getDisplayName() + " arm.");
+        }
+        if (arm.getAcademicYearId() != null && !arm.getAcademicYearId().equals(session.getId())) {
+            throw new BusinessException(arm.getFullName() + " belongs to a different academic session.");
+        }
+        if (arm.isFull()) {
+            throw new BusinessException(arm.getFullName() + " is full (" + arm.getCapacity() + "/" + arm.getCapacity() + "). Pick another arm.");
+        }
+
+        // ---- Identity
+        StudentAgePolicy.requireAllowed(section, request.getDateOfBirth());
+        String nin = blankToNull(request.getNin());
+        if (nin != null && studentRepository.existsBySchoolIdAndNinAndDeletedAtIsNull(schoolId, nin)) {
+            throw new DuplicateResourceException("A learner with NIN " + nin + " is already enrolled in this school.");
+        }
+
+        String emergencyPhone = blankToNull(request.getEmergencyContactPhone());
+        if (emergencyPhone != null) {
+            emergencyPhone = PhoneNumberValidator.validateAndFormat(emergencyPhone);
+        }
+        guardianAccountService.normalizePhone(request.getGuardian().getPhone());
+
+        validateCodeSets(schoolId, request);
+
+        String photoKey = blankToNull(request.getPhotoKey());
+        if (photoKey != null) {
+            storageService.requireOwnedObject(photoKey, tenantId, schoolId, ImageCategory.STUDENT_PHOTO);
+        }
+
+        // ---- Guardian account (created last, once everything else is valid)
+        GuardianAccountService.GuardianAccount guardian = guardianAccountService.findOrCreate(
+                tenantId, schoolId, createdBy, request.getGuardian());
+
+        Student student = studentRepository.save(Student.builder()
+                .tenantId(tenantId)
+                .schoolId(schoolId)
+                .admissionNumber(nextAdmissionNumber(school))
+                .schoolSection(section)
+                .classArmId(arm.getId())
+                .academicSessionId(session.getId())
+                .academicTermId(term.getId())
+                .residencyStatus(blankToNull(request.getResidencyStatus()))
+                .transportMode("DAY".equals(request.getResidencyStatus()) ? blankToNull(request.getTransportMode()) : null)
+                .sssDepartment(section == SchoolSection.SENIOR_SECONDARY ? blankToNull(request.getSssDepartment()) : null)
+                .mealPlan(section == SchoolSection.EARLY_YEARS ? blankToNull(request.getMealPlan()) : null)
+                .napSchedule(section == SchoolSection.EARLY_YEARS ? blankToNull(request.getNapSchedule()) : null)
+                .attendanceSchedule(section == SchoolSection.EARLY_YEARS ? blankToNull(request.getAttendanceSchedule()) : null)
+                .firstName(request.getFirstName().trim())
+                .lastName(request.getLastName().trim())
+                .gender(request.getGender())
+                .dateOfBirth(request.getDateOfBirth())
+                .nin(nin)
+                .photoKey(photoKey)
+                .stateOfOriginId(blankToNull(request.getStateOfOriginId()))
+                .lgaId(blankToNull(request.getLgaId()))
+                .bloodGroup(blankToNull(request.getBloodGroup()))
+                .genotype(blankToNull(request.getGenotype()))
+                .religion(blankToNull(request.getReligion()))
+                .nationality(blankToNull(request.getNationality()))
+                .admissionType(blankToNull(request.getAdmissionType()))
+                .guardianUserId(guardian.user().getId())
+                .guardianRelationship(request.getGuardian().getRelationship())
+                .emergencyContactPhone(emergencyPhone)
+                .emergencyContactRelationship(blankToNull(request.getEmergencyContactRelationship()))
+                .residentialAddress(blankToNull(request.getResidentialAddress()))
+                .medicalConditions(listOrEmpty(request.getMedicalConditions()))
+                .allergies(listOrEmpty(request.getAllergies()))
+                .immunizations(section == SchoolSection.EARLY_YEARS ? listOrEmpty(request.getImmunizations()) : new ArrayList<>())
+                .medicalNotes(blankToNull(request.getMedicalNotes()))
+                .createdBy(createdBy)
+                .build());
+
+        arm.setCurrentEnrollment(arm.getCurrentEnrollment() + 1);
+        arm.setUpdatedBy(createdBy);
+        classArmRepository.save(arm);
+
+        school.setCurrentStudents((school.getCurrentStudents() == null ? 0 : school.getCurrentStudents()) + 1);
+        schoolRepository.save(school);
+
+        guardianService.linkOnEnroll(student, guardian.user(), request.getGuardian().getRelationship(), actor);
+        history.record(student, StudentHistory.Action.ENROLLED,
+                "Enrolled into " + arm.getFullName() + " (" + session.getName() + ", " + term.getName() + ")",
+                List.of(), null, actor);
+
+        log.info("Enrolled {} ({}) into {} for school {}", student.getAdmissionNumber(), student.getId(), arm.getFullName(), schoolId);
+        return toResponse(student, arm, guardianService.list(student.getId(), schoolId).stream()
+                .peek(g -> g.setAccountCreated(guardian.created() && g.getUserId().equals(guardian.user().getId())))
+                .filter(g -> g.getUnlinkedAt() == null).toList());
+    }
+
+    /** Learners of the school, newest first. Archived learners only when asked for. */
+    @Transactional(readOnly = true)
+    public List<StudentResponse> list(UUID schoolId, boolean includeArchived) {
+        List<Student> students = includeArchived
+                ? studentRepository.findBySchoolIdAndDeletedAtIsNullOrderByCreatedAtDesc(schoolId)
+                : studentRepository.findBySchoolIdAndStatusAndDeletedAtIsNullOrderByCreatedAtDesc(schoolId, Student.STATUS_ACTIVE);
+        if (students.isEmpty()) return List.of();
+        Set<UUID> ids = students.stream().map(Student::getId).collect(Collectors.toSet());
+        Map<UUID, ClassArm> arms = classArmRepository.findAllById(
+                        students.stream().map(Student::getClassArmId).collect(Collectors.toSet()))
+                .stream().collect(Collectors.toMap(ClassArm::getId, Function.identity()));
+        List<StudentGuardian> links = linkRepository.findActiveByStudentIds(ids);
+        Map<UUID, User> users = userRepository.findAllById(
+                        links.stream().map(StudentGuardian::getGuardianUserId).collect(Collectors.toSet()))
+                .stream().collect(Collectors.toMap(User::getId, Function.identity()));
+        Map<UUID, List<GuardianSummary>> byStudent = links.stream().collect(Collectors.groupingBy(
+                StudentGuardian::getStudentId, LinkedHashMap::new,
+                Collectors.mapping(l -> StudentGuardianService.toSummary(l, users.get(l.getGuardianUserId()), false), Collectors.toList())));
+        return students.stream()
+                .map(s -> toResponse(s, arms.get(s.getClassArmId()), byStudent.getOrDefault(s.getId(), List.of())))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public StudentResponse get(UUID id, UUID schoolId) {
+        Student s = studentRepository.findByIdAndSchoolIdAndDeletedAtIsNull(id, schoolId)
+                .orElseThrow(() -> new ResourceNotFoundException("Student not found with id: " + id));
+        return toResponse(s);
+    }
+
+    @Transactional(readOnly = true)
+    public List<StudentHistoryResponse> history(UUID id, UUID schoolId) {
+        studentRepository.findByIdAndSchoolIdAndDeletedAtIsNull(id, schoolId)
+                .orElseThrow(() -> new ResourceNotFoundException("Student not found with id: " + id));
+        return historyRepository.findByStudentIdOrderByCreatedAtDesc(id).stream().map(StudentHistoryResponse::of).toList();
+    }
+
+    /**
+     * Edits the learner profile. Identity fields (names, date of birth, gender, and
+     * changing or removing an existing NIN) need a School Admin and a reason; everything
+     * locked at admission is not part of the request at all.
+     */
+    @Transactional
+    public StudentResponse update(UUID id, UUID schoolId, UpdateStudentRequest r, Actor actor) {
+        Student s = lockStudent(id, schoolId);
+        requireActive(s, "editing the profile");
+
+        String nin = blankToNull(r.getNin());
+        Changes identity = new Changes()
+                .add("firstName", "First name", s.getFirstName(), r.getFirstName().trim())
+                .add("lastName", "Surname", s.getLastName(), r.getLastName().trim())
+                .add("gender", "Gender", s.getGender(), r.getGender(), "GENDER")
+                .add("dateOfBirth", "Date of birth", s.getDateOfBirth(), r.getDateOfBirth());
+        if (s.getNin() != null && !Objects.equals(s.getNin(), nin)) {
+            identity.add("nin", "NIN", s.getNin(), nin);
+        }
+        if (!identity.isEmpty()) {
+            if (!actor.schoolAdmin()) {
+                throw new AccessDeniedException("Only a School Admin can correct a learner's "
+                        + String.join(", ", identity.labels()).toLowerCase(Locale.ROOT) + ".");
+            }
+            if (blankToNull(r.getReason()) == null) {
+                throw new BusinessException("A reason is required to correct " + String.join(", ", identity.labels()) + ".");
+            }
+        }
+        if (!r.getDateOfBirth().equals(s.getDateOfBirth())) {
+            // Only a changed date is checked, so older records outside the band can still be edited
+            StudentAgePolicy.requireAllowed(s.getSchoolSection(), r.getDateOfBirth());
+        }
+        if (nin != null && !nin.equals(s.getNin())
+                && studentRepository.existsBySchoolIdAndNinAndDeletedAtIsNullAndIdNot(schoolId, nin, s.getId())) {
+            throw new DuplicateResourceException("A learner with NIN " + nin + " is already enrolled in this school.");
+        }
+
+        String emergencyPhone = blankToNull(r.getEmergencyContactPhone());
+        if (emergencyPhone != null) emergencyPhone = PhoneNumberValidator.validateAndFormat(emergencyPhone);
+
+        SchoolSection section = s.getSchoolSection();
+        boolean ey = section == SchoolSection.EARLY_YEARS;
+        String residency = blankToNull(r.getResidencyStatus());
+        String transport = "DAY".equals(residency) ? blankToNull(r.getTransportMode()) : null;
+        String sssDept = section == SchoolSection.SENIOR_SECONDARY ? blankToNull(r.getSssDepartment()) : null;
+        String meal = ey ? blankToNull(r.getMealPlan()) : null;
+        String nap = ey ? blankToNull(r.getNapSchedule()) : null;
+        String schedule = ey ? blankToNull(r.getAttendanceSchedule()) : null;
+        List<String> immunizations = ey ? listOrEmpty(r.getImmunizations()) : new ArrayList<>();
+
+        // Only values that change are checked, so a code the tenant has since retired can stay on the record
+        requireChanged("GENDER", s.getGender(), r.getGender(), schoolId, "Gender");
+        requireChanged("BLOOD_GROUP", s.getBloodGroup(), blankToNull(r.getBloodGroup()), schoolId, "Blood group");
+        requireChanged("GENOTYPE", s.getGenotype(), blankToNull(r.getGenotype()), schoolId, "Genotype");
+        requireChanged("RELIGION", s.getReligion(), blankToNull(r.getReligion()), schoolId, "Religion");
+        requireChanged("NATIONALITY", s.getNationality(), blankToNull(r.getNationality()), schoolId, "Nationality");
+        requireChanged("RESIDENCY_STATUS", s.getResidencyStatus(), residency, schoolId, "Residency status");
+        requireChanged("TRANSPORT_MODE", s.getTransportMode(), transport, schoolId, "Transport mode");
+        requireChanged("SSS_DEPARTMENT", s.getSssDepartment(), sssDept, schoolId, "SSS department");
+        requireChanged("MEAL_PLAN", s.getMealPlan(), meal, schoolId, "Meal plan");
+        requireChanged("NAP_SCHEDULE", s.getNapSchedule(), nap, schoolId, "Nap schedule");
+        requireChanged("ATTENDANCE_SCHEDULE", s.getAttendanceSchedule(), schedule, schoolId, "Attendance schedule");
+        requireChanged("RELATIONSHIP", s.getEmergencyContactRelationship(), blankToNull(r.getEmergencyContactRelationship()),
+                schoolId, "Emergency contact relationship");
+        listOrEmpty(r.getMedicalConditions()).stream().filter(c -> !listOrEmpty(s.getMedicalConditions()).contains(c))
+                .forEach(c -> require("MEDICAL_CONDITION", c, schoolId, "Medical condition"));
+        listOrEmpty(r.getAllergies()).stream().filter(c -> !listOrEmpty(s.getAllergies()).contains(c))
+                .forEach(c -> require("ALLERGY", c, schoolId, "Allergy"));
+        immunizations.stream().filter(c -> !listOrEmpty(s.getImmunizations()).contains(c))
+                .forEach(c -> require("IMMUNIZATION", c, schoolId, "Immunization"));
+
+        String photoKey = blankToNull(r.getPhotoKey());
+        if (photoKey != null && !photoKey.equals(s.getPhotoKey())) {
+            storageService.requireOwnedObject(photoKey, s.getTenantId(), schoolId, ImageCategory.STUDENT_PHOTO);
+        }
+
+        Changes profile = new Changes()
+                .add("photo", "Photo", s.getPhotoKey() == null ? null : "photo", photoKey == null ? null
+                        : (photoKey.equals(s.getPhotoKey()) ? "photo" : "new photo"))
+                .add("stateOfOriginId", "State of origin", s.getStateOfOriginId(), blankToNull(r.getStateOfOriginId()))
+                .add("lgaId", "LGA", s.getLgaId(), blankToNull(r.getLgaId()))
+                .add("nationality", "Nationality", s.getNationality(), blankToNull(r.getNationality()), "NATIONALITY")
+                .add("religion", "Religion", s.getReligion(), blankToNull(r.getReligion()), "RELIGION")
+                .add("bloodGroup", "Blood group", s.getBloodGroup(), blankToNull(r.getBloodGroup()), "BLOOD_GROUP")
+                .add("genotype", "Genotype", s.getGenotype(), blankToNull(r.getGenotype()), "GENOTYPE")
+                .add("residencyStatus", "Residency", s.getResidencyStatus(), residency, "RESIDENCY_STATUS")
+                .add("transportMode", "Transport", s.getTransportMode(), transport, "TRANSPORT_MODE")
+                .add("sssDepartment", "SSS department", s.getSssDepartment(), sssDept, "SSS_DEPARTMENT")
+                .add("mealPlan", "Meal plan", s.getMealPlan(), meal, "MEAL_PLAN")
+                .add("napSchedule", "Nap schedule", s.getNapSchedule(), nap, "NAP_SCHEDULE")
+                .add("attendanceSchedule", "Attendance schedule", s.getAttendanceSchedule(), schedule, "ATTENDANCE_SCHEDULE")
+                .add("emergencyContactPhone", "Emergency phone", s.getEmergencyContactPhone(), emergencyPhone)
+                .add("emergencyContactRelationship", "Emergency contact relationship", s.getEmergencyContactRelationship(),
+                        blankToNull(r.getEmergencyContactRelationship()), "RELATIONSHIP")
+                .add("residentialAddress", "Residential address", s.getResidentialAddress(), blankToNull(r.getResidentialAddress()))
+                .add("medicalConditions", "Medical conditions", s.getMedicalConditions(), listOrEmpty(r.getMedicalConditions()), "MEDICAL_CONDITION")
+                .add("allergies", "Allergies", s.getAllergies(), listOrEmpty(r.getAllergies()), "ALLERGY")
+                .add("immunizations", "Immunizations", s.getImmunizations(), immunizations, "IMMUNIZATION")
+                .add("medicalNotes", "Medical notes", s.getMedicalNotes(), blankToNull(r.getMedicalNotes()));
+        if (s.getNin() == null && nin != null) profile.add("nin", "NIN", null, nin);
+
+        if (identity.isEmpty() && profile.isEmpty()) return toResponse(s);
+
+        s.setFirstName(r.getFirstName().trim());
+        s.setLastName(r.getLastName().trim());
+        s.setGender(r.getGender());
+        s.setDateOfBirth(r.getDateOfBirth());
+        s.setNin(nin);
+        s.setPhotoKey(photoKey);
+        s.setStateOfOriginId(blankToNull(r.getStateOfOriginId()));
+        s.setLgaId(blankToNull(r.getLgaId()));
+        s.setNationality(blankToNull(r.getNationality()));
+        s.setReligion(blankToNull(r.getReligion()));
+        s.setBloodGroup(blankToNull(r.getBloodGroup()));
+        s.setGenotype(blankToNull(r.getGenotype()));
+        s.setResidencyStatus(residency);
+        s.setTransportMode(transport);
+        s.setSssDepartment(sssDept);
+        s.setMealPlan(meal);
+        s.setNapSchedule(nap);
+        s.setAttendanceSchedule(schedule);
+        s.setEmergencyContactPhone(emergencyPhone);
+        s.setEmergencyContactRelationship(blankToNull(r.getEmergencyContactRelationship()));
+        s.setResidentialAddress(blankToNull(r.getResidentialAddress()));
+        s.setMedicalConditions(listOrEmpty(r.getMedicalConditions()));
+        s.setAllergies(listOrEmpty(r.getAllergies()));
+        s.setImmunizations(immunizations);
+        s.setMedicalNotes(blankToNull(r.getMedicalNotes()));
+        s.setUpdatedBy(actor.userId());
+        studentRepository.save(s);
+
+        if (!identity.isEmpty()) {
+            history.record(s, StudentHistory.Action.IDENTITY_CORRECTED,
+                    "Corrected " + String.join(", ", identity.labels()), identity.list(), r.getReason().trim(), actor);
+        }
+        if (!profile.isEmpty()) {
+            history.record(s, StudentHistory.Action.PROFILE_UPDATED,
+                    "Updated " + String.join(", ", profile.labels()), profile.list(), null, actor);
+        }
+        return toResponse(s);
+    }
+
+    /** Moves an active learner to another arm of the same tier and session, keeping seat counts right. */
+    @Transactional
+    public StudentResponse changeClassArm(UUID id, UUID schoolId, StudentActionRequests.ChangeClassArm r, Actor actor) {
+        Student s = lockStudent(id, schoolId);
+        requireActive(s, "changing class");
+        if (r.getClassArmId().equals(s.getClassArmId())) {
+            throw new BusinessException(s.getFullName() + " is already in that arm.");
+        }
+        Map<UUID, ClassArm> locked = lockArms(s.getClassArmId(), r.getClassArmId());
+        ClassArm from = locked.get(s.getClassArmId());
+        ClassArm to = Optional.ofNullable(locked.get(r.getClassArmId()))
+                .filter(a -> a.getSchoolId().equals(schoolId))
+                .orElseThrow(() -> new BusinessException("Selected classroom arm was not found."));
+        requireArmAccepts(to, s.getSchoolSection());
+        if (from != null && from.getAcademicYearId() != null && to.getAcademicYearId() != null
+                && !from.getAcademicYearId().equals(to.getAcademicYearId())) {
+            throw new BusinessException(to.getFullName() + " belongs to a different academic session. Moving between sessions is a promotion.");
+        }
+
+        adjustEnrollment(from, -1, actor);
+        adjustEnrollment(to, +1, actor);
+        s.setClassArmId(to.getId());
+        s.setUpdatedBy(actor.userId());
+        studentRepository.save(s);
+
+        String fromName = from == null ? null : from.getFullName();
+        history.record(s, StudentHistory.Action.CLASS_CHANGED,
+                "Moved from " + (fromName == null ? "previous arm" : fromName) + " to " + to.getFullName(),
+                new Changes().add("classArm", "Class arm", fromName, to.getFullName()).list(),
+                blankToNull(r.getReason()), actor);
+        return toResponse(s);
+    }
+
+    /**
+     * Archives a learner who has left (graduated, transferred, withdrawn ...). The record and
+     * all history are kept; the arm seat is freed and guardians lose portal access unless
+     * they have other active learners in the school.
+     */
+    @Transactional
+    public StudentResponse archive(UUID id, UUID schoolId, StudentActionRequests.Archive r, Actor actor) {
+        Student s = lockStudent(id, schoolId);
+        requireActive(s, "archiving");
+        codeSetLookupService.requireValidCode("EXIT_REASON", r.getReason(), schoolId, "Archive reason");
+
+        adjustEnrollment(lockArms(s.getClassArmId()).get(s.getClassArmId()), -1, actor);
+        adjustSchoolCount(schoolId, -1);
+
+        s.setStatus(Student.STATUS_ARCHIVED);
+        s.setArchiveReason(r.getReason());
+        s.setArchiveNote(blankToNull(r.getNote()));
+        s.setArchivedAt(LocalDateTime.now());
+        s.setArchivedBy(actor.userId());
+        s.setUpdatedBy(actor.userId());
+        studentRepository.save(s);
+
+        history.record(s, StudentHistory.Action.ARCHIVED, "Archived",
+                new Changes().add("status", "Status", Student.STATUS_ACTIVE, Student.STATUS_ARCHIVED)
+                        .add("archiveReason", "Reason", null, r.getReason(), "EXIT_REASON").list(),
+                blankToNull(r.getNote()), actor);
+        syncGuardians(s, actor);
+        return toResponse(s);
+    }
+
+    /** Brings an archived learner back, into the original arm or another one with space. */
+    @Transactional
+    public StudentResponse restore(UUID id, UUID schoolId, StudentActionRequests.Restore r, Actor actor) {
+        Student s = lockStudent(id, schoolId);
+        if (!Student.STATUS_ARCHIVED.equals(s.getStatus())) {
+            throw new BusinessException(s.getFullName() + " is not archived.");
+        }
+        UUID armId = r.getClassArmId() != null ? r.getClassArmId() : s.getClassArmId();
+        ClassArm arm = Optional.ofNullable(lockArms(armId).get(armId))
+                .filter(a -> a.getSchoolId().equals(schoolId))
+                .orElseThrow(() -> new BusinessException("The learner's class arm no longer exists. Choose another arm."));
+        requireArmAccepts(arm, s.getSchoolSection());
+
+        String previousArm = classArmRepository.findById(s.getClassArmId()).map(ClassArm::getFullName).orElse(null);
+        adjustEnrollment(arm, +1, actor);
+        adjustSchoolCount(schoolId, +1);
+
+        s.setStatus(Student.STATUS_ACTIVE);
+        s.setClassArmId(arm.getId());
+        s.setArchiveReason(null);
+        s.setArchiveNote(null);
+        s.setArchivedAt(null);
+        s.setArchivedBy(null);
+        s.setUpdatedBy(actor.userId());
+        studentRepository.save(s);
+
+        history.record(s, StudentHistory.Action.RESTORED, "Restored into " + arm.getFullName(),
+                new Changes().add("status", "Status", Student.STATUS_ARCHIVED, Student.STATUS_ACTIVE)
+                        .add("classArm", "Class arm", previousArm, arm.getFullName()).list(),
+                blankToNull(r.getNote()), actor);
+        syncGuardians(s, actor);
+        return toResponse(s);
+    }
+
+    /**
+     * Removes a learner enrolled by mistake (soft delete). Refused once any module holds
+     * records about the learner: archive them instead.
+     */
+    @Transactional
+    public void delete(UUID id, UUID schoolId, StudentActionRequests.Delete r, Actor actor) {
+        Student s = lockStudent(id, schoolId);
+        List<String> records = dependencyChecks.orderedStream()
+                .map(c -> c.existingRecords(s)).flatMap(Optional::stream).toList();
+        if (!records.isEmpty()) {
+            throw new BusinessException(s.getFullName() + " already has " + String.join(", ", records)
+                    + ". Archive the learner instead of deleting.");
+        }
+
+        if (Student.STATUS_ACTIVE.equals(s.getStatus())) {
+            adjustEnrollment(lockArms(s.getClassArmId()).get(s.getClassArmId()), -1, actor);
+            adjustSchoolCount(schoolId, -1);
+        }
+        List<StudentGuardian> links = linkRepository.findActiveByStudentId(s.getId());
+        LocalDateTime now = LocalDateTime.now();
+        links.forEach(l -> {
+            l.setUnlinkedAt(now);
+            l.setUnlinkedBy(actor.userId());
+            l.setUnlinkReason("Learner record deleted");
+        });
+        linkRepository.saveAll(links);
+
+        s.setDeletedAt(now);
+        s.setDeletedBy(actor.userId());
+        s.setDeleteReason(r.getReason().trim());
+        s.setUpdatedBy(actor.userId());
+        studentRepository.save(s);
+
+        history.record(s, StudentHistory.Action.DELETED, "Deleted learner record " + s.getAdmissionNumber(),
+                List.of(), r.getReason().trim(), actor);
+        guardianAccessService.sync(links.stream().map(StudentGuardian::getGuardianUserId).toList(),
+                s.getTenantId(), schoolId, actor.userId());
+        log.info("Deleted learner {} ({}) from school {}", s.getAdmissionNumber(), s.getId(), schoolId);
+    }
+
+    // =========================================================================
+
+    private void validateCodeSets(UUID schoolId, EnrollStudentRequest r) {
+        require("GENDER", r.getGender(), schoolId, "Gender");
+        require("BLOOD_GROUP", r.getBloodGroup(), schoolId, "Blood group");
+        require("GENOTYPE", r.getGenotype(), schoolId, "Genotype");
+        require("RELIGION", r.getReligion(), schoolId, "Religion");
+        require("NATIONALITY", r.getNationality(), schoolId, "Nationality");
+        require("ADMISSION_TYPE", r.getAdmissionType(), schoolId, "Admission type");
+        require("RESIDENCY_STATUS", r.getResidencyStatus(), schoolId, "Residency status");
+        require("TRANSPORT_MODE", r.getTransportMode(), schoolId, "Transport mode");
+        require("SSS_DEPARTMENT", r.getSssDepartment(), schoolId, "SSS department");
+        require("MEAL_PLAN", r.getMealPlan(), schoolId, "Meal plan");
+        require("NAP_SCHEDULE", r.getNapSchedule(), schoolId, "Nap schedule");
+        require("ATTENDANCE_SCHEDULE", r.getAttendanceSchedule(), schoolId, "Attendance schedule");
+        require("RELATIONSHIP", r.getGuardian().getRelationship(), schoolId, "Guardian relationship");
+        require("RELATIONSHIP", r.getEmergencyContactRelationship(), schoolId, "Emergency contact relationship");
+        listOrEmpty(r.getMedicalConditions()).forEach(c -> require("MEDICAL_CONDITION", c, schoolId, "Medical condition"));
+        listOrEmpty(r.getAllergies()).forEach(c -> require("ALLERGY", c, schoolId, "Allergy"));
+        listOrEmpty(r.getImmunizations()).forEach(c -> require("IMMUNIZATION", c, schoolId, "Immunization"));
+    }
+
+    private void requireChanged(String codeSet, String current, String next, UUID schoolId, String label) {
+        if (!Objects.equals(current, next)) require(codeSet, next, schoolId, label);
+    }
+
+    private void require(String codeSet, String code, UUID schoolId, String label) {
+        codeSetLookupService.requireValidCode(codeSet, code, schoolId, label);
+    }
+
+    /** e.g. "LAG-001/2026/0007". Counts deleted learners too so numbers are never reused. */
+    private String nextAdmissionNumber(School school) {
+        String prefix = school.getCampusCode() != null ? school.getCampusCode()
+                : school.getId().toString().substring(0, 8).toUpperCase(Locale.ROOT);
+        return String.format("%s/%d/%04d", prefix, Year.now().getValue(), studentRepository.countBySchoolId(school.getId()) + 1);
+    }
+
+    private StudentResponse toResponse(Student s) {
+        List<GuardianSummary> guardians = guardianService.list(s.getId(), s.getSchoolId()).stream()
+                .filter(g -> g.getUnlinkedAt() == null).toList();
+        return toResponse(s, classArmRepository.findById(s.getClassArmId()).orElse(null), guardians);
+    }
+
+    private StudentResponse toResponse(Student s, ClassArm arm, List<GuardianSummary> guardians) {
+        GuardianSummary primary = guardians.stream().filter(g -> Boolean.TRUE.equals(g.getPrimary())).findFirst()
+                .orElse(guardians.isEmpty() ? null : guardians.get(0));
+        return StudentResponse.builder()
+                .id(s.getId())
+                .tenantId(s.getTenantId())
+                .schoolId(s.getSchoolId())
+                .admissionNumber(s.getAdmissionNumber())
+                .schoolSection(s.getSchoolSection())
+                .classArmId(s.getClassArmId())
+                .classArmName(arm != null ? arm.getFullName() : null)
+                .academicSessionId(s.getAcademicSessionId())
+                .academicTermId(s.getAcademicTermId())
+                .residencyStatus(s.getResidencyStatus())
+                .transportMode(s.getTransportMode())
+                .sssDepartment(s.getSssDepartment())
+                .mealPlan(s.getMealPlan())
+                .napSchedule(s.getNapSchedule())
+                .attendanceSchedule(s.getAttendanceSchedule())
+                .firstName(s.getFirstName())
+                .lastName(s.getLastName())
+                .fullName(s.getFullName())
+                .gender(s.getGender())
+                .dateOfBirth(s.getDateOfBirth())
+                .nin(s.getNin())
+                .photoKey(s.getPhotoKey())
+                .photoUrl(storageService.presignedUrl(s.getPhotoKey()))
+                .stateOfOriginId(s.getStateOfOriginId())
+                .lgaId(s.getLgaId())
+                .bloodGroup(s.getBloodGroup())
+                .genotype(s.getGenotype())
+                .religion(s.getReligion())
+                .nationality(s.getNationality())
+                .admissionType(s.getAdmissionType())
+                .guardian(primary)
+                .guardians(guardians)
+                .emergencyContactPhone(s.getEmergencyContactPhone())
+                .emergencyContactRelationship(s.getEmergencyContactRelationship())
+                .residentialAddress(s.getResidentialAddress())
+                .medicalConditions(s.getMedicalConditions())
+                .allergies(s.getAllergies())
+                .immunizations(s.getImmunizations())
+                .medicalNotes(s.getMedicalNotes())
+                .status(s.getStatus())
+                .archiveReason(s.getArchiveReason())
+                .archiveNote(s.getArchiveNote())
+                .archivedAt(s.getArchivedAt())
+                .createdAt(s.getCreatedAt())
+                .updatedAt(s.getUpdatedAt())
+                .build();
+    }
+
+    private Student lockStudent(UUID id, UUID schoolId) {
+        return studentRepository.findForUpdate(id, schoolId)
+                .orElseThrow(() -> new ResourceNotFoundException("Student not found with id: " + id));
+    }
+
+    private static void requireActive(Student s, String action) {
+        if (!Student.STATUS_ACTIVE.equals(s.getStatus())) {
+            throw new BusinessException(s.getFullName() + " is archived. Restore the learner before " + action + ".");
+        }
+    }
+
+    /** Locks arms in id order so two concurrent moves can't deadlock. */
+    private Map<UUID, ClassArm> lockArms(UUID... ids) {
+        Map<UUID, ClassArm> out = new HashMap<>();
+        Arrays.stream(ids).filter(Objects::nonNull).distinct().sorted()
+                .forEach(armId -> classArmRepository.findByIdForUpdate(armId).ifPresent(a -> out.put(armId, a)));
+        return out;
+    }
+
+    private static void requireArmAccepts(ClassArm arm, SchoolSection section) {
+        if (!Boolean.TRUE.equals(arm.getIsActive())) throw new BusinessException(arm.getFullName() + " is not active.");
+        if (arm.getSchoolSection() != section) {
+            throw new BusinessException(arm.getFullName() + " is not a " + section.getDisplayName()
+                    + " arm. Moving to another tier is a promotion.");
+        }
+        if (arm.isFull()) throw new BusinessException(arm.getFullName() + " is full (" + arm.getCapacity() + "/" + arm.getCapacity() + ").");
+    }
+
+    private void adjustEnrollment(ClassArm arm, int delta, Actor actor) {
+        if (arm == null) return;
+        arm.setCurrentEnrollment(Math.max(0, (arm.getCurrentEnrollment() == null ? 0 : arm.getCurrentEnrollment()) + delta));
+        arm.setUpdatedBy(actor.userId());
+        classArmRepository.save(arm);
+    }
+
+    private void adjustSchoolCount(UUID schoolId, int delta) {
+        schoolRepository.findById(schoolId).ifPresent(school -> {
+            int current = school.getCurrentStudents() == null ? 0 : school.getCurrentStudents();
+            school.setCurrentStudents(Math.max(0, current + delta));
+            schoolRepository.save(school);
+        });
+    }
+
+    private void syncGuardians(Student s, Actor actor) {
+        guardianAccessService.sync(linkRepository.findActiveByStudentId(s.getId()).stream()
+                .map(StudentGuardian::getGuardianUserId).toList(), s.getTenantId(), s.getSchoolId(), actor.userId());
+    }
+
+    private static String blankToNull(String v) {
+        return v == null || v.isBlank() ? null : v.trim();
+    }
+
+    private static List<String> listOrEmpty(List<String> v) {
+        return v == null ? new ArrayList<>() : new ArrayList<>(v.stream().filter(x -> x != null && !x.isBlank()).distinct().toList());
+    }
+}

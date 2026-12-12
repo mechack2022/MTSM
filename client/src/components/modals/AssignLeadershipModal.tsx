@@ -5,6 +5,7 @@
 // ============================================================================
 
 import { useState } from 'react'
+import { PhoneInput } from '@/components/forms/PhoneInput'
 
 interface AssignLeadershipModalProps {
   isOpen: boolean
@@ -361,19 +362,12 @@ export default function AssignLeadershipModal({
                     Direct Mobile for Encrypted WhatsApp Handshake
                     <span className="text-red-600">*</span>
                   </label>
-                  <div className="relative">
-                    <div className="absolute left-3 top-2.5 flex items-center gap-1 text-gray-600 text-xs font-medium">
-                      <span className="material-symbols-outlined text-[16px] text-blue-500">chat</span>
-                      <span>NG +234</span>
-                    </div>
-                    <input
-                      className="w-full pl-24 pr-4 py-2.5 rounded-lg bg-white text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 shadow-sm"
-                      placeholder="800 000 0000"
-                      type="tel"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                    />
-                  </div>
+                  <PhoneInput
+                    required
+                    value={phone}
+                    onChange={setPhone}
+                    className="w-full pr-4 py-2.5 rounded-lg bg-white text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 shadow-sm"
+                  />
                   <span className="text-xs text-gray-600">
                     Required for hardware biometric token binding and zero-trust login pins
                   </span>

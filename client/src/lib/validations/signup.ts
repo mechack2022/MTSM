@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { optionalPhoneSchema } from './phone-schema'
 
 export const signupSchema = z.object({
   organizationName: z
@@ -38,11 +39,7 @@ export const signupSchema = z.object({
     .max(255, 'Email must not exceed 255 characters')
     .optional()
     .or(z.literal('')),
-  contactPhone: z
-    .string()
-    .max(50, 'Phone number must not exceed 50 characters')
-    .optional()
-    .or(z.literal('')),
+  contactPhone: optionalPhoneSchema,
 }).refine((data) => data.password === data.confirmPassword, {
   message: "Passwords don't match",
   path: ['confirmPassword'],

@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { useCurrentSchool } from '@/hooks/use-schools'
 import { useAuth } from '@/store'
 import { Sidebar } from '@/components/layout/Sidebar'
+import { useSessionOptions } from '@/hooks/use-academic-calendar'
+import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
 // Dummy student academic records
 const dummyAcademicRecords = [
@@ -98,7 +100,21 @@ export default function AcademicRecordsGradesPage() {
   const { user } = useAuth()
   const [selectedTier, setSelectedTier] = useState('all')
   const [selectedClass, setSelectedClass] = useState('All Classes (JSS & SSS)')
-  const [selectedTerm, setSelectedTerm] = useState('Term 2 (2024/2025)')
+  // Terms from the academic calendar: started/finished terms of current and past sessions
+  const { sessions, currentTerm } = useSessionOptions()
+  const termOptions = sessions
+    .filter((s) => s.status !== 'UPCOMING')
+    // newest session first (hook order), latest term first within it
+    .flatMap((s) =>
+      [...s.terms]
+        .filter((t) => t.status !== 'UPCOMING')
+        .sort((a, b) => b.sequence - a.sequence)
+        .map((t) => ({ id: t.id, label: `${t.name} (${s.name})` }))
+    )
+  const [termChoice, setSelectedTerm] = useState('')
+  // During a break the summary's term is the next (not yet started) one, which isn't listed
+  const defaultTerm = termOptions.find((t) => t.id === currentTerm?.id)?.id ?? termOptions[0]?.id ?? ''
+  const selectedTerm = termChoice || defaultTerm
   const [searchQuery, setSearchQuery] = useState('')
 
   if (isLoading || !school) {
@@ -128,7 +144,7 @@ export default function AcademicRecordsGradesPage() {
               <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
-              <span>2024/2025 Session • Term 2 (Week 6)</span>
+              <span><CurrentSessionText format="{session} Session • {term} ({week})" /></span>
             </div>
           </div>
 
@@ -423,8 +439,12 @@ export default function AcademicRecordsGradesPage() {
                       onChange={(e) => setSelectedTerm(e.target.value)}
                       className="px-3 py-2 rounded-lg bg-gray-50 text-gray-900 text-xs focus:outline-none cursor-pointer"
                     >
-                      <option>Term 2 (2024/2025)</option>
-                      <option>Term 1 (2024/2025)</option>
+                      {termOptions.length === 0 && <option value="">No terms yet</option>}
+                      {termOptions.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.label}
+                        </option>
+                      ))}
                     </select>
                   </div>
                 </div>

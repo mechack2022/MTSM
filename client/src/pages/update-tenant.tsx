@@ -7,9 +7,10 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useTenantById, useUpdateTenant, useSuspendTenant, useDeleteTenant } from '@/hooks/use-tenants'
 import { useStates, useLocalGovernments } from '@/hooks/use-locations'
-import { isValidNigerianPhoneNumber, getPhoneValidationError } from '@/lib/validations/phone'
+import { phoneFieldError, toNationalDigits } from '@/lib/validations/phone'
 import DeleteConfirmationModal from '@/components/DeleteConfirmationModal'
 import toast from 'react-hot-toast'
+import { PhoneInput } from '@/components/forms/PhoneInput'
 
 // ============================================================================
 // COMPONENT
@@ -67,7 +68,7 @@ export default function UpdateTenantPage() {
 
       // Extract phone number without +234 prefix for display
       if (tenant.contactPhone) {
-        const phone = tenant.contactPhone.replace(/^(\+234|234)/, '')
+        const phone = toNationalDigits(tenant.contactPhone)
         setContactPhone(phone)
       }
 
@@ -78,14 +79,6 @@ export default function UpdateTenantPage() {
     }
   }, [tenant])
 
-  // Handle phone input - only numbers, max 10 digits
-  const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value.replace(/\D/g, '') // Remove non-digits
-    if (value.length <= 10) {
-      setContactPhone(value)
-      clearError('contactPhone')
-    }
-  }
 
   const clearError = (field: string) => {
     setErrors((prev) => {
@@ -116,10 +109,8 @@ export default function UpdateTenantPage() {
 
     // Contact Phone
     if (contactPhone.trim()) {
-      if (contactPhone.length !== 10) {
-        newErrors.contactPhone = 'Phone number must be exactly 10 digits'
-      } else {
-        const phoneError = getPhoneValidationError(`+234${contactPhone}`)
+      {
+        const phoneError = phoneFieldError(contactPhone)
         if (phoneError) {
           newErrors.contactPhone = phoneError
         }
@@ -541,23 +532,19 @@ export default function UpdateTenantPage() {
                   {/* Contact Phone */}
                   <div className="flex flex-col gap-1.5">
                     <label className="text-xs font-semibold text-gray-700" htmlFor="contactPhone">Contact Phone</label>
-                    <div className="relative">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm font-medium">+234</span>
-                      <input
-                        className={`w-full pl-14 pr-4 py-2.5 rounded-lg text-gray-900 placeholder:text-gray-500 text-sm focus:outline-none focus:ring-2 transition-all ${
-                          errors.contactPhone
-                            ? 'bg-red-50 border border-red-300 focus:ring-red-500/20'
-                            : 'bg-gray-100 focus:bg-white focus:ring-blue-500/20'
-                        }`}
-                        id="contactPhone"
-                        placeholder="8031234567"
-                        type="tel"
-                        inputMode="numeric"
-                        maxLength={10}
-                        value={contactPhone}
-                        onChange={handlePhoneChange}
-                      />
-                    </div>
+                    <PhoneInput
+                      id="contactPhone"
+                      value={contactPhone}
+                      onChange={(v) => {
+                        setContactPhone(toNationalDigits(v))
+                        clearError('contactPhone')
+                      }}
+                      className={`w-full pr-4 py-2.5 rounded-lg text-gray-900 placeholder:text-gray-500 text-sm focus:outline-none focus:ring-2 transition-all ${
+                        errors.contactPhone
+                          ? 'bg-red-50 border border-red-300 focus:ring-red-500/20'
+                          : 'bg-gray-100 focus:bg-white focus:ring-blue-500/20'
+                      }`}
+                    />
                     {errors.contactPhone && <span className="text-xs text-red-600">{errors.contactPhone}</span>}
                   </div>
                 </div>

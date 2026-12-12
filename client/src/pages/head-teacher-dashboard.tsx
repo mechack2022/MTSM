@@ -6,6 +6,7 @@
 // ============================================================================
 
 import * as React from 'react'
+import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
 export default function HeadTeacherDashboard() {
   const [selectedSection, setSelectedSection] = React.useState<'all' | 'ey' | 'pri' | 'jss' | 'sss'>('jss')
@@ -96,7 +97,7 @@ export default function HeadTeacherDashboard() {
               <span className="text-xs text-gray-900 font-semibold truncate">Campus: Lekki Branch</span>
             </div>
             <div className="pl-4">
-              <span className="text-xs text-gray-500">Term 1 Active · 2024/2025</span>
+              <span className="text-xs text-gray-500"><CurrentSessionText format="{term} Active · {session}" /></span>
             </div>
             <div className="mt-1 pt-1 border-t border-gray-200 flex items-center justify-between">
               <span className="text-[10px] text-gray-500 uppercase tracking-wider">Trust Registry</span>
@@ -222,7 +223,7 @@ export default function HeadTeacherDashboard() {
               <div className="flex items-center gap-3 self-end md:self-auto flex-shrink-0">
                 <div className="flex items-center gap-2 bg-gray-100 px-3 py-1.5 rounded-lg text-gray-600 text-sm">
                   <span className="material-symbols-outlined text-[16px] text-blue-600">calendar_month</span>
-                  <span>2024/2025 Term 1 · Week 7</span>
+                  <span><CurrentSessionText format="{session} {term} · {week}" /></span>
                 </div>
                 <button className="p-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-600 transition-colors" title="Export JSS Scope Ledger">
                   <span className="material-symbols-outlined text-[20px]">download</span>

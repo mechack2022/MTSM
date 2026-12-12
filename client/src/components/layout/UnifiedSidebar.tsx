@@ -9,6 +9,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth, useCurrentContext } from '@/store'
 import { useLogout } from '@/hooks/use-auth'
 import { SIDEBAR_MENU, type MenuItem, type IconName } from '@/config/sidebar-menu'
+import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
 // Icon rendering function
 const renderIcon = (iconName: IconName, size: 'sm' | 'md' = 'md') => {
@@ -379,7 +380,7 @@ export function UnifiedSidebar() {
               </span>
             </div>
             <div className="pl-4">
-              <span className="text-xs text-gray-600">Term 1 Active · 2024/2025</span>
+              <span className="text-xs text-gray-600"><CurrentSessionText format="{term} Active · {session}" /></span>
             </div>
             <div className="mt-1 pt-1 border-t border-gray-200 flex items-center justify-between">
               <span className="text-[11px] font-bold text-gray-500 uppercase">Trust Registry</span>

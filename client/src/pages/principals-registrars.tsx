@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/store'
 import { useLogout } from '@/hooks'
+import { PhoneInput } from '@/components/forms/PhoneInput'
 
 export default function PrincipalsRegistrarsPage() {
   const { user } = useAuth()
@@ -613,11 +614,7 @@ export default function PrincipalsRegistrarsPage() {
 
                   <div>
                     <label className="block text-sm font-bold text-gray-900 mb-2">Direct Mobile (WhatsApp Dispatch)</label>
-                    <input
-                      type="tel"
-                      placeholder="+234 809 ••• ••••"
-                      className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-blue-500 focus:outline-none"
-                    />
+                    <PhoneInput className="w-full pr-4 py-3 border-2 border-gray-300 rounded-lg focus:border-blue-500 focus:outline-none" />
                     <p className="text-xs text-gray-600 mt-1">
                       Encrypted authorization token dispatched directly to this WhatsApp (vs legacy SMS & NIN linkage)
                     </p>

@@ -18,6 +18,12 @@ export * from './use-application-code-sets'
 // Academic calendar
 export * from './use-academic-calendar'
 
+// Students (enrollment)
+export * from './use-students'
+
+// File / image uploads (object storage)
+export * from './use-files'
+
 // Learners
 export * from './use-learners'
 

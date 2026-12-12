@@ -1,5 +1,6 @@
 package com.school.attendance.school.dto;
 
+import com.school.attendance.common.validation.NigerianPhone;
 import com.school.attendance.school.entity.School;
 import com.school.attendance.school.enums.EducationalTier;
 import jakarta.validation.constraints.Email;
@@ -46,7 +47,7 @@ public record CreateSchoolRequest(
     @Size(max = 100, message = "School head email must not exceed 100 characters")
     String schoolHeadEmail,
 
-    @Size(max = 20, message = "School head phone must not exceed 20 characters")
+    @NigerianPhone
     String schoolHeadPhone,
 
     @NotNull(message = "Seat capacity is required")

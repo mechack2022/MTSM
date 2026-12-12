@@ -42,8 +42,9 @@ apiClient.interceptors.request.use(
       config.headers.Authorization = `Bearer ${token}`
     }
 
-    // Add request timestamp for logging
-    config.metadata = { startTime: Date.now() }
+    // Add request timestamp for logging. Keep existing metadata: retries carry
+    // their retryCount here, and resetting it made failed GETs retry forever.
+    config.metadata = { ...config.metadata, startTime: Date.now() }
 
     // Log request in development
     if (import.meta.env.DEV) {

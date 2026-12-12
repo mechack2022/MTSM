@@ -1,189 +1,219 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useCurrentSchool } from '@/hooks/use-schools'
-import { useAuth } from '@/store'
+import { useStudents } from '@/hooks/use-students'
+import { useClassArms } from '@/hooks/use-class-arms'
+import { useReferenceData, type ReferenceData } from '@/hooks/use-locations'
+import { useCodeSetBundle } from '@/hooks/use-application-code-sets'
+import type { Student } from '@/types/student'
+import type { SchoolSection } from '@/types/class-arm'
 import { Sidebar } from '@/components/layout/Sidebar'
+import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
-// Dummy data for students
-const dummyStudents = [
-  {
-    id: '1',
-    name: 'Samuel E. Bassey',
-    admissionNo: 'PRI-2022-042',
-    gender: 'Male',
-    classArm: 'Basic 4 Emerald',
-    tier: 'PRIMARY',
-    house: 'Blue (Lugard)',
-    houseColor: 'bg-blue-600',
-    guardian: 'Barr. Emeka Bassey',
-    guardianPhone: '0803 412 8891',
-    guardianRelation: 'Father',
-    nin: '84210924112',
-    ninVerified: true,
-    status: 'Active',
-    statusColor: 'bg-green-500',
-    dateOfBirth: '14 May 2015 (9 yrs)',
-    bloodGroup: 'AA • Blood Group O+',
-    stateOfOrigin: 'Akwa Ibom (Uyo LGA)',
-    attendance: 98.5,
-    academicAverage: 82.0,
-    rank: '2nd / 32',
-    photoUrl: 'https://i.pravatar.cc/200?img=12',
-  },
-  {
-    id: '2',
-    name: 'Bassey Emmanuel Okon',
-    admissionNo: 'SSS-2024-072',
-    gender: 'Male',
-    classArm: 'SSS 2 Science A',
-    tier: 'SENIOR_SECONDARY',
-    house: 'Red (Queen Amina)',
-    houseColor: 'bg-red-600',
-    guardian: 'Dr. Edet Okon',
-    guardianPhone: '0802 119 4432',
-    guardianRelation: 'Father',
-    nin: '73829104281',
-    ninVerified: true,
-    status: 'Active',
-    statusColor: 'bg-green-500',
-    dateOfBirth: '12 Jan 2008 (16 yrs)',
-    bloodGroup: 'AS • Blood Group A+',
-    stateOfOrigin: 'Cross River (Calabar LGA)',
-    attendance: 95.2,
-    academicAverage: 75.5,
-    rank: '8th / 30',
-    photoUrl: 'https://i.pravatar.cc/200?img=33',
-  },
-  {
-    id: '3',
-    name: 'Amina Bello',
-    admissionNo: 'JSS-2023-114',
-    gender: 'Female',
-    classArm: 'JSS 2 Sapphire',
-    tier: 'JUNIOR_SECONDARY',
-    house: 'Green (Dan Fodio)',
-    houseColor: 'bg-green-600',
-    guardian: 'Ibrahim Bello',
-    guardianPhone: '0814 330 2001',
-    guardianRelation: 'Father',
-    nin: '55419082341',
-    ninVerified: true,
-    status: 'Active',
-    statusColor: 'bg-green-500',
-    dateOfBirth: '8 Mar 2011 (13 yrs)',
-    bloodGroup: 'AA • Blood Group B+',
-    stateOfOrigin: 'Kano (Kano Municipal LGA)',
-    attendance: 97.1,
-    academicAverage: 88.3,
-    rank: '1st / 35',
-    photoUrl: 'https://i.pravatar.cc/200?img=47',
-  },
-  {
-    id: '4',
-    name: 'David Adeleke',
-    admissionNo: 'PRI-2021-019',
-    gender: 'Male',
-    classArm: 'Basic 6 Gold',
-    tier: 'PRIMARY',
-    house: 'Yellow (Moremi)',
-    houseColor: 'bg-yellow-600',
-    guardian: 'Mrs. Funke Adeleke',
-    guardianPhone: '0809 778 9901',
-    guardianRelation: 'Mother',
-    nin: '90218765432',
-    ninVerified: true,
-    status: 'Active',
-    statusColor: 'bg-green-500',
-    dateOfBirth: '22 Jul 2013 (11 yrs)',
-    bloodGroup: 'AA • Blood Group O-',
-    stateOfOrigin: 'Lagos (Ikeja LGA)',
-    attendance: 99.0,
-    academicAverage: 91.2,
-    rank: '1st / 30',
-    photoUrl: 'https://i.pravatar.cc/200?img=15',
-  },
-  {
-    id: '5',
-    name: 'Zainab Aliyu',
-    admissionNo: 'EY-2024-008',
-    gender: 'Female',
-    classArm: 'Nursery 2 Sunshine',
-    tier: 'EARLY_YEARS',
-    house: 'Yellow (Moremi)',
-    houseColor: 'bg-yellow-600',
-    guardian: 'Mal. Aliyu Babangida',
-    guardianPhone: '0803 229 0041',
-    guardianRelation: 'Father',
-    nin: 'Child NIMC Link',
-    ninVerified: true,
-    status: 'Active',
-    statusColor: 'bg-green-500',
-    dateOfBirth: '5 Sep 2020 (4 yrs)',
-    bloodGroup: 'AA • Blood Group A+',
-    stateOfOrigin: 'Kaduna (Zaria LGA)',
-    attendance: 94.5,
-    academicAverage: 0,
-    rank: 'N/A (Early Years)',
-    photoUrl: 'https://i.pravatar.cc/200?img=29',
-  },
-  {
-    id: '6',
-    name: 'Chidera Eze',
-    admissionNo: 'SSS-2024-091',
-    gender: 'Male',
-    classArm: 'SSS 1 Commercial',
-    tier: 'SENIOR_SECONDARY',
-    house: 'Blue (Lugard)',
-    houseColor: 'bg-blue-600',
-    guardian: 'Chief K. Eze',
-    guardianPhone: '0803 762 1902',
-    guardianRelation: 'Guardian',
-    nin: '66120934182',
-    ninVerified: true,
-    status: 'Flagged Late',
-    statusColor: 'bg-orange-500',
-    dateOfBirth: '18 Nov 2009 (15 yrs)',
-    bloodGroup: 'AS • Blood Group AB+',
-    stateOfOrigin: 'Enugu (Enugu North LGA)',
-    attendance: 85.3,
-    academicAverage: 68.7,
-    rank: '21st / 28',
-    photoUrl: 'https://i.pravatar.cc/200?img=51',
-  },
-  {
-    id: '7',
-    name: 'Fatima Mohammed',
-    admissionNo: 'JSS-2023-088',
-    gender: 'Female',
-    classArm: 'JSS 3 Sapphire',
-    tier: 'JUNIOR_SECONDARY',
-    house: 'Red (Queen Amina)',
-    houseColor: 'bg-red-600',
-    guardian: 'Hajia Aisha Mohammed',
-    guardianPhone: '0802 884 1009',
-    guardianRelation: 'Mother',
-    nin: '43109876543',
-    ninVerified: true,
-    status: 'Active',
-    statusColor: 'bg-green-500',
-    dateOfBirth: '30 Apr 2010 (14 yrs)',
-    bloodGroup: 'AA • Blood Group O+',
-    stateOfOrigin: 'Sokoto (Sokoto South LGA)',
-    attendance: 96.8,
-    academicAverage: 84.1,
-    rank: '3rd / 34',
-    photoUrl: 'https://i.pravatar.cc/200?img=38',
-  },
-]
+// ----------------------------------------------------------------------------
+// Real learners from /api/v1/students, shaped into the row model this page renders
+// ----------------------------------------------------------------------------
+
+type TierFilter = 'all' | 'early_years' | 'primary' | 'jss' | 'sss'
+
+const TIER_SECTION: Record<Exclude<TierFilter, 'all'>, SchoolSection> = {
+  early_years: 'EARLY_YEARS',
+  primary: 'PRIMARY',
+  jss: 'JUNIOR_SECONDARY',
+  sss: 'SENIOR_SECONDARY',
+}
+
+const TIER_LABEL: Record<TierFilter, string> = {
+  all: 'All Composite Tiers',
+  early_years: 'Early Years & Nursery',
+  primary: 'Primary Basic 1–6',
+  jss: 'Junior Secondary',
+  sss: 'Senior Secondary',
+}
+
+type NinFilter = 'all' | 'linked' | 'pending'
+type StatusFilter = 'active' | 'archived' | 'all'
+
+interface DirectoryRow {
+  id: string
+  name: string
+  admissionNo: string
+  gender: string
+  classArm: string
+  classArmId: string
+  tier: SchoolSection
+  house: string
+  houseColor: string
+  guardian: string
+  guardianPhone: string
+  guardianRelation: string
+  guardianEmail: string
+  nin: string
+  ninVerified: boolean
+  status: string
+  statusColor: string
+  dateOfBirth: string
+  bloodGroup: string
+  stateOfOrigin: string
+  address: string
+  photoUrl: string | null
+}
+
+type LabelMaps = Record<string, Record<string, string>>
+
+const LABEL_SETS = ['GENDER', 'BLOOD_GROUP', 'GENOTYPE', 'RELATIONSHIP']
+
+const titleCase = (v: string) => v.toLowerCase().replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+
+const initials = (name: string) =>
+  name
+    .split(' ')
+    .filter(Boolean)
+    .map((n) => n[0])
+    .join('')
+    .substring(0, 2)
+    .toUpperCase()
+
+function formatDob(iso: string): string {
+  if (!iso) return '—'
+  const dob = new Date(`${iso}T00:00:00`)
+  if (Number.isNaN(dob.getTime())) return iso
+  const now = new Date()
+  let age = now.getFullYear() - dob.getFullYear()
+  if (now.getMonth() < dob.getMonth() || (now.getMonth() === dob.getMonth() && now.getDate() < dob.getDate())) age--
+  const date = dob.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  return `${date} (${age} yr${age === 1 ? '' : 's'})`
+}
+
+function toRow(s: Student, labels: LabelMaps, reference: ReferenceData | undefined): DirectoryRow {
+  const label = (set: string, code: string | null | undefined) => (code ? labels[set]?.[code] ?? titleCase(code) : '')
+  const state = reference?.states.find((st) => st.id === s.stateOfOriginId)?.name
+  const lga = reference?.localGovernments.find((l) => l.id === s.lgaId)?.name
+  const genotype = label('GENOTYPE', s.genotype)
+  const blood = label('BLOOD_GROUP', s.bloodGroup)
+  const active = s.status === 'ACTIVE'
+  return {
+    id: s.id,
+    name: s.fullName || `${s.firstName} ${s.lastName}`,
+    admissionNo: s.admissionNumber,
+    gender: label('GENDER', s.gender) || '—',
+    classArm: s.classArmName ?? 'Unassigned',
+    classArmId: s.classArmId,
+    tier: s.schoolSection,
+    house: 'Not assigned',
+    houseColor: 'bg-gray-300',
+    guardian: s.guardian?.fullName ?? '—',
+    guardianPhone: s.guardian?.phone ?? '—',
+    guardianRelation: label('RELATIONSHIP', s.guardian?.relationship) || 'Guardian',
+    guardianEmail: s.guardian?.email ?? '',
+    nin: s.nin || 'Not provided',
+    ninVerified: !!s.nin,
+    status: active ? 'Active' : titleCase(s.status),
+    statusColor: active ? 'bg-green-500' : 'bg-orange-500',
+    dateOfBirth: formatDob(s.dateOfBirth),
+    bloodGroup: [genotype, blood && `Blood Group ${blood}`].filter(Boolean).join(' • ') || '—',
+    stateOfOrigin: state ? (lga ? `${state} (${lga} LGA)` : state) : '—',
+    address: s.residentialAddress || 'No address on file',
+    photoUrl: s.photoUrl,
+  }
+}
+
+const pct = (part: number, total: number) => (total ? `${Math.round((part / total) * 1000) / 10}%` : '0%')
+
+function downloadRosterCsv(rows: DirectoryRow[]) {
+  const header = ['Admission No', 'Name', 'Gender', 'Class Arm', 'Tier', 'Guardian', 'Guardian Phone', 'Guardian Email', 'Relationship', 'NIN', 'Status', 'Date of Birth', 'State of Origin']
+  const esc = (v: string) => `"${v.replace(/"/g, '""')}"`
+  const lines = rows.map((r) =>
+    [r.admissionNo, r.name, r.gender, r.classArm, titleCase(r.tier), r.guardian, r.guardianPhone, r.guardianEmail, r.guardianRelation, r.ninVerified ? r.nin : '', r.status, r.dateOfBirth, r.stateOfOrigin]
+      .map(esc)
+      .join(',')
+  )
+  const blob = new Blob([[header.map(esc).join(','), ...lines].join('\n')], { type: 'text/csv;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `student-roster-${new Date().toISOString().slice(0, 10)}.csv`
+  a.click()
+  URL.revokeObjectURL(url)
+}
 
 export default function StudentDirectoryPage() {
   const navigate = useNavigate()
   const { data: school, isLoading } = useCurrentSchool()
-  const { user } = useAuth()
-  const [selectedStudent, setSelectedStudent] = useState(dummyStudents[0])
-  const [searchQuery, setSearchQuery] = useState('Samuel E. Bassey')
-  const [selectedTier, setSelectedTier] = useState('all')
-  const [selectedClass, setSelectedClass] = useState('Basic 4 Emerald')
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('active')
+  // Archived learners are only fetched when the status filter asks for them
+  const { data: students = [], isLoading: studentsLoading, isError: studentsError } = useStudents({
+    includeArchived: statusFilter !== 'active',
+  })
+  const { data: arms = [] } = useClassArms()
+  const { data: reference } = useReferenceData()
+  // Code labels (e.g. O_POS -> "O+") from the tenant's code sets; retired values kept for old records
+  const { data: labels = {} } = useCodeSetBundle<LabelMaps>({
+    select: (b) => {
+      const out: LabelMaps = {}
+      for (const set of LABEL_SETS) {
+        out[set] = Object.fromEntries((b.codeSets[set]?.options ?? []).map((o) => [o.code, o.label]))
+      }
+      return out
+    },
+  })
+
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [selectedTier, setSelectedTier] = useState<TierFilter>('all')
+  const [selectedClass, setSelectedClass] = useState('all')
+  const [ninFilter, setNinFilter] = useState<NinFilter>('all')
+  const [pageSize, setPageSize] = useState(7)
+  const [page, setPage] = useState(1)
+
+  const allRows = useMemo(() => students.map((s) => toRow(s, labels, reference)), [students, labels, reference])
+
+  const tierCount = (t: Exclude<TierFilter, 'all'>) => allRows.filter((r) => r.tier === TIER_SECTION[t]).length
+  const total = allRows.length
+  const ninLinked = allRows.filter((r) => r.ninVerified).length
+  const activeCount = allRows.filter((r) => r.status === 'Active').length
+  const offeredTiers = ((school as { educationalTiers?: string[] } | undefined)?.educationalTiers ?? []).length || 4
+  const topology = (school as { topology?: string } | undefined)?.topology
+
+  const rows = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    return allRows.filter((r) => {
+      if (selectedTier !== 'all' && r.tier !== TIER_SECTION[selectedTier]) return false
+      if (selectedClass !== 'all' && r.classArmId !== selectedClass) return false
+      if (ninFilter === 'linked' && !r.ninVerified) return false
+      if (ninFilter === 'pending' && r.ninVerified) return false
+      if (statusFilter === 'archived' && r.status !== 'Archived') return false
+      if (!q) return true
+      return [r.name, r.admissionNo, r.ninVerified ? r.nin : '', r.guardian, r.guardianPhone, r.guardianEmail].some((v) =>
+        v.toLowerCase().includes(q)
+      )
+    })
+  }, [allRows, searchQuery, selectedTier, selectedClass, ninFilter, statusFilter])
+
+  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize))
+  const currentPage = Math.min(page, pageCount)
+  const pageRows = rows.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+  const firstShown = rows.length ? (currentPage - 1) * pageSize + 1 : 0
+  const lastShown = (currentPage - 1) * pageSize + pageRows.length
+  const pageButtons = Array.from(new Set([1, 2, 3, pageCount].filter((n) => n <= pageCount)))
+
+  const selectedStudent = rows.find((r) => r.id === selectedId) ?? rows[0] ?? null
+  const setSelectedStudent = (r: DirectoryRow) => setSelectedId(r.id)
+  const resetPage = <T,>(fn: (v: T) => void) => (v: T) => {
+    fn(v)
+    setPage(1)
+  }
+  const visibleArms = arms
+    .filter((a) => selectedTier === 'all' || a.schoolSection === TIER_SECTION[selectedTier])
+    .sort((a, b) => a.fullName.localeCompare(b.fullName))
+  const clearAll = () => {
+    setSearchQuery('')
+    setSelectedTier('all')
+    setSelectedClass('all')
+    setNinFilter('all')
+    setStatusFilter('active')
+    setPage(1)
+  }
 
   if (isLoading || !school) {
     return (
@@ -246,7 +276,11 @@ export default function StudentDirectoryPage() {
 
               {/* Action Buttons */}
               <div className="flex flex-wrap items-center gap-3 flex-shrink-0">
-                <button className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-gray-100 text-gray-700 font-medium hover:bg-gray-200 transition-all shadow-sm">
+                <button
+                  onClick={() => downloadRosterCsv(rows)}
+                  disabled={!rows.length}
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-gray-100 text-gray-700 font-medium hover:bg-gray-200 transition-all shadow-sm disabled:opacity-50"
+                >
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                   </svg>
@@ -276,10 +310,10 @@ export default function StudentDirectoryPage() {
                 <div className="space-y-1">
                   <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Total Enrolled</span>
                   <div className="flex items-baseline gap-2">
-                    <span className="text-3xl font-bold text-gray-900">1,428</span>
-                    <span className="px-2 py-0.5 rounded bg-green-100 text-green-700 text-xs font-bold">+3.8%</span>
+                    <span className="text-3xl font-bold text-gray-900">{total.toLocaleString()}</span>
+                    <span className="px-2 py-0.5 rounded bg-green-100 text-green-700 text-xs font-bold">{activeCount.toLocaleString()} Active</span>
                   </div>
-                  <p className="text-xs text-gray-600">Active 2024/2025 Session • 100% profiled</p>
+                  <p className="text-xs text-gray-600">Active <CurrentSessionText format="{session}" /> Session • {pct(activeCount, total)} active</p>
                 </div>
                 <div className="w-11 h-11 rounded-xl bg-blue-100 flex items-center justify-center text-blue-600 flex-shrink-0 shadow-sm">
                   <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -292,10 +326,10 @@ export default function StudentDirectoryPage() {
                 <div className="space-y-1">
                   <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Academic Tiers</span>
                   <div className="flex items-baseline gap-2">
-                    <span className="text-3xl font-bold text-gray-900">4 Tiers</span>
-                    <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-700 text-xs font-bold">Composite</span>
+                    <span className="text-3xl font-bold text-gray-900">{offeredTiers} Tier{offeredTiers === 1 ? '' : 's'}</span>
+                    <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-700 text-xs font-bold">{topology ? titleCase(topology) : 'Composite'}</span>
                   </div>
-                  <p className="text-xs text-gray-600">EY: 184 | Pri: 612 | JSS: 342 | SSS: 290</p>
+                  <p className="text-xs text-gray-600">EY: {tierCount('early_years')} | Pri: {tierCount('primary')} | JSS: {tierCount('jss')} | SSS: {tierCount('sss')}</p>
                 </div>
                 <div className="w-11 h-11 rounded-xl bg-blue-100 flex items-center justify-center text-blue-600 flex-shrink-0 shadow-sm">
                   <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -308,10 +342,10 @@ export default function StudentDirectoryPage() {
                 <div className="space-y-1">
                   <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Statutory NIN Linked</span>
                   <div className="flex items-baseline gap-2">
-                    <span className="text-3xl font-bold text-green-700">97.4%</span>
-                    <span className="px-2 py-0.5 rounded bg-green-100 text-green-700 text-xs font-bold">High Trust</span>
+                    <span className="text-3xl font-bold text-green-700">{pct(ninLinked, total)}</span>
+                    <span className="px-2 py-0.5 rounded bg-green-100 text-green-700 text-xs font-bold">{total && ninLinked / total >= 0.9 ? 'High Trust' : 'Needs Follow-up'}</span>
                   </div>
-                  <p className="text-xs text-gray-600">1,391 Verified via NIMC • 37 Pending</p>
+                  <p className="text-xs text-gray-600">{ninLinked.toLocaleString()} NIN on file • {(total - ninLinked).toLocaleString()} Pending</p>
                 </div>
                 <div className="w-11 h-11 rounded-xl bg-green-100 flex items-center justify-center text-green-600 flex-shrink-0 shadow-sm">
                   <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -324,10 +358,10 @@ export default function StudentDirectoryPage() {
                 <div className="space-y-1">
                   <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Term Clearance Status</span>
                   <div className="flex items-baseline gap-2">
-                    <span className="text-3xl font-bold text-gray-900">94.2%</span>
-                    <span className="px-2 py-0.5 rounded bg-orange-100 text-orange-700 text-xs font-bold">Term 2</span>
+                    <span className="text-3xl font-bold text-gray-900">—</span>
+                    <span className="px-2 py-0.5 rounded bg-orange-100 text-orange-700 text-xs font-bold"><CurrentSessionText format="{term}" /></span>
                   </div>
-                  <p className="text-xs text-gray-600">1,345 fully settled • 83 tracking balances</p>
+                  <p className="text-xs text-gray-600">No fee records yet</p>
                 </div>
                 <div className="w-11 h-11 rounded-xl bg-orange-100 flex items-center justify-center text-orange-600 flex-shrink-0 shadow-sm">
                   <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -340,17 +374,17 @@ export default function StudentDirectoryPage() {
             {/* Tier Filter Pills */}
             <div className="bg-white p-3 rounded-xl shadow-sm flex flex-wrap items-center gap-2">
               <button
-                onClick={() => setSelectedTier('all')}
+                onClick={() => resetPage(setSelectedTier)('all')}
                 className={`px-4 py-2 rounded-lg font-medium text-sm transition-all ${
                   selectedTier === 'all'
                     ? 'bg-blue-600 text-white shadow-sm'
                     : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                 }`}
               >
-                All Tiers (1,428 Learners)
+                All Tiers ({total.toLocaleString()} Learners)
               </button>
               <button
-                onClick={() => setSelectedTier('early_years')}
+                onClick={() => resetPage(setSelectedTier)('early_years')}
                 className={`px-4 py-2 rounded-lg font-medium text-sm transition-all flex items-center gap-2 ${
                   selectedTier === 'early_years'
                     ? 'bg-green-600 text-white shadow-sm'
@@ -358,10 +392,10 @@ export default function StudentDirectoryPage() {
                 }`}
               >
                 <span className="w-2 h-2 rounded-full bg-green-500"></span>
-                <span>Early Years & Nursery (184 • 100%)</span>
+                <span>Early Years & Nursery ({tierCount('early_years')} • {pct(tierCount('early_years'), total)})</span>
               </button>
               <button
-                onClick={() => setSelectedTier('primary')}
+                onClick={() => resetPage(setSelectedTier)('primary')}
                 className={`px-4 py-2 rounded-lg font-medium text-sm transition-all flex items-center gap-2 ${
                   selectedTier === 'primary'
                     ? 'bg-blue-600 text-white shadow-sm'
@@ -369,10 +403,10 @@ export default function StudentDirectoryPage() {
                 }`}
               >
                 <span className="w-2 h-2 rounded-full bg-blue-600"></span>
-                <span>Primary Basic 1–6 (612 • 99.2%)</span>
+                <span>Primary Basic 1–6 ({tierCount('primary')} • {pct(tierCount('primary'), total)})</span>
               </button>
               <button
-                onClick={() => setSelectedTier('jss')}
+                onClick={() => resetPage(setSelectedTier)('jss')}
                 className={`px-4 py-2 rounded-lg font-medium text-sm transition-all flex items-center gap-2 ${
                   selectedTier === 'jss'
                     ? 'bg-orange-600 text-white shadow-sm'
@@ -380,10 +414,10 @@ export default function StudentDirectoryPage() {
                 }`}
               >
                 <span className="w-2 h-2 rounded-full bg-orange-600"></span>
-                <span>Junior Secondary (JSS 1–3) (342 • 96.8%)</span>
+                <span>Junior Secondary (JSS 1–3) ({tierCount('jss')} • {pct(tierCount('jss'), total)})</span>
               </button>
               <button
-                onClick={() => setSelectedTier('sss')}
+                onClick={() => resetPage(setSelectedTier)('sss')}
                 className={`px-4 py-2 rounded-lg font-medium text-sm transition-all flex items-center gap-2 ${
                   selectedTier === 'sss'
                     ? 'bg-gray-700 text-white shadow-sm'
@@ -391,7 +425,7 @@ export default function StudentDirectoryPage() {
                 }`}
               >
                 <span className="w-2 h-2 rounded-full bg-gray-700"></span>
-                <span>Senior Secondary (SSS 1–3) (290 • 98.1%)</span>
+                <span>Senior Secondary (SSS 1–3) ({tierCount('sss')} • {pct(tierCount('sss'), total)})</span>
               </button>
             </div>
 
@@ -406,7 +440,7 @@ export default function StudentDirectoryPage() {
                   <input
                     type="text"
                     value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onChange={(e) => resetPage(setSearchQuery)(e.target.value)}
                     className="w-full pl-10 pr-4 py-2 bg-gray-50 text-gray-900 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 placeholder:text-gray-400"
                     placeholder="Search by name, admission no, NIN, or guardian..."
                   />
@@ -416,15 +450,13 @@ export default function StudentDirectoryPage() {
                 <div className="md:col-span-2">
                   <select
                     value={selectedClass}
-                    onChange={(e) => setSelectedClass(e.target.value)}
+                    onChange={(e) => resetPage(setSelectedClass)(e.target.value)}
                     className="w-full px-3 py-2 bg-gray-50 text-gray-900 rounded-lg text-sm focus:outline-none cursor-pointer"
                   >
-                    <option>All Classes & Arms</option>
-                    <option>Nursery 1 & 2</option>
-                    <option>Basic 4 Emerald</option>
-                    <option>Basic 6 Gold</option>
-                    <option>JSS 2 Sapphire</option>
-                    <option>SSS 2 Science A</option>
+                    <option value="all">All Classes & Arms</option>
+                    {visibleArms.map((a) => (
+                      <option key={a.id} value={a.id}>{a.fullName}</option>
+                    ))}
                   </select>
                 </div>
 
@@ -441,21 +473,27 @@ export default function StudentDirectoryPage() {
 
                 {/* NIN Status */}
                 <div className="md:col-span-2">
-                  <select className="w-full px-3 py-2 bg-gray-50 text-gray-900 rounded-lg text-sm focus:outline-none cursor-pointer">
-                    <option>NIN: All Statuses</option>
-                    <option>NIMC Verified</option>
-                    <option>Pending Verification</option>
-                    <option>Exempt / Diplomats</option>
+                  <select
+                    value={ninFilter}
+                    onChange={(e) => resetPage(setNinFilter)(e.target.value as NinFilter)}
+                    className="w-full px-3 py-2 bg-gray-50 text-gray-900 rounded-lg text-sm focus:outline-none cursor-pointer"
+                  >
+                    <option value="all">NIN: All Statuses</option>
+                    <option value="linked">NIN on File</option>
+                    <option value="pending">Pending / Not Provided</option>
                   </select>
                 </div>
 
                 {/* Enrollment Status */}
                 <div className="md:col-span-2">
-                  <select className="w-full px-3 py-2 bg-gray-50 text-gray-900 rounded-lg text-sm focus:outline-none cursor-pointer">
-                    <option>Status: All Active</option>
-                    <option>Active Enrolled</option>
-                    <option>Flagged / Pending</option>
-                    <option>Graduating 2025</option>
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => resetPage(setStatusFilter)(e.target.value as StatusFilter)}
+                    className="w-full px-3 py-2 bg-gray-50 text-gray-900 rounded-lg text-sm focus:outline-none cursor-pointer"
+                  >
+                    <option value="active">Status: Active Enrolled</option>
+                    <option value="archived">Archived (Left School)</option>
+                    <option value="all">All incl. Archived</option>
                   </select>
                 </div>
               </div>
@@ -464,18 +502,20 @@ export default function StudentDirectoryPage() {
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">Active Filters:</span>
                 <span className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-gray-100 text-gray-900 text-xs">
-                  <span>Tier: All Composite Tiers</span>
-                  <button className="text-gray-500 hover:text-red-600 leading-none">✕</button>
+                  <span>Tier: {TIER_LABEL[selectedTier]}</span>
+                  <button onClick={() => resetPage(setSelectedTier)('all')} className="text-gray-500 hover:text-red-600 leading-none">✕</button>
                 </span>
                 <span className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-gray-100 text-gray-900 text-xs">
-                  <span>Session: 2024/2025 Regular</span>
+                  <span>Session: <CurrentSessionText format="{session}" /></span>
                   <button className="text-gray-500 hover:text-red-600 leading-none">✕</button>
                 </span>
-                <span className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-green-100 text-green-700 text-xs font-semibold">
-                  <span>NIN Linked &gt; 96%</span>
-                  <button className="text-green-700 hover:text-red-600 leading-none">✕</button>
-                </span>
-                <button className="text-blue-600 hover:underline text-xs font-semibold ml-2">Clear all filters</button>
+                {ninFilter !== 'all' && (
+                  <span className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-green-100 text-green-700 text-xs font-semibold">
+                    <span>{ninFilter === 'linked' ? 'NIN on File' : 'NIN Pending'}</span>
+                    <button onClick={() => resetPage(setNinFilter)('all')} className="text-green-700 hover:text-red-600 leading-none">✕</button>
+                  </span>
+                )}
+                <button onClick={clearAll} className="text-blue-600 hover:underline text-xs font-semibold ml-2">Clear all filters</button>
               </div>
             </div>
 
@@ -487,7 +527,7 @@ export default function StudentDirectoryPage() {
                 <div className="px-4 py-3 bg-gray-50 flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className="font-semibold text-gray-900">Roster Directory</span>
-                    <span className="px-2 py-0.5 rounded-full bg-gray-200 text-gray-700 text-xs font-bold">7 of 1,428 Shown</span>
+                    <span className="px-2 py-0.5 rounded-full bg-gray-200 text-gray-700 text-xs font-bold">{pageRows.length} of {total.toLocaleString()} Shown</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-sm text-gray-600">Bulk Actions:</span>
@@ -524,12 +564,25 @@ export default function StudentDirectoryPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
-                      {dummyStudents.map((student, idx) => (
+                      {pageRows.length === 0 && (
+                        <tr>
+                          <td colSpan={8} className="py-10 px-3 text-center text-sm text-gray-500">
+                            {studentsLoading
+                              ? 'Loading learners…'
+                              : studentsError
+                                ? 'Could not load learners. Please refresh the page.'
+                                : total === 0
+                                  ? 'No learners enrolled yet. Use “+ Enroll New Student” to add the first one.'
+                                  : 'No learners match the current filters.'}
+                          </td>
+                        </tr>
+                      )}
+                      {pageRows.map((student) => (
                         <tr
                           key={student.id}
                           onClick={() => setSelectedStudent(student)}
                           className={`${
-                            selectedStudent.id === student.id
+                            selectedStudent?.id === student.id
                               ? 'bg-blue-50 hover:bg-blue-100'
                               : 'hover:bg-gray-50'
                           } transition-colors cursor-pointer`}
@@ -537,18 +590,18 @@ export default function StudentDirectoryPage() {
                           <td className="py-3.5 px-3 text-center">
                             <input
                               type="checkbox"
-                              checked={selectedStudent.id === student.id}
+                              checked={selectedStudent?.id === student.id}
                               onChange={() => {}}
                               className="rounded text-blue-600 focus:ring-0"
                             />
                           </td>
                           <td className="py-3.5 px-3">
                             <div className="flex items-center gap-3">
-                              <div className={`w-10 h-10 rounded-full ${selectedStudent.id === student.id ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'} flex items-center justify-center font-bold text-sm flex-shrink-0`}>
-                                {student.name.split(' ').map(n => n[0]).join('').substring(0, 2)}
+                              <div className={`w-10 h-10 rounded-full ${selectedStudent?.id === student.id ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'} flex items-center justify-center font-bold text-sm flex-shrink-0`}>
+                                {initials(student.name)}
                               </div>
                               <div className="flex flex-col min-w-0">
-                                <span className={`font-semibold truncate ${selectedStudent.id === student.id ? 'text-blue-600' : 'text-gray-900'}`}>
+                                <span className={`font-semibold truncate ${selectedStudent?.id === student.id ? 'text-blue-600' : 'text-gray-900'}`}>
                                   {student.name}
                                 </span>
                                 <span className="text-xs text-gray-600">{student.admissionNo} • {student.gender}</span>
@@ -574,10 +627,10 @@ export default function StudentDirectoryPage() {
                           </td>
                           <td className="py-3.5 px-3">
                             <div className="flex items-center gap-1.5">
-                              <svg className="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <svg className={`w-4 h-4 ${student.ninVerified ? 'text-green-600' : 'text-gray-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                               </svg>
-                              <span className="text-xs font-mono text-gray-900">{student.nin}</span>
+                              <span className={`text-xs ${student.ninVerified ? 'font-mono text-gray-900' : 'text-gray-500'}`}>{student.nin}</span>
                             </div>
                           </td>
                           <td className="py-3.5 px-3">
@@ -591,14 +644,21 @@ export default function StudentDirectoryPage() {
                               <button
                                 onClick={() => setSelectedStudent(student)}
                                 className={`px-3 py-1 rounded ${
-                                  selectedStudent.id === student.id
+                                  selectedStudent?.id === student.id
                                     ? 'bg-blue-600 text-white'
                                     : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                                 } text-xs font-medium shadow-sm`}
                               >
                                 Inspect
                               </button>
-                              <button className="p-1 rounded text-gray-500 hover:text-gray-700 hover:bg-gray-100">
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  navigate(`/students/${student.id}`)
+                                }}
+                                title="Open full profile"
+                                className="p-1 rounded text-gray-500 hover:text-gray-700 hover:bg-gray-100"
+                              >
                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
                                 </svg>
@@ -614,10 +674,14 @@ export default function StudentDirectoryPage() {
                 {/* Pagination */}
                 <div className="p-4 bg-gray-50 flex flex-col sm:flex-row items-center justify-between gap-3 text-gray-600 text-sm">
                   <div className="flex items-center gap-2">
-                    <span>Showing <span className="font-bold text-gray-900">1–7</span> of <span className="font-bold text-gray-900">1,428</span> student profiles</span>
+                    <span>Showing <span className="font-bold text-gray-900">{firstShown}–{lastShown}</span> of <span className="font-bold text-gray-900">{rows.length.toLocaleString()}</span> student profiles</span>
                     <span className="text-gray-400">•</span>
                     <span>Rows per page:</span>
-                    <select className="bg-white text-gray-900 px-2 py-0.5 rounded text-xs">
+                    <select
+                      value={pageSize}
+                      onChange={(e) => resetPage(setPageSize)(Number(e.target.value))}
+                      className="bg-white text-gray-900 px-2 py-0.5 rounded text-xs"
+                    >
                       <option>7</option>
                       <option>15</option>
                       <option>50</option>
@@ -625,27 +689,54 @@ export default function StudentDirectoryPage() {
                     </select>
                   </div>
                   <div className="flex items-center gap-1">
-                    <button className="px-3 py-1 rounded bg-white text-gray-600 hover:text-gray-900 hover:bg-gray-100 text-xs">Previous</button>
-                    <button className="px-3 py-1 rounded bg-blue-600 text-white text-xs font-bold">1</button>
-                    <button className="px-3 py-1 rounded bg-white text-gray-600 hover:text-gray-900 hover:bg-gray-100 text-xs">2</button>
-                    <button className="px-3 py-1 rounded bg-white text-gray-600 hover:text-gray-900 hover:bg-gray-100 text-xs">3</button>
-                    <span className="px-1 text-gray-400">...</span>
-                    <button className="px-3 py-1 rounded bg-white text-gray-600 hover:text-gray-900 hover:bg-gray-100 text-xs">204</button>
-                    <button className="px-3 py-1 rounded bg-white text-gray-600 hover:text-gray-900 hover:bg-gray-100 text-xs">Next</button>
+                    <button
+                      onClick={() => setPage(Math.max(1, currentPage - 1))}
+                      disabled={currentPage === 1}
+                      className="px-3 py-1 rounded bg-white text-gray-600 hover:text-gray-900 hover:bg-gray-100 text-xs disabled:opacity-50"
+                    >
+                      Previous
+                    </button>
+                    {pageButtons.map((n, i) => (
+                      <span key={n} className="contents">
+                        {i > 0 && n - pageButtons[i - 1] > 1 && <span className="px-1 text-gray-400">...</span>}
+                        <button
+                          onClick={() => setPage(n)}
+                          className={
+                            n === currentPage
+                              ? 'px-3 py-1 rounded bg-blue-600 text-white text-xs font-bold'
+                              : 'px-3 py-1 rounded bg-white text-gray-600 hover:text-gray-900 hover:bg-gray-100 text-xs'
+                          }
+                        >
+                          {n}
+                        </button>
+                      </span>
+                    ))}
+                    <button
+                      onClick={() => setPage(Math.min(pageCount, currentPage + 1))}
+                      disabled={currentPage === pageCount}
+                      className="px-3 py-1 rounded bg-white text-gray-600 hover:text-gray-900 hover:bg-gray-100 text-xs disabled:opacity-50"
+                    >
+                      Next
+                    </button>
                   </div>
                 </div>
               </div>
 
               {/* Quick Profile Dossier */}
+              {!selectedStudent ? (
+                <div className="lg:col-span-4 bg-white rounded-xl shadow-sm p-6 text-center text-sm text-gray-500">
+                  {studentsLoading ? 'Loading learner profile…' : 'Select a learner to view their profile.'}
+                </div>
+              ) : (
               <div className="lg:col-span-4 bg-white rounded-xl shadow-sm overflow-hidden flex flex-col space-y-4 p-6">
                 {/* Header */}
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3">
                     <div className="relative">
                       <div className="w-16 h-16 rounded-2xl bg-blue-600 text-white flex items-center justify-center text-2xl font-bold shadow-md">
-                        {selectedStudent.name.split(' ').map(n => n[0]).join('').substring(0, 2)}
+                        {initials(selectedStudent.name)}
                       </div>
-                      <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-green-500 text-white flex items-center justify-center shadow-xs">
+                      <span className={`absolute -bottom-1 -right-1 w-5 h-5 rounded-full ${selectedStudent.ninVerified ? 'bg-green-500' : 'bg-gray-400'} text-white flex items-center justify-center shadow-xs`}>
                         <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
                         </svg>
@@ -654,7 +745,7 @@ export default function StudentDirectoryPage() {
                     <div className="flex flex-col">
                       <span className="text-lg font-bold text-gray-900 leading-tight">{selectedStudent.name}</span>
                       <span className="text-sm text-blue-600 font-semibold">{selectedStudent.admissionNo}</span>
-                      <span className="text-xs text-gray-500 mt-0.5">{selectedStudent.classArm} • {selectedStudent.tier.replace('_', ' ')}</span>
+                      <span className="text-xs text-gray-500 mt-0.5">{selectedStudent.classArm} • {titleCase(selectedStudent.tier)}</span>
                     </div>
                   </div>
                   <span className={`px-2 py-0.5 rounded-full ${selectedStudent.statusColor === 'bg-green-500' ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'} text-xs font-bold`}>
@@ -664,18 +755,24 @@ export default function StudentDirectoryPage() {
 
                 {/* Photo */}
                 <div className="relative w-full h-44 rounded-xl overflow-hidden shadow-inner bg-gray-200">
-                  <img
-                    src={selectedStudent.photoUrl}
-                    alt={selectedStudent.name}
-                    className="w-full h-full object-cover"
-                  />
+                  {selectedStudent.photoUrl ? (
+                    <img
+                      src={selectedStudent.photoUrl}
+                      alt={selectedStudent.name}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-5xl font-bold text-gray-400">
+                      {initials(selectedStudent.name)}
+                    </div>
+                  )}
                   <div className="absolute inset-0 bg-gradient-to-t from-gray-900/80 via-transparent to-transparent flex items-end p-3">
                     <div className="flex items-center justify-between w-full text-white text-xs">
                       <div className="flex items-center gap-1.5">
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2" />
                         </svg>
-                        <span>Smart RFID #8812-B</span>
+                        <span>{selectedStudent.admissionNo}</span>
                       </div>
                       <span className="bg-white/20 backdrop-blur-md px-2 py-0.5 rounded">{selectedStudent.house}</span>
                     </div>
@@ -686,7 +783,7 @@ export default function StudentDirectoryPage() {
                 <div className="bg-gray-50 p-4 rounded-xl space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-gray-900 uppercase tracking-wider">Statutory Demographics</span>
-                    <span className="text-xs font-bold text-green-600">NIMC Authenticated</span>
+                    <span className={`text-xs font-bold ${selectedStudent.ninVerified ? 'text-green-600' : 'text-orange-600'}`}>{selectedStudent.ninVerified ? 'NIN on File' : 'NIN Pending'}</span>
                   </div>
                   <div className="grid grid-cols-2 gap-2 pt-1 text-sm">
                     <div className="flex flex-col bg-white p-2 rounded-lg">
@@ -712,31 +809,31 @@ export default function StudentDirectoryPage() {
                 {selectedStudent.tier !== 'EARLY_YEARS' && (
                   <div className="bg-gray-50 p-4 rounded-xl space-y-2.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-gray-900 uppercase tracking-wider">Academic Standing (Term 2)</span>
-                      <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-700 text-xs font-bold">Top 5%</span>
+                      <span className="text-xs font-bold text-gray-900 uppercase tracking-wider">Academic Standing (<CurrentSessionText format="{term}" />)</span>
+                      <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-700 text-xs font-bold">No results yet</span>
                     </div>
                     <div className="space-y-2 text-sm">
                       <div>
                         <div className="flex justify-between items-center mb-1">
                           <span className="text-gray-600">Weighted Cumulative Average</span>
-                          <span className="font-bold text-gray-900">{selectedStudent.academicAverage}% (Rank: {selectedStudent.rank})</span>
+                          <span className="font-bold text-gray-900">—</span>
                         </div>
                         <div className="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
-                          <div className="bg-blue-600 h-2 rounded-full" style={{ width: `${selectedStudent.academicAverage}%` }}></div>
+                          <div className="bg-blue-600 h-2 rounded-full" style={{ width: '0%' }}></div>
                         </div>
                       </div>
                       <div>
                         <div className="flex justify-between items-center mb-1">
                           <span className="text-gray-600">Term Roll-call Attendance</span>
-                          <span className="font-bold text-green-600">{selectedStudent.attendance}% (48 / 49 Days)</span>
+                          <span className="font-bold text-green-600">—</span>
                         </div>
                         <div className="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
-                          <div className="bg-green-600 h-2 rounded-full" style={{ width: `${selectedStudent.attendance}%` }}></div>
+                          <div className="bg-green-600 h-2 rounded-full" style={{ width: '0%' }}></div>
                         </div>
                       </div>
                       <div className="pt-1 flex items-center justify-between text-xs text-gray-600">
-                        <span>Behavioral Conduct: <strong className="text-gray-900 font-semibold">Exemplary (+12 Merits)</strong></span>
-                        <span>Infractions: <strong className="text-green-600 font-semibold">0 Recorded</strong></span>
+                        <span>Behavioral Conduct: <strong className="text-gray-900 font-semibold">No records</strong></span>
+                        <span>Infractions: <strong className="text-green-600 font-semibold">None recorded</strong></span>
                       </div>
                     </div>
                   </div>
@@ -760,14 +857,17 @@ export default function StudentDirectoryPage() {
                       <svg className="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
                       </svg>
-                      <span className="truncate">Plot 418 Maitama Extension, Abuja FCT</span>
+                      <span className="truncate">{selectedStudent.address}</span>
                     </p>
                   </div>
                 </div>
 
                 {/* Action Buttons */}
                 <div className="space-y-2 pt-1">
-                  <button className="w-full py-2.5 px-4 rounded-lg bg-blue-600 text-white font-semibold flex items-center justify-center gap-2 hover:bg-blue-700 transition-all shadow-md">
+                  <button
+                    onClick={() => navigate(`/students/${selectedStudent.id}`)}
+                    className="w-full py-2.5 px-4 rounded-lg bg-blue-600 text-white font-semibold flex items-center justify-center gap-2 hover:bg-blue-700 transition-all shadow-md"
+                  >
                     <span>Full Comprehensive Dossier</span>
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
@@ -789,6 +889,7 @@ export default function StudentDirectoryPage() {
                   </div>
                 </div>
               </div>
+              )}
             </div>
           </div>
         </main>

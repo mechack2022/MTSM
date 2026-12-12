@@ -14,6 +14,8 @@ import { PageHeader, Sidebar } from '@/components/layout'
 import { useRolesForSection, useCreateStaff } from '@/hooks/use-staff'
 import { type SchoolSection, type StaffRole, type CreateStaffRequest } from '@/types/staff'
 import { CodeSetSelect } from '@/components/code-sets/CodeSetField'
+import { PhoneInput } from '@/components/forms/PhoneInput'
+import { phoneFieldError } from '@/lib/validations/phone'
 
 export default function AddStaffPage() {
   const navigate = useNavigate()
@@ -53,6 +55,14 @@ export default function AddStaffPage() {
         alert('Staff member must not be older than 70 years.')
         return
       }
+    }
+
+    const phoneProblem =
+      phoneFieldError(formData.get('phone-whatsapp') as string, { required: true, label: 'Phone number' }) ??
+      phoneFieldError(formData.get('nok-phone') as string, { label: 'Next of kin phone' })
+    if (phoneProblem) {
+      alert(phoneProblem)
+      return
     }
 
     // Build the CreateStaffRequest object
@@ -239,19 +249,7 @@ export default function AddStaffPage() {
                         <label className="text-xs font-semibold text-[var(--md-sys-color-on-surface,#131b2e)] flex items-center gap-1" htmlFor="phone-whatsapp">
                           Phone Number / WhatsApp <span className="text-[var(--md-sys-color-error,#ba1a1a)]">*</span>
                         </label>
-                        <div className="relative">
-                          <svg className="w-[18px] h-[18px] absolute left-3 top-1/2 -translate-y-1/2 text-[var(--md-sys-color-outline,#737686)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                          </svg>
-                          <input
-                            className="w-full pl-10 pr-4 py-2.5 rounded-lg bg-[var(--md-sys-color-surface-container-low,#f2f3ff)] text-[var(--md-sys-color-on-surface,#131b2e)] text-sm placeholder:text-[var(--md-sys-color-outline,#737686)] focus:outline-none focus:bg-white focus:ring-2 focus:ring-[var(--md-sys-color-primary,#004ac6)] transition-all"
-                            id="phone-whatsapp"
-                            name="phone-whatsapp"
-                            placeholder="+234 803 000 0000"
-                            required
-                            type="tel"
-                          />
-                        </div>
+                        <PhoneInput id="phone-whatsapp" name="phone-whatsapp" required label="Phone number" className="w-full pr-4 py-2.5 rounded-lg bg-[var(--md-sys-color-surface-container-low,#f2f3ff)] text-[var(--md-sys-color-on-surface,#131b2e)] text-sm placeholder:text-[var(--md-sys-color-outline,#737686)] focus:outline-none focus:bg-white focus:ring-2 focus:ring-[var(--md-sys-color-primary,#004ac6)] transition-all" />
                       </div>
 
                       <div className="space-y-1.5">
@@ -334,18 +332,7 @@ export default function AddStaffPage() {
                           <span>Phone Number</span>
                           <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant,#434655)]">Optional</span>
                         </label>
-                        <div className="relative">
-                          <svg className="w-[18px] h-[18px] absolute left-3 top-1/2 -translate-y-1/2 text-[var(--md-sys-color-outline,#737686)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
-                          </svg>
-                          <input
-                            className="w-full pl-10 pr-4 py-2.5 rounded-lg bg-[var(--md-sys-color-surface-container-low,#f2f3ff)] text-[var(--md-sys-color-on-surface,#131b2e)] text-sm placeholder:text-[var(--md-sys-color-outline,#737686)] focus:outline-none focus:bg-white focus:ring-2 focus:ring-[var(--md-sys-color-primary,#004ac6)] transition-all"
-                            id="nok-phone"
-                            name="nok-phone"
-                            placeholder="+234 803 000 0000"
-                            type="tel"
-                          />
-                        </div>
+                        <PhoneInput id="nok-phone" name="nok-phone" label="Next of kin phone" className="w-full pr-4 py-2.5 rounded-lg bg-[var(--md-sys-color-surface-container-low,#f2f3ff)] text-[var(--md-sys-color-on-surface,#131b2e)] text-sm placeholder:text-[var(--md-sys-color-outline,#737686)] focus:outline-none focus:bg-white focus:ring-2 focus:ring-[var(--md-sys-color-primary,#004ac6)] transition-all" />
                       </div>
 
                       <div className="space-y-1.5">

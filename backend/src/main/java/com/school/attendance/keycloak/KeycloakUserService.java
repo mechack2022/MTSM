@@ -190,6 +190,31 @@ public class KeycloakUserService {
         return location.substring(location.lastIndexOf('/') + 1);
     }
 
+    /**
+     * Updates name and email. The realm uses email as username, so the username follows
+     * the email; a changed email is marked unverified until the user confirms it.
+     */
+    public void updateUserProfile(String userId, String email, String firstName, String lastName) {
+        RealmResource realmResource = keycloak.realm(config.getRealm());
+        UserResource userResource = realmResource.users().get(userId);
+        UserRepresentation user = userResource.toRepresentation();
+        boolean emailChanged = email != null && !email.equalsIgnoreCase(user.getEmail());
+        user.setFirstName(firstName);
+        user.setLastName(lastName);
+        if (emailChanged) {
+            user.setEmail(email);
+            user.setUsername(email);
+            user.setEmailVerified(false);
+        }
+        userResource.update(user);
+        log.info("Updated Keycloak profile for user {} (email changed: {})", userId, emailChanged);
+    }
+
+    public boolean isUserEnabled(String userId) {
+        RealmResource realmResource = keycloak.realm(config.getRealm());
+        return Boolean.TRUE.equals(realmResource.users().get(userId).toRepresentation().isEnabled());
+    }
+
     public void setEmailVerified(String userId, boolean verified) {
         RealmResource realmResource = keycloak.realm(config.getRealm());
         UserResource userResource = realmResource.users().get(userId);

@@ -57,6 +57,8 @@ public class TenantService {
 
     @Transactional
     public CreateTenantResponse createTenant(CreateTenantRequest request) {
+        // Stored as +234XXXXXXXXXX so lookups and uniqueness work whatever spelling was sent
+        String contactPhone = PhoneNumberValidator.formatOptional(request.contactPhone());
         if (tenantRepository.existsByCode(request.code())) {
             throw new DuplicateResourceException("Tenant code already exists: " + request.code());
         }
@@ -73,10 +75,10 @@ public class TenantService {
         }
 
         // Check for duplicate contact phone (if provided)
-        if (request.contactPhone() != null && !request.contactPhone().isBlank()) {
+        if (contactPhone != null && !contactPhone.isBlank()) {
             // Check if phone already exists for another user
-            userRepository.findByPhone(request.contactPhone()).ifPresent(existingUser -> {
-                throw new DuplicateResourceException("A user with this contact phone already exists: " + request.contactPhone());
+            userRepository.findByPhone(contactPhone).ifPresent(existingUser -> {
+                throw new DuplicateResourceException("A user with this contact phone already exists: " + contactPhone);
             });
         }
 
@@ -87,8 +89,8 @@ public class TenantService {
         }
 
         // Validate phone number format (if provided)
-        if (request.contactPhone() != null && !request.contactPhone().isBlank() &&
-            !PhoneNumberValidator.isValidNigerianPhoneNumber(request.contactPhone())) {
+        if (contactPhone != null && !contactPhone.isBlank() &&
+            !PhoneNumberValidator.isValidNigerianPhoneNumber(contactPhone)) {
             throw new IllegalArgumentException("Invalid Nigerian phone number. Expected format: 08012345678 or +2348012345678");
         }
 
@@ -128,7 +130,7 @@ public class TenantService {
                 .email(request.contactEmail())
                 .firstName(firstName)
                 .lastName(lastName)
-                .phone(request.contactPhone())
+                .phone(contactPhone)
                 .keycloakId(keycloakUserId)
                 .emailVerified(false)
                 .tenantId(null) // Will be set after tenant creation
@@ -306,7 +308,7 @@ public class TenantService {
             userUpdated = true;
         }
         if (request.contactPhone() != null) {
-            contactUser.setPhone(request.contactPhone());
+            contactUser.setPhone(PhoneNumberValidator.formatOptional(request.contactPhone()));
             userUpdated = true;
         }
 

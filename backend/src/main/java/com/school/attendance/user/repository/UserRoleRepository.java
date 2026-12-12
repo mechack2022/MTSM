@@ -62,6 +62,10 @@ public interface UserRoleRepository extends JpaRepository<UserRole, UUID> {
     /**
      * Check if a user has a specific role (any context)
      */
+    /** The school-scoped role row whether active or revoked (one row per scope: uk_user_role_scope). */
+    @Query("SELECT ur FROM UserRole ur WHERE ur.userId = :userId AND ur.role = :role AND ur.schoolId = :schoolId")
+    Optional<UserRole> findSchoolRoleAnyState(@Param("userId") UUID userId, @Param("role") String role, @Param("schoolId") UUID schoolId);
+
     @Query("SELECT COUNT(ur) > 0 FROM UserRole ur WHERE ur.userId = :userId AND ur.role = :role AND ur.isActive = true")
     boolean hasRole(@Param("userId") UUID userId, @Param("role") String role);
 

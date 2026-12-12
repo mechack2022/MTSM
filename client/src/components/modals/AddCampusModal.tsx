@@ -5,6 +5,7 @@
 // ============================================================================
 
 import { useState, useMemo } from 'react'
+import { PhoneInput } from '@/components/forms/PhoneInput'
 
 interface AddCampusModalProps {
   isOpen: boolean
@@ -893,16 +894,13 @@ export default function AddCampusModal({ isOpen, onClose, onSubmit }: AddCampusM
                     <label className="text-sm text-gray-900" htmlFor="principalPhone">
                       WhatsApp Phone (Instant Magic Link) <span className="text-red-600">*</span>
                     </label>
-                    <div className="flex items-center bg-gray-50 rounded-xl overflow-hidden focus-within:bg-gray-50 focus-within:shadow-md transition-all">
-                      <span className="px-3 py-3 text-sm text-gray-600 bg-gray-200/40">+234</span>
-                      <input
-                        className="w-full bg-transparent px-3 py-3 text-base text-gray-900 focus:outline-none"
-                        id="principalPhone"
-                        type="tel"
-                        value={principalPhone}
-                        onChange={(e) => setPrincipalPhone(e.target.value)}
-                      />
-                    </div>
+                    <PhoneInput
+                      id="principalPhone"
+                      required
+                      value={principalPhone}
+                      onChange={setPrincipalPhone}
+                      className="w-full bg-gray-50 rounded-xl pr-3 py-3 text-base text-gray-900 focus:outline-none focus:shadow-md transition-all"
+                    />
                     <span className="text-sm text-gray-600">Will receive encrypted passkey on submission.</span>
                   </div>
                 </div>
@@ -1579,15 +1577,11 @@ export default function AddCampusModal({ isOpen, onClose, onSubmit }: AddCampusM
                       </div>
                       <div>
                         <label className="text-xs text-gray-600 uppercase block mb-1">WhatsApp Authorization Mobile</label>
-                        <div className="flex items-center gap-2 bg-gray-50 px-3 py-2 rounded-lg shadow-sm">
-                          <span className="material-symbols-outlined text-blue-500 text-base">chat</span>
-                          <input
-                            className="w-full bg-transparent text-base text-gray-900 focus:outline-none"
-                            type="tel"
-                            value={principalPhoneFinal}
-                            onChange={(e) => setPrincipalPhoneFinal(e.target.value)}
-                          />
-                        </div>
+                        <PhoneInput
+                          value={principalPhoneFinal}
+                          onChange={setPrincipalPhoneFinal}
+                          className="w-full bg-gray-50 pr-3 py-2 rounded-lg shadow-sm text-base text-gray-900 focus:outline-none"
+                        />
                       </div>
                     </div>
                   </div>
@@ -1621,15 +1615,11 @@ export default function AddCampusModal({ isOpen, onClose, onSubmit }: AddCampusM
                       </div>
                       <div>
                         <label className="text-xs text-gray-600 uppercase block mb-1">WhatsApp Authorization Mobile</label>
-                        <div className="flex items-center gap-2 bg-gray-50 px-3 py-2 rounded-lg shadow-sm">
-                          <span className="material-symbols-outlined text-blue-500 text-base">chat</span>
-                          <input
-                            className="w-full bg-transparent text-base text-gray-900 focus:outline-none"
-                            type="tel"
-                            value={registrarPhone}
-                            onChange={(e) => setRegistrarPhone(e.target.value)}
-                          />
-                        </div>
+                        <PhoneInput
+                          value={registrarPhone}
+                          onChange={setRegistrarPhone}
+                          className="w-full bg-gray-50 pr-3 py-2 rounded-lg shadow-sm text-base text-gray-900 focus:outline-none"
+                        />
                       </div>
                     </div>
                   </div>

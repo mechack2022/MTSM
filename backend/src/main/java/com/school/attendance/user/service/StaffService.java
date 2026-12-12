@@ -1,5 +1,6 @@
 package com.school.attendance.user.service;
 
+import com.school.attendance.common.util.PhoneNumberValidator;
 import com.school.attendance.codeset.service.CodeSetLookupService;
 import com.school.attendance.common.exception.DuplicateResourceException;
 import com.school.attendance.common.exception.ResourceNotFoundException;
@@ -45,6 +46,11 @@ public class StaffService {
 
     @Transactional
     public StaffResponse createStaff(UUID schoolId, UUID tenantId, UUID createdBy, CreateStaffRequest request) {
+        // Phones are stored as +234XXXXXXXXXX
+        request.setPhone(PhoneNumberValidator.formatOptional(request.getPhone()));
+        if (request.getNextOfKin() != null) {
+            request.getNextOfKin().setPhone(PhoneNumberValidator.formatOptional(request.getNextOfKin().getPhone()));
+        }
         log.info("Creating staff member: {} {} for school: {}", request.getFirstName(), request.getLastName(), schoolId);
 
         if (staffRepository.existsByEmailAndDeletedAtIsNull(request.getEmail())) {
@@ -193,6 +199,10 @@ public class StaffService {
 
     @Transactional
     public StaffResponse updateStaff(UUID id, UUID schoolId, UUID updatedBy, UpdateStaffRequest request) {
+        if (request.getPhone() != null) request.setPhone(PhoneNumberValidator.formatOptional(request.getPhone()));
+        if (request.getNextOfKin() != null) {
+            request.getNextOfKin().setPhone(PhoneNumberValidator.formatOptional(request.getNextOfKin().getPhone()));
+        }
         Staff staff = staffRepository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Staff not found with id: " + id));
 

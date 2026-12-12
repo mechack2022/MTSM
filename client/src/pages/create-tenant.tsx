@@ -8,6 +8,8 @@ import { useNavigate } from 'react-router-dom'
 import { useCreateTenant } from '@/hooks/use-tenants'
 import { useStates, useLocalGovernments } from '@/hooks/use-locations'
 import type { CreateTenantResponse } from '@/types'
+import { PhoneInput } from '@/components/forms/PhoneInput'
+import { phoneFieldError, toNationalDigits } from '@/lib/validations/phone'
 
 // ============================================================================
 // ERROR MESSAGE COMPONENT
@@ -104,14 +106,6 @@ export default function CreateTenantPage() {
     }
   }
 
-  // Handle phone input - only numbers, max 10 digits
-  const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value.replace(/\D/g, '') // Remove non-digits
-    if (value.length <= 10) {
-      setContactPhone(value)
-      clearError('contactPhone')
-    }
-  }
 
   // Check subdomain availability
   const isSubdomainValid = subdomain.length > 2
@@ -201,8 +195,9 @@ Powered by EduManage Nigeria`
     // Contact Phone
     if (!contactPhone.trim()) {
       newErrors.contactPhone = 'Phone number is required'
-    } else if (contactPhone.length !== 10) {
-      newErrors.contactPhone = 'Phone number must be exactly 10 digits'
+    } else {
+      const phoneProblem = phoneFieldError(contactPhone)
+      if (phoneProblem) newErrors.contactPhone = phoneProblem
     }
 
     // Student Quota
@@ -736,23 +731,20 @@ Powered by EduManage Nigeria`
                         <label className="text-xs font-semibold text-gray-700" htmlFor="contactPhone">
                           Phone Number (Nigerian Mobile) <span className="text-red-600">*</span>
                         </label>
-                        <div className="relative">
-                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-gray-500 select-none">+234</span>
-                          <input
-                            className={`w-full pl-14 pr-4 py-2.5 rounded-lg text-gray-900 placeholder:text-gray-500 text-sm focus:outline-none focus:ring-2 transition-all ${
-                              errors.contactPhone
-                                ? 'bg-red-50 border border-red-300 focus:ring-red-500/20'
-                                : 'bg-gray-100 focus:bg-white focus:ring-blue-500/20'
-                            }`}
-                            id="contactPhone"
-                            placeholder="8031234567"
-                            type="tel"
-                            inputMode="numeric"
-                            maxLength={10}
-                            value={contactPhone}
-                            onChange={handlePhoneChange}
-                          />
-                        </div>
+                        <PhoneInput
+                          id="contactPhone"
+                          required
+                          value={contactPhone}
+                          onChange={(v) => {
+                            setContactPhone(toNationalDigits(v))
+                            clearError('contactPhone')
+                          }}
+                          className={`w-full pr-4 py-2.5 rounded-lg text-gray-900 placeholder:text-gray-500 text-sm focus:outline-none focus:ring-2 transition-all ${
+                            errors.contactPhone
+                              ? 'bg-red-50 border border-red-300 focus:ring-red-500/20'
+                              : 'bg-gray-100 focus:bg-white focus:ring-blue-500/20'
+                          }`}
+                        />
                         {errors.contactPhone ? (
                           <ErrorMessage message={errors.contactPhone} />
                         ) : (

@@ -4,7 +4,9 @@ import com.school.attendance.classmanagement.entity.ArmName;
 import com.school.attendance.classmanagement.entity.ClassArm;
 import com.school.attendance.classmanagement.entity.ClassName;
 import com.school.attendance.user.entity.SchoolSection;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -28,6 +30,11 @@ public interface ClassArmRepository extends JpaRepository<ClassArm, UUID> {
     List<ClassArm> findBySchoolIdAndIsActiveAndDeletedAtIsNull(UUID schoolId, Boolean isActive);
 
     Optional<ClassArm> findByIdAndDeletedAtIsNull(UUID id);
+
+    /** Locks the arm row so concurrent enrollments can't push it past capacity. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT ca FROM ClassArm ca WHERE ca.id = :id AND ca.deletedAt IS NULL")
+    Optional<ClassArm> findByIdForUpdate(@Param("id") UUID id);
 
     boolean existsBySchoolIdAndClassNameAndArmNameAndAcademicYearIdAndDeletedAtIsNull(
             UUID schoolId, ClassName className, ArmName armName, UUID academicYearId);

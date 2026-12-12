@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { useAuth } from '@/store'
 import { useCurrentSchool } from '@/hooks/use-schools'
+import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
 // ============================================================================
 // TYPE DEFINITIONS
@@ -157,7 +158,7 @@ export default function DisciplineBehaviorPage() {
                 <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                 </svg>
-                <span className="text-xs font-semibold">2024/2025 Session • Term 2 (Week 6)</span>
+                <span className="text-xs font-semibold"><CurrentSessionText format="{session} Session • {term} ({week})" /></span>
               </div>
             </div>
             <div className="flex items-center gap-4">
@@ -399,7 +400,7 @@ export default function DisciplineBehaviorPage() {
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-sm text-gray-600">Showing latest records for 2024/2025 Academic Term</span>
+                <span className="text-sm text-gray-600">Showing latest records for <CurrentSessionText format="{session} {term}" /></span>
                 <button className="text-blue-600 hover:underline text-sm font-semibold ml-2 inline-flex items-center gap-1">
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />

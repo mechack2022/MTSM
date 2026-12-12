@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { useAuth } from '@/store'
 import { useCurrentSchool } from '@/hooks/use-schools'
+import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
 // ============================================================================
 // TYPE DEFINITIONS
@@ -144,7 +145,7 @@ export default function ImportExportPage() {
                 <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                 </svg>
-                <span className="text-xs font-semibold">2024/2025 Session • Term 2 (Week 6)</span>
+                <span className="text-xs font-semibold"><CurrentSessionText format="{session} Session • {term} ({week})" /></span>
               </div>
             </div>
             <div className="flex items-center gap-4">
@@ -343,7 +344,7 @@ export default function ImportExportPage() {
                     <span className="w-5 h-5 rounded-full bg-teal-600 text-white text-xs flex items-center justify-center font-bold">2</span>
                     <span className="text-sm font-semibold text-gray-900">Pre-Formatted Headers &amp; Mandatory Fields</span>
                   </div>
-                  <span className="text-sm text-gray-600">Updated for 2024/2025 Session</span>
+                  <span className="text-sm text-gray-600">Updated for <CurrentSessionText format="{session}" /> Session</span>
                 </div>
                 <p className="text-sm text-gray-600 mt-1">
                   Use the prescribed columns to avoid rejection: <code className="bg-gray-200 px-1.5 py-0.5 rounded text-blue-600 font-mono text-xs">Learner_NIN</code>, <code className="bg-gray-200 px-1.5 py-0.5 rounded text-blue-600 font-mono text-xs">State_Of_Origin</code>, <code className="bg-gray-200 px-1.5 py-0.5 rounded text-blue-600 font-mono text-xs">LGA</code>, <code className="bg-gray-200 px-1.5 py-0.5 rounded text-blue-600 font-mono text-xs">Emergency_Contact</code>.
@@ -507,7 +508,7 @@ export default function ImportExportPage() {
                     <span className="px-2 py-0.5 rounded bg-gray-200 text-gray-700 text-xs font-bold uppercase">Statutory</span>
                   </div>
                   <div className="flex items-center justify-between pt-1 text-gray-600 text-sm">
-                    <span>Period: 2024/2025 Session</span>
+                    <span>Period: <CurrentSessionText format="{session}" /> Session</span>
                     <div className="flex items-center gap-2">
                       <button onClick={() => handleExport('UBEC National Census (CSV)')} className="px-2.5 py-1 rounded bg-white hover:bg-gray-200 text-blue-600 text-xs font-semibold shadow-sm">CSV</button>
                       <button onClick={() => handleExport('UBEC National Census (XLSX)')} className="px-2.5 py-1 rounded bg-blue-600 text-white text-xs font-semibold shadow-sm">XLSX</button>

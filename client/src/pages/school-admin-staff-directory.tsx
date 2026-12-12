@@ -18,6 +18,7 @@ import { useNavigate } from 'react-router-dom'
 import { PageHeader, Sidebar } from '@/components/layout'
 import { useStaff } from '@/hooks/use-staff'
 import type { Staff } from '@/types'
+import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
 const getSectionFromSchoolSection = (schoolSection: string): string[] => {
   const sectionMap: Record<string, string> = {
@@ -236,7 +237,7 @@ export default function SchoolAdminStaffDirectoryPage() {
                     </span>
                   </div>
                   <p className="text-sm text-[var(--md-sys-color-on-surface-variant,#44474e)]">
-                    Crown Jewel High School Lekki · Academic Year 2024/2025
+                    Crown Jewel High School Lekki · Academic Year <CurrentSessionText format="{session}" />
                   </p>
                 </div>
                 <div className="flex gap-2">

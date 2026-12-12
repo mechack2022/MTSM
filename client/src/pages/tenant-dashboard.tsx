@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAppStore } from '@/store'
 import { useSchools, useActivateSchool, useDeactivateSchool } from '@/hooks/use-schools'
+import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
 // ============================================================================
 // COMPONENT
@@ -195,7 +196,7 @@ export default function TenantDashboardPage() {
                     <span className="w-1 h-1 rounded-full bg-gray-400"></span>
                     <span>Lagos & FCT Campuses</span>
                     <span className="w-1 h-1 rounded-full bg-gray-400"></span>
-                    <span className="text-green-600 font-semibold">2025/2026 Academic Session</span>
+                    <span className="text-green-600 font-semibold"><CurrentSessionText format="{label}" /></span>
                   </p>
                 </div>
 

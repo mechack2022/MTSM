@@ -15,6 +15,49 @@
 
 const NIGERIAN_PHONE_REGEX = /^(\+?234|0)[7-9][0-1]\d{8}$/
 
+/** The 10 digits after +234 (no leading 0), e.g. 8031234567. */
+const NATIONAL_REGEX = /^[7-9][0-1]\d{8}$/
+
+export const PHONE_COUNTRY_CODE = '+234'
+export const PHONE_NATIONAL_LENGTH = 10
+export const PHONE_FORMAT_HINT = '10 digits after +234, e.g. 803 123 4567'
+
+/**
+ * The national part of any accepted spelling: "08031234567", "+234 803 123 4567",
+ * "2348031234567" and "8031234567" all give "8031234567". Partial input gives the
+ * digits typed so far (max 10).
+ */
+export function toNationalDigits(value: string | null | undefined): string {
+  let digits = (value ?? '').replace(/\D/g, '')
+  if (digits.startsWith('234') && digits.length > PHONE_NATIONAL_LENGTH) digits = digits.slice(3)
+  digits = digits.replace(/^0+/, '')
+  return digits.slice(0, PHONE_NATIONAL_LENGTH)
+}
+
+/** "+2348031234567", or "" when nothing is entered. Partial numbers stay partial (and fail validation). */
+export function toPhoneValue(value: string | null | undefined): string {
+  const national = toNationalDigits(value)
+  return national ? PHONE_COUNTRY_CODE + national : ''
+}
+
+/** Same rule as tenant-admin creation and the backend: +234 followed by a 10-digit Nigerian mobile number. */
+export function phoneFieldError(value: string | null | undefined, opts: { required?: boolean; label?: string } = {}): string | null {
+  const label = opts.label ?? 'Phone number'
+  const national = toNationalDigits(value)
+  if (!national) return opts.required ? `${label} is required` : null
+  if (national.length < PHONE_NATIONAL_LENGTH) return `${label} must be ${PHONE_FORMAT_HINT}`
+  if (!NATIONAL_REGEX.test(national)) return `${label} is not a valid Nigerian mobile number (${PHONE_FORMAT_HINT})`
+  return null
+}
+
+/** For display: "+234 803 123 4567". Falls back to the raw value for numbers in another format. */
+export function displayPhone(value: string | null | undefined): string {
+  if (!value) return ''
+  const national = toNationalDigits(value)
+  if (!NATIONAL_REGEX.test(national)) return value
+  return `${PHONE_COUNTRY_CODE} ${national.slice(0, 3)} ${national.slice(3, 6)} ${national.slice(6)}`
+}
+
 export function isValidNigerianPhoneNumber(phone: string | null | undefined): boolean {
   if (!phone) return false
 

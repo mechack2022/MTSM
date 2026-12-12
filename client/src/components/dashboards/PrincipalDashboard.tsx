@@ -6,6 +6,7 @@
 // ============================================================================
 
 import * as React from 'react'
+import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
 export default function PrincipalDashboard() {
   const [selectedSection, setSelectedSection] = React.useState<'all' | 'jss' | 'sss'>('all')
@@ -29,7 +30,7 @@ export default function PrincipalDashboard() {
                   College Principal Desk
                 </span>
                 <span className="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant text-xs">
-                  Session: 2024/2025 · First Term · Week 6
+                  Session: <CurrentSessionText format="{session} · {term} · {week}" />
                 </span>
                 <span className="px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container font-semibold flex items-center gap-1 text-xs">
                   <span className="w-1.5 h-1.5 rounded-full bg-secondary"></span>

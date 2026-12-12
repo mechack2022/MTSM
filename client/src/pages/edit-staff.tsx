@@ -14,6 +14,8 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useStaffById, useUpdateStaff } from '@/hooks/use-staff'
 import toast from 'react-hot-toast'
 import { CodeSetLabel, CodeSetSelect } from '@/components/code-sets/CodeSetField'
+import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
+import { PhoneInput } from '@/components/forms/PhoneInput'
 
 export default function EditStaffPage() {
   const navigate = useNavigate()
@@ -173,7 +175,7 @@ export default function EditStaffPage() {
               <span className="text-xs font-bold text-gray-900 truncate">Campus: Lekki Branch</span>
             </div>
             <div className="pl-4">
-              <span className="text-xs text-gray-600">Term 1 Active · 2024/2025</span>
+              <span className="text-xs text-gray-600"><CurrentSessionText format="{term} Active · {session}" /></span>
             </div>
             <div className="mt-1 pt-1 border-t border-gray-200 flex items-center justify-between">
               <span className="text-[11px] font-bold text-gray-500 uppercase">Trust Registry</span>
@@ -335,10 +337,10 @@ export default function EditStaffPage() {
                         Phone Number
                       </label>
                       {isEditing ? (
-                        <input
-                          type="tel"
+                        <PhoneInput
+                          name="phone"
                           defaultValue={staffData.phone}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                          className="w-full pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                         />
                       ) : (
                         <p className="text-sm font-medium text-gray-900">{staffData.phone}</p>

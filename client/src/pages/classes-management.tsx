@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useCurrentSchool } from '@/hooks/use-schools'
 import { useAuth, useAppStore } from '@/store'
 import { useLogout } from '@/hooks/use-auth'
+import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
 export default function ClassesManagementPage() {
   const navigate = useNavigate()
@@ -294,7 +295,7 @@ export default function ClassesManagementPage() {
               <span className="text-xs font-bold text-gray-900 truncate">Campus: {school.localGovernmentName || school.stateName}</span>
             </div>
             <div className="pl-4">
-              <span className="text-xs text-gray-600">Term 1 Active · 2024/2025</span>
+              <span className="text-xs text-gray-600"><CurrentSessionText format="{term} Active · {session}" /></span>
             </div>
             <div className="mt-1 pt-1 border-t border-gray-200 flex items-center justify-between">
               <span className="text-[11px] font-bold text-gray-500 uppercase">Trust Registry</span>

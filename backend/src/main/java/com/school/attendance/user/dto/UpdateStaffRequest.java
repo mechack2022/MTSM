@@ -1,5 +1,6 @@
 package com.school.attendance.user.dto;
 
+import com.school.attendance.common.validation.NigerianPhone;
 import com.school.attendance.common.validation.AgeRange;
 import com.school.attendance.user.entity.NextOfKin;
 import com.school.attendance.user.entity.SchoolSection;
@@ -22,7 +23,7 @@ public class UpdateStaffRequest {
 
     private String lastName;
 
-    @Pattern(regexp = "^[0-9+\\-() ]*$", message = "Invalid phone number format")
+    @NigerianPhone
     private String phone;
 
     private SchoolSection schoolSection;
@@ -49,6 +50,7 @@ public class UpdateStaffRequest {
     @Pattern(regexp = "^[A-Z][A-Z0-9_]{0,39}$", message = "Gender must be a code set code (UPPER_SNAKE_CASE)")
     private String gender;
 
+    @jakarta.validation.Valid
     private NextOfKin nextOfKin;
 
     /** EMPLOYMENT_TYPE code set code. */

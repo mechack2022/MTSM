@@ -4,6 +4,8 @@ import { useCurrentSchool } from '@/hooks/use-schools'
 import { useAuth } from '@/store'
 import { useLogout } from '@/hooks/use-auth'
 import { Sidebar } from '@/components/layout/Sidebar'
+import { sessionStatusSuffix, useSessionOptions } from '@/hooks/use-academic-calendar'
+import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
 // Dummy applicant data
 const dummyApplicants = [
@@ -113,7 +115,11 @@ export default function AdmissionsEnrollmentPage() {
   const [selectedTab, setSelectedTab] = useState('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedTier, setSelectedTier] = useState('All Tiers')
-  const [selectedBatch, setSelectedBatch] = useState('2024/2025 Term 2 Mid-Session')
+  // Intake batches = current and upcoming sessions from the academic calendar
+  const { sessions, currentSession } = useSessionOptions()
+  const batchOptions = sessions.filter((s) => s.status !== 'ARCHIVED').reverse()
+  const [batchChoice, setSelectedBatch] = useState('')
+  const selectedBatch = batchChoice || currentSession?.id || batchOptions[0]?.id || ''
 
   if (isLoading || !school) {
     return (
@@ -145,7 +151,7 @@ export default function AdmissionsEnrollmentPage() {
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
-              <span className="text-xs font-semibold">2024/2025 Session • Term 2 (Week 6)</span>
+              <span className="text-xs font-semibold"><CurrentSessionText format="{session} Session • {term} ({week})" /></span>
             </div>
           </div>
 
@@ -193,7 +199,7 @@ export default function AdmissionsEnrollmentPage() {
                     NDPA 2023 Compliant
                   </span>
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gray-200 text-gray-700 text-xs font-bold">
-                    2024/2025 Mid-Year & Next Session
+                    <CurrentSessionText format="{session}" /> Mid-Year & Next Session
                   </span>
                 </div>
               </div>
@@ -431,9 +437,13 @@ export default function AdmissionsEnrollmentPage() {
                         onChange={(e) => setSelectedBatch(e.target.value)}
                         className="bg-transparent font-bold text-gray-900 focus:outline-none cursor-pointer"
                       >
-                        <option>2024/2025 Term 2 Mid-Session</option>
-                        <option>2025/2026 Fresh Intake Cohort</option>
-                        <option>Lateral Transfers Q2</option>
+                        {batchOptions.length === 0 && <option value="">No sessions yet</option>}
+                        {batchOptions.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name} Session
+                            {sessionStatusSuffix(s.status)}
+                          </option>
+                        ))}
                       </select>
                     </div>
                     <button className="p-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-600 transition-colors" title="Export CSV">

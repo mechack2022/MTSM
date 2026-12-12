@@ -140,9 +140,11 @@ public class EmailVerificationService {
             }
         }
 
-        // If this is a tenant admin or school admin verification, update Keycloak
+        // Accounts created with a Keycloak login (tenant admin, school admin, guardian):
+        // mark the Keycloak email verified so the user can sign in
         if (verification.getVerificationType() == EmailVerification.VerificationType.TENANT_ADMIN ||
-            verification.getVerificationType() == EmailVerification.VerificationType.SCHOOL_ADMIN) {
+            verification.getVerificationType() == EmailVerification.VerificationType.SCHOOL_ADMIN ||
+            verification.getVerificationType() == EmailVerification.VerificationType.GUARDIAN_EMAIL) {
             String keycloakUserId = (String) metadata.get("keycloakUserId");
             if (keycloakUserId != null) {
                 try {

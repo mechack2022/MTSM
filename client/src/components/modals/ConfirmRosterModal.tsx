@@ -1,3 +1,5 @@
+import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
+
 // ============================================================================
 // CONFIRM ROSTER MODAL
 // ============================================================================
@@ -72,7 +74,7 @@ export default function ConfirmRosterModal({ isOpen, onClose, staffName, staffId
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
-              <span>Contract Effective: Term 1, 2024/2025 Academic Session</span>
+              <span>Contract Effective: <CurrentSessionText format="{term}, {label}" /></span>
             </div>
           </div>
 
@@ -130,7 +132,7 @@ export default function ConfirmRosterModal({ isOpen, onClose, staffName, staffId
           {/* Authorization Statement */}
           <div className="p-4 rounded-xl bg-gray-50 border-2 border-gray-300">
             <p className="text-xs text-gray-700 leading-relaxed">
-              <strong className="text-gray-900">Authorization Statement:</strong> By confirming this roster, you certify that all teaching assignments comply with Lagos State Ministry of Education guidelines, NERDC curriculum standards, and institutional policies. The appointee has been verified, is qualified, and authorized to commence duties effective Term 1, 2024/2025 Academic Session.
+              <strong className="text-gray-900">Authorization Statement:</strong> By confirming this roster, you certify that all teaching assignments comply with Lagos State Ministry of Education guidelines, NERDC curriculum standards, and institutional policies. The appointee has been verified, is qualified, and authorized to commence duties effective <CurrentSessionText format="{term}, {label}" />.
             </p>
             <div className="mt-3 flex items-center gap-2">
               <input type="checkbox" id="confirm-checkbox" className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />

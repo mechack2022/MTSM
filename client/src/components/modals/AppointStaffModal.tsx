@@ -6,6 +6,7 @@
 
 import { useState, FormEvent } from 'react'
 import toast from 'react-hot-toast'
+import { PhoneInput } from '@/components/forms/PhoneInput'
 
 interface AppointStaffModalProps {
   isOpen: boolean
@@ -157,21 +158,13 @@ export default function AppointStaffModal({ isOpen, onClose, onSubmit }: Appoint
               {/* Nigerian Mobile Phone */}
               <div className="space-y-1.5">
                 <label className="block text-xs font-semibold text-gray-900" htmlFor="phoneNumber">Nigerian Mobile Phone</label>
-                <div className="relative flex items-center">
-                  <div className="absolute left-3 flex items-center gap-1.5 pointer-events-none text-gray-900 text-xs pr-2 border-r border-gray-300">
-                    <span className="text-sm leading-none" title="Nigeria">🇳🇬</span>
-                    <span className="font-bold">+234</span>
-                  </div>
-                  <input
-                    className="w-full pl-24 pr-4 py-2 rounded-lg border border-gray-300 bg-gray-50 focus:bg-white text-gray-900 placeholder:text-gray-500 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none transition-all"
-                    id="phoneNumber"
-                    placeholder="0803 456 7890"
-                    required
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                  />
-                </div>
+                <PhoneInput
+                  id="phoneNumber"
+                  required
+                  value={phone}
+                  onChange={setPhone}
+                  className="w-full pr-4 py-2 rounded-lg border border-gray-300 bg-gray-50 focus:bg-white text-gray-900 placeholder:text-gray-500 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none transition-all"
+                />
                 <span className="block text-[11px] text-gray-600">Used for direct WhatsApp &amp; SMS credential dispatch</span>
               </div>
             </div>

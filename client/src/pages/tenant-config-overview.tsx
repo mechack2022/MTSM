@@ -11,6 +11,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { TenantAdminSidebar } from '@/components/layout/TenantAdminSidebar'
+import { useSessionOptions } from '@/hooks/use-academic-calendar'
 
 // ----------------------------------------------------------------------------
 // Types
@@ -171,7 +172,7 @@ const MODULES: ConfigModule[] = [
     actionLabel: 'Start Fee Setup',
     blocking: 'Blocking Finance Module',
     nextStep: {
-      title: 'Configure the standardized Fee Structure and payment gateways for 2024/2025 Term 3',
+      title: 'Configure the standardized Fee Structure and payment gateways for the next term',
       hint: 'Enables Paystack / Flutterwave direct parent settlement accounts',
       hintIcon: 'credit_card',
       cta: 'Set Up Fees',
@@ -248,7 +249,22 @@ export default function TenantConfigOverviewPage() {
   const navigate = useNavigate()
   const online = useOnlineStatus()
 
-  const modules = MODULES
+  // Academic Calendar card reflects the real academic_sessions / academic_terms
+  const { sessions, currentSession, currentTerm } = useSessionOptions()
+  const termCount = sessions.reduce((n, s) => n + s.terms.length, 0)
+  const modules = MODULES.map((m) =>
+    m.id !== 'academic-calendar'
+      ? m
+      : {
+          ...m,
+          summary: `${sessions.length} academic session${sessions.length === 1 ? '' : 's'} configured with ${termCount} term${termCount === 1 ? '' : 's'}.`,
+          chips: [
+            currentSession
+              ? { label: `${currentSession.name} ${currentTerm?.name ?? ''} Active`.replace(/\s+/g, ' '), icon: 'schedule', tone: 'success' as const }
+              : { label: 'No active session', icon: 'schedule', tone: 'warning' as const },
+          ],
+        }
+  )
   const completed = modules.filter(isDone)
   const pending = modules.filter((m) => !isDone(m))
   const overallProgress = Math.round(modules.reduce((sum, m) => sum + m.progress, 0) / modules.length)

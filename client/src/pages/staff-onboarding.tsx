@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CodeSetRadioGroup, CodeSetSelect } from '@/components/code-sets/CodeSetField'
+import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
+import { PhoneInput } from '@/components/forms/PhoneInput'
 
 interface StaffFormData {
   fullName: string
@@ -212,7 +214,7 @@ export default function StaffOnboarding() {
               <span className="text-xs font-bold text-gray-900 truncate">Campus: Lekki Branch</span>
             </div>
             <div className="pl-4">
-              <span className="text-xs text-gray-600">Term 1 Active · 2024/2025</span>
+              <span className="text-xs text-gray-600"><CurrentSessionText format="{term} Active · {session}" /></span>
             </div>
             <div className="mt-1 pt-1 border-t border-gray-200 flex items-center justify-between">
               <span className="text-[11px] font-bold text-gray-500 uppercase">Trust Registry</span>
@@ -237,7 +239,7 @@ export default function StaffOnboarding() {
               <svg className="w-3.5 h-3.5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
-              <span className="text-xs font-bold text-gray-600">2024/2025 Term 1</span>
+              <span className="text-xs font-bold text-gray-600"><CurrentSessionText format="{session} {term}" /></span>
             </div>
           </div>
 
@@ -378,20 +380,12 @@ export default function StaffOnboarding() {
                           <span>WhatsApp Verified</span>
                         </div>
                       </div>
-                      <div className="relative flex items-center">
-                        <div className="absolute left-3 flex items-center gap-1.5 pointer-events-none">
-                          <span className="text-base">🇳🇬</span>
-                          <span className="text-xs font-bold text-gray-900">+234</span>
-                        </div>
-                        <input
-                          className="w-full bg-gray-50 text-gray-900 text-sm rounded-lg pl-20 pr-4 py-2.5 outline-none focus:bg-gray-100 focus:ring-2 focus:ring-blue-500/20 transition-all placeholder:text-gray-400"
-                          type="tel"
-                          placeholder="800 000 0000"
-                          value={formData.phone}
-                          onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                          required
-                        />
-                      </div>
+                      <PhoneInput
+                        required
+                        value={formData.phone}
+                        onChange={(v) => setFormData({ ...formData, phone: v })}
+                        className="w-full bg-gray-50 text-gray-900 text-sm rounded-lg pr-4 py-2.5 outline-none focus:bg-gray-100 focus:ring-2 focus:ring-blue-500/20 transition-all placeholder:text-gray-400"
+                      />
                       <span className="text-xs text-gray-600">Used for instant 2FA & daily shift alerts</span>
                     </div>
 

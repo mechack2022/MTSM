@@ -1,0 +1,194 @@
+package com.school.attendance.student.controller;
+
+import com.school.attendance.common.exception.BusinessException;
+import com.school.attendance.student.dto.EnrollStudentRequest;
+import com.school.attendance.student.dto.StudentActionRequests;
+import com.school.attendance.student.dto.StudentHistoryResponse;
+import com.school.attendance.student.dto.StudentResponse;
+import com.school.attendance.student.dto.StudentResponse.GuardianSummary;
+import com.school.attendance.student.dto.UpdateStudentRequest;
+import com.school.attendance.student.service.Actor;
+import com.school.attendance.student.service.StudentGuardianService;
+import com.school.attendance.student.service.StudentService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Learner records.
+ *
+ * <ul>
+ *   <li>View: school leadership and teachers.</li>
+ *   <li>Enroll, edit profile, change class, archive/restore: School Admin, Principal, Head Teacher.
+ *       Identity corrections inside an edit need a School Admin (checked in the service).</li>
+ *   <li>Guardians: School Admin and Principal.</li>
+ *   <li>Delete (mistaken enrolment only): School Admin.</li>
+ * </ul>
+ */
+@RestController
+@RequestMapping("/api/v1/students")
+@RequiredArgsConstructor
+public class StudentController {
+
+    private static final String VIEW = "hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER', 'TEACHER', 'CLASS_TEACHER', 'SUBJECT_TEACHER')";
+    private static final String MANAGE = "hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER')";
+    private static final String GUARDIANS = "hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL')";
+    private static final String ADMIN = "hasRole('SCHOOL_ADMIN')";
+
+    private final StudentService studentService;
+    private final StudentGuardianService guardianService;
+
+    /** Enrolls a learner and creates (or links) the primary guardian's account. */
+    @PostMapping
+    @PreAuthorize(MANAGE)
+    public ResponseEntity<StudentResponse> enroll(@Valid @RequestBody EnrollStudentRequest request,
+                                                  @AuthenticationPrincipal Jwt jwt) {
+        StudentResponse response = studentService.enroll(school(jwt), claim(jwt, "tenant_id"), actor(jwt), request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @GetMapping
+    @PreAuthorize(VIEW)
+    public List<StudentResponse> list(@RequestParam(defaultValue = "false") boolean includeArchived,
+                                      @AuthenticationPrincipal Jwt jwt) {
+        return studentService.list(school(jwt), includeArchived);
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize(VIEW)
+    public StudentResponse get(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        return studentService.get(id, school(jwt));
+    }
+
+    @GetMapping("/{id}/history")
+    @PreAuthorize(VIEW)
+    public List<StudentHistoryResponse> history(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        return studentService.history(id, school(jwt));
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize(MANAGE)
+    public StudentResponse update(@PathVariable UUID id, @Valid @RequestBody UpdateStudentRequest request,
+                                  @AuthenticationPrincipal Jwt jwt) {
+        return studentService.update(id, school(jwt), request, actor(jwt));
+    }
+
+    @PostMapping("/{id}/class-arm")
+    @PreAuthorize(MANAGE)
+    public StudentResponse changeClassArm(@PathVariable UUID id, @Valid @RequestBody StudentActionRequests.ChangeClassArm request,
+                                          @AuthenticationPrincipal Jwt jwt) {
+        return studentService.changeClassArm(id, school(jwt), request, actor(jwt));
+    }
+
+    @PostMapping("/{id}/archive")
+    @PreAuthorize(MANAGE)
+    public StudentResponse archive(@PathVariable UUID id, @Valid @RequestBody StudentActionRequests.Archive request,
+                                   @AuthenticationPrincipal Jwt jwt) {
+        return studentService.archive(id, school(jwt), request, actor(jwt));
+    }
+
+    @PostMapping("/{id}/restore")
+    @PreAuthorize(MANAGE)
+    public StudentResponse restore(@PathVariable UUID id, @Valid @RequestBody(required = false) StudentActionRequests.Restore request,
+                                   @AuthenticationPrincipal Jwt jwt) {
+        return studentService.restore(id, school(jwt), request == null ? new StudentActionRequests.Restore() : request, actor(jwt));
+    }
+
+    /** Body carries the reason (DELETE with a body is fine for our axios client). */
+    @DeleteMapping("/{id}")
+    @PreAuthorize(ADMIN)
+    public ResponseEntity<Void> delete(@PathVariable UUID id, @Valid @RequestBody StudentActionRequests.Delete request,
+                                       @AuthenticationPrincipal Jwt jwt) {
+        studentService.delete(id, school(jwt), request, actor(jwt));
+        return ResponseEntity.noContent().build();
+    }
+
+    // ---- Guardians -----------------------------------------------------------
+
+    /** Current guardians first, then removed ones (history). */
+    @GetMapping("/{id}/guardians")
+    @PreAuthorize(VIEW)
+    public List<GuardianSummary> guardians(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        return guardianService.list(id, school(jwt));
+    }
+
+    @PostMapping("/{id}/guardians")
+    @PreAuthorize(GUARDIANS)
+    public ResponseEntity<GuardianSummary> addGuardian(@PathVariable UUID id, @Valid @RequestBody StudentActionRequests.AddGuardian request,
+                                                       @AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(guardianService.add(id, school(jwt), request, actor(jwt)));
+    }
+
+    @PostMapping("/{id}/guardians/{linkId}/replace")
+    @PreAuthorize(GUARDIANS)
+    public GuardianSummary replaceGuardian(@PathVariable UUID id, @PathVariable UUID linkId,
+                                           @Valid @RequestBody StudentActionRequests.ReplaceGuardian request,
+                                           @AuthenticationPrincipal Jwt jwt) {
+        return guardianService.replace(id, linkId, school(jwt), request, actor(jwt));
+    }
+
+    @PostMapping("/{id}/guardians/{linkId}/primary")
+    @PreAuthorize(GUARDIANS)
+    public ResponseEntity<Void> makePrimary(@PathVariable UUID id, @PathVariable UUID linkId, @AuthenticationPrincipal Jwt jwt) {
+        guardianService.makePrimary(id, linkId, school(jwt), actor(jwt));
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/{id}/guardians/{linkId}")
+    @PreAuthorize(GUARDIANS)
+    public GuardianSummary updateGuardianLink(@PathVariable UUID id, @PathVariable UUID linkId,
+                                              @Valid @RequestBody StudentActionRequests.UpdateGuardianLink request,
+                                              @AuthenticationPrincipal Jwt jwt) {
+        return guardianService.updateRelationship(id, linkId, school(jwt), request, actor(jwt));
+    }
+
+    @PutMapping("/{id}/guardians/{linkId}/contact")
+    @PreAuthorize(GUARDIANS)
+    public GuardianSummary updateGuardianContact(@PathVariable UUID id, @PathVariable UUID linkId,
+                                                 @Valid @RequestBody StudentActionRequests.UpdateGuardianContact request,
+                                                 @AuthenticationPrincipal Jwt jwt) {
+        return guardianService.updateContact(id, linkId, school(jwt), request, actor(jwt));
+    }
+
+    @DeleteMapping("/{id}/guardians/{linkId}")
+    @PreAuthorize(GUARDIANS)
+    public ResponseEntity<Void> removeGuardian(@PathVariable UUID id, @PathVariable UUID linkId,
+                                               @Valid @RequestBody StudentActionRequests.UnlinkGuardian request,
+                                               @AuthenticationPrincipal Jwt jwt) {
+        guardianService.remove(id, linkId, school(jwt), request, actor(jwt));
+        return ResponseEntity.noContent().build();
+    }
+
+    // -------------------------------------------------------------------------
+
+    private static UUID school(Jwt jwt) {
+        return claim(jwt, "school_id");
+    }
+
+    private static UUID claim(Jwt jwt, String name) {
+        String value = jwt.getClaimAsString(name);
+        if (value == null || value.isBlank()) {
+            throw new BusinessException("Missing " + name + " in your session. Sign in with a school account.");
+        }
+        return UUID.fromString(value);
+    }
+
+    private static Actor actor(Jwt jwt) {
+        String id = jwt.getClaimAsString("user_id");
+        String name = jwt.getClaimAsString("name");
+        if (name == null || name.isBlank()) name = jwt.getClaimAsString("email");
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean admin = auth != null && auth.getAuthorities().stream().anyMatch(a -> "ROLE_SCHOOL_ADMIN".equals(a.getAuthority()));
+        return new Actor(UUID.fromString(id != null ? id : jwt.getSubject()), name, admin);
+    }
+}

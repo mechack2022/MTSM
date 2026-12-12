@@ -1,13 +1,41 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import toast from 'react-hot-toast'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { useCurrentSchool } from '@/hooks/use-schools'
 import { useAuth } from '@/store'
 import { CodeSetCheckboxGroup, CodeSetRadioGroup, CodeSetSelect } from '@/components/code-sets/CodeSetField'
 import { useReferenceData } from '@/hooks/use-locations'
 import type { CodeSetOption } from '@/types'
+import type { SchoolSection } from '@/types/class-arm'
+import { useEnrollStudent } from '@/hooks/use-students'
+import { PhoneInput } from '@/components/forms/PhoneInput'
+import { phoneFieldError } from '@/lib/validations/phone'
+import { STUDENT_AGE_BANDS, dobBounds, dobError } from '@/lib/validations/student-age'
+import { IMAGE_ACCEPT, useUploadImage, validateImageFile } from '@/hooks/use-files'
+import { ClassPlacementFields, EMPTY_PLACEMENT, type PlacementValue } from '@/components/students/ClassPlacementFields'
 
 type AcademicTier = 'earlyYears' | 'primary' | 'jss' | 'sss'
+
+/** Card tier -> school section / educational tier used by the backend. */
+const TIER_SECTION: Record<AcademicTier, SchoolSection> = {
+  earlyYears: 'EARLY_YEARS',
+  primary: 'PRIMARY',
+  jss: 'JUNIOR_SECONDARY',
+  sss: 'SENIOR_SECONDARY',
+}
+const TIERS = Object.keys(TIER_SECTION) as AcademicTier[]
+
+/** "Age: 12 Yrs, 4 Mos" from a YYYY-MM-DD date of birth. */
+function ageLabel(dob: string) {
+  if (!dob) return ''
+  const birth = new Date(dob)
+  const now = new Date()
+  let months = (now.getFullYear() - birth.getFullYear()) * 12 + (now.getMonth() - birth.getMonth())
+  if (now.getDate() < birth.getDate()) months -= 1
+  if (Number.isNaN(months) || months < 0) return ''
+  return `Age: ${Math.floor(months / 12)} Yrs, ${months % 12} Mos`
+}
 
 const selectCls =
   'w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:opacity-60'
@@ -30,6 +58,22 @@ export default function EnrollStudentPage() {
   const { user } = useAuth()
 
   const [selectedTier, setSelectedTier] = useState<AcademicTier>('primary')
+  // Session/term, class level and arm come from the DB for this tenant & school
+  const [placement, setPlacement] = useState<PlacementValue>(EMPTY_PLACEMENT)
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState('')
+  const [dateOfBirth, setDateOfBirth] = useState('')
+  // Calendar only offers birth dates allowed for the selected tier; re-checked when the tier changes
+  const dobRange = dobBounds(TIER_SECTION[selectedTier])
+  const dobProblem = dobError(TIER_SECTION[selectedTier], dateOfBirth)
+  const [nin, setNin] = useState('')
+  const [guardianFirstName, setGuardianFirstName] = useState('')
+  const [guardianLastName, setGuardianLastName] = useState('')
+  const [guardianEmail, setGuardianEmail] = useState('')
+  const [guardianPhone, setGuardianPhone] = useState('')
+  const [emergencyPhone, setEmergencyPhone] = useState('')
+  const [residentialAddress, setResidentialAddress] = useState('')
+  const [medicalNotes, setMedicalNotes] = useState('')
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [photoPreview, setPhotoPreview] = useState<string | null>(null)
   // Options come from the tenant's application code sets (stored value = code)
@@ -55,10 +99,37 @@ export default function EnrollStudentPage() {
   // States and LGAs come from the locations reference API, not code sets
   const { data: reference } = useReferenceData()
   const lgasForState = (reference?.localGovernments ?? []).filter((l) => l.stateId === stateOfOrigin)
+  const enrollStudent = useEnrollStudent()
+  const uploadPhoto = useUploadImage()
+  const submitting = uploadPhoto.isPending || enrollStudent.isPending
+
+  // Only tiers this school offers can be selected
+  // initialData (selected school) may not carry tiers yet: then every tier stays open and the server enforces
+  const schoolTiers = ((school as { educationalTiers?: string[] } | undefined)?.educationalTiers ?? []) as string[]
+  const offeredTiers = schoolTiers.length ? TIERS.filter((t) => schoolTiers.includes(TIER_SECTION[t])) : TIERS
+  const firstOffered = offeredTiers[0]
+  const selectedOffered = offeredTiers.includes(selectedTier)
+  useEffect(() => {
+    if (!selectedOffered && firstOffered) setSelectedTier(firstOffered)
+  }, [selectedOffered, firstOffered])
+
+  const selectTier = (tier: AcademicTier) => {
+    if (!offeredTiers.includes(tier) || tier === selectedTier) return
+    setSelectedTier(tier)
+    // Class level and arm are tier-specific; keep the session/term
+    setPlacement((p) => ({ ...p, classLevel: '', classArmId: '' }))
+    setSssDepartment('')
+  }
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0]
+      const problem = validateImageFile(file)
+      if (problem) {
+        toast.error(problem)
+        e.target.value = ''
+        return
+      }
       setSelectedFile(file)
       const reader = new FileReader()
       reader.onloadend = () => {
@@ -68,10 +139,83 @@ export default function EnrollStudentPage() {
     }
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    alert(`Enrolling student in ${selectedTier} tier...`)
-    // TODO: Implement actual enrollment logic
+    if (submitting) return
+    if (!placement.academicSessionId || !placement.academicTermId) return void toast.error('Select the academic session and term')
+    if (!placement.classArmId) return void toast.error('Select a classroom arm')
+    if (!gender) return void toast.error("Select the learner's gender")
+    if (selectedTier === 'sss' && !sssDepartment) return void toast.error('Select a departmental specialization track')
+    if (dobProblem) return void toast.error(dobProblem)
+    const phoneProblem =
+      phoneFieldError(guardianPhone, { required: true, label: 'Guardian phone' }) ?? phoneFieldError(emergencyPhone, { label: 'Emergency phone' })
+    if (phoneProblem) return void toast.error(phoneProblem)
+
+    // Passport photo goes to object storage first; the student record keeps its key
+    let photoKey: string | undefined
+    if (selectedFile) {
+      try {
+        photoKey = (await uploadPhoto.mutateAsync({ file: selectedFile, category: 'STUDENT_PHOTO' })).key
+      } catch (err: any) {
+        return void toast.error(err?.message || 'Photo upload failed')
+      }
+    }
+
+    const section = TIER_SECTION[selectedTier]
+    const early = section === 'EARLY_YEARS'
+    enrollStudent.mutate(
+      {
+        schoolSection: section,
+        classArmId: placement.classArmId,
+        academicSessionId: placement.academicSessionId,
+        academicTermId: placement.academicTermId,
+        residencyStatus: residency || undefined,
+        transportMode: residency === 'DAY' ? transportMode || undefined : undefined,
+        sssDepartment: section === 'SENIOR_SECONDARY' ? sssDepartment : undefined,
+        mealPlan: early ? mealPlan || undefined : undefined,
+        napSchedule: early ? napSchedule || undefined : undefined,
+        attendanceSchedule: early ? attendanceSchedule || undefined : undefined,
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        gender,
+        dateOfBirth,
+        nin: nin.trim() || undefined,
+        photoKey,
+        stateOfOriginId: stateOfOrigin || undefined,
+        lgaId: lga || undefined,
+        bloodGroup: bloodGroup || undefined,
+        genotype: genotype || undefined,
+        religion: religion || undefined,
+        nationality: nationality || undefined,
+        admissionType: admissionType || undefined,
+        guardian: {
+          firstName: guardianFirstName.trim(),
+          lastName: guardianLastName.trim(),
+          email: guardianEmail.trim(),
+          phone: guardianPhone,
+          relationship: guardianRelationship,
+        },
+        emergencyContactPhone: emergencyPhone || undefined,
+        emergencyContactRelationship: emergencyRelationship || undefined,
+        residentialAddress: residentialAddress.trim() || undefined,
+        medicalConditions,
+        allergies,
+        immunizations: early ? immunizations : [],
+        medicalNotes: medicalNotes.trim() || undefined,
+      },
+      {
+        onSuccess: (student) => {
+          toast.success(`${student.fullName} enrolled into ${student.classArmName ?? 'class'} (${student.admissionNumber})`)
+          if (student.guardian?.accountCreated) {
+            toast.success(`Guardian account created. A verification email was sent to ${student.guardian.email}.`, { duration: 6000 })
+          } else if (student.guardian) {
+            toast(`Linked to ${student.guardian.fullName}'s existing guardian account.`, { duration: 6000 })
+          }
+          navigate('/student-directory')
+        },
+        onError: (err: any) => toast.error(err?.message || 'Enrollment failed'),
+      }
+    )
   }
 
   if (isLoading) {
@@ -163,8 +307,11 @@ export default function EnrollStudentPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               {/* Early Years Tier */}
               <button
-                onClick={() => setSelectedTier('earlyYears')}
-                className={`p-5 rounded-xl text-left transition-all relative ${
+                type="button"
+                disabled={!offeredTiers.includes('earlyYears')}
+                title={offeredTiers.includes('earlyYears') ? undefined : 'Not offered by this school'}
+                onClick={() => selectTier('earlyYears')}
+                className={`p-5 rounded-xl text-left transition-all relative disabled:opacity-40 disabled:cursor-not-allowed ${
                   selectedTier === 'earlyYears'
                     ? 'bg-blue-50 ring-2 ring-blue-600 shadow-md'
                     : 'bg-white shadow-sm hover:shadow-md opacity-75 hover:opacity-100'
@@ -189,8 +336,11 @@ export default function EnrollStudentPage() {
 
               {/* Primary Tier */}
               <button
-                onClick={() => setSelectedTier('primary')}
-                className={`p-5 rounded-xl text-left transition-all relative ${
+                type="button"
+                disabled={!offeredTiers.includes('primary')}
+                title={offeredTiers.includes('primary') ? undefined : 'Not offered by this school'}
+                onClick={() => selectTier('primary')}
+                className={`p-5 rounded-xl text-left transition-all relative disabled:opacity-40 disabled:cursor-not-allowed ${
                   selectedTier === 'primary'
                     ? 'bg-blue-50 ring-2 ring-blue-600 shadow-md'
                     : 'bg-white shadow-sm hover:shadow-md opacity-75 hover:opacity-100'
@@ -215,8 +365,11 @@ export default function EnrollStudentPage() {
 
               {/* JSS Tier */}
               <button
-                onClick={() => setSelectedTier('jss')}
-                className={`p-5 rounded-xl text-left transition-all relative ${
+                type="button"
+                disabled={!offeredTiers.includes('jss')}
+                title={offeredTiers.includes('jss') ? undefined : 'Not offered by this school'}
+                onClick={() => selectTier('jss')}
+                className={`p-5 rounded-xl text-left transition-all relative disabled:opacity-40 disabled:cursor-not-allowed ${
                   selectedTier === 'jss'
                     ? 'bg-blue-50 ring-2 ring-blue-600 shadow-md'
                     : 'bg-white shadow-sm hover:shadow-md opacity-75 hover:opacity-100'
@@ -241,8 +394,11 @@ export default function EnrollStudentPage() {
 
               {/* SSS Tier */}
               <button
-                onClick={() => setSelectedTier('sss')}
-                className={`p-5 rounded-xl text-left transition-all relative ${
+                type="button"
+                disabled={!offeredTiers.includes('sss')}
+                title={offeredTiers.includes('sss') ? undefined : 'Not offered by this school'}
+                onClick={() => selectTier('sss')}
+                className={`p-5 rounded-xl text-left transition-all relative disabled:opacity-40 disabled:cursor-not-allowed ${
                   selectedTier === 'sss'
                     ? 'bg-blue-50 ring-2 ring-blue-600 shadow-md'
                     : 'bg-white shadow-sm hover:shadow-md opacity-75 hover:opacity-100'
@@ -287,70 +443,14 @@ export default function EnrollStudentPage() {
               {/* Early Years Tier Form */}
               {selectedTier === 'earlyYears' && (
                 <div className="space-y-6">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                      <label className="block text-sm font-semibold text-gray-900 mb-2">Academic Session &amp; Term</label>
-                      <div className="flex items-center justify-between px-4 py-3 rounded-xl bg-gray-100 text-gray-700">
-                        <div className="flex items-center gap-2">
-                          <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                          </svg>
-                          <span className="font-medium">2024/2025 Session • Term 2 (Current)</span>
-                        </div>
-                        <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                        </svg>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-semibold text-gray-900 mb-2">Target Early Years Class Level</label>
-                      <select className="w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600">
-                        <option>Crèche (0–2 years)</option>
-                        <option selected>Playgroup (2–3 years)</option>
-                        <option>Nursery 1 (3–4 years)</option>
-                        <option>Nursery 2 (4–5 years)</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="p-4 rounded-xl bg-gray-50">
-                    <div className="flex items-center justify-between mb-3">
-                      <label className="text-sm font-bold text-gray-900">Learning Pod / Arm Allocation</label>
-                      <span className="text-xs font-bold text-green-600">Optimal Capacity: 14/18 Spaces</span>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      <div className="p-3 rounded-xl bg-white ring-2 ring-blue-600 flex items-center justify-between">
-                        <div>
-                          <div className="font-semibold text-gray-900">Sunshine Pod</div>
-                          <div className="text-sm text-gray-600">Room N-101 • Miss Grace Adebayo</div>
-                        </div>
-                        <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                      </div>
-                      <div className="p-3 rounded-xl bg-white opacity-75">
-                        <div className="flex items-center justify-between">
-                          <div className="font-semibold text-gray-900">Rainbow Pod</div>
-                          <span className="text-xs text-gray-500">16/18</span>
-                        </div>
-                        <div className="text-sm text-gray-600">Room N-102 • Mrs. Amaka Obi</div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-900 mb-2">Assigned Lead Educator &amp; Care Nanny</label>
-                    <div className="p-4 rounded-xl bg-gray-50 flex items-center justify-between">
-                      <div>
-                        <p className="font-semibold text-gray-900">Miss Grace Adebayo (Lead Educator)</p>
-                        <p className="text-sm text-gray-600">+ Blessing Udoh (Care Nanny) • EYFS Certified</p>
-                      </div>
-                      <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                    </div>
-                  </div>
+                  <ClassPlacementFields
+                    section="EARLY_YEARS"
+                    levelLabel="Target Early Years Class Level"
+                    armLabelText="Learning Pod / Arm Allocation"
+                    armsAsCards
+                    value={placement}
+                    onChange={setPlacement}
+                  />
 
                   <div>
                     <label className="block text-sm font-semibold text-gray-900 mb-2">Dietary &amp; Nap Schedule Cohort</label>
@@ -389,62 +489,14 @@ export default function EnrollStudentPage() {
               {/* Primary Tier Form */}
               {selectedTier === 'primary' && (
                 <div className="space-y-6">
+                  <ClassPlacementFields
+                    section="PRIMARY"
+                    levelLabel="Target Primary Class Level"
+                    armLabelText="Classroom Arm Allocation"
+                    value={placement}
+                    onChange={setPlacement}
+                  />
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {/* Academic Session & Term - DROPDOWN */}
-                    <div className="space-y-2">
-                      <label className="block text-sm font-semibold text-gray-900 mb-2 flex items-center justify-between">
-                        <span>Academic Session &amp; Term <span className="text-red-600">*</span></span>
-                        <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                        </svg>
-                      </label>
-                      <select className="w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600">
-                        <option selected>2024/2025 Session • Term 2 (Current)</option>
-                        <option>2024/2025 Session • Term 3 (Advance Entry)</option>
-                        <option>2025/2026 Session • Term 1 (Fresh Fall)</option>
-                      </select>
-                      <p className="text-xs text-gray-500">Locked to current active institutional calendar.</p>
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-semibold text-gray-900 mb-2">Target Primary Class Level *</label>
-                      <select className="w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600">
-                        <option>Basic 1 (Primary One)</option>
-                        <option>Basic 2 (Primary Two)</option>
-                        <option>Basic 3 (Primary Three)</option>
-                        <option selected>Basic 4 (Primary Four)</option>
-                        <option>Basic 5 (Primary Five)</option>
-                        <option>Basic 6 (Primary Six / Graduating)</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-semibold text-gray-900 mb-2">Classroom Arm Allocation *</label>
-                      <select className="w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600">
-                        <option selected>Basic 4 - Emerald (Room P-102 • 28/30 Pupils)</option>
-                        <option>Basic 4 - Sapphire (Room P-104 • 30/30 - FULL)</option>
-                        <option>Basic 4 - Ruby (Room P-106 • 26/30 Pupils)</option>
-                        <option>Basic 4 - Diamond (Room P-108 • 27/30 Pupils)</option>
-                      </select>
-                      <p className="text-xs text-green-600 font-semibold mt-1">2 desk spaces available in Emerald arm</p>
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-semibold text-gray-900 mb-2">Assigned Homeroom Form Teacher</label>
-                      <div className="px-4 py-3 rounded-xl bg-gray-50 flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold text-xs">PO</div>
-                          <div>
-                            <p className="font-semibold text-gray-900 text-sm">Mrs. Patience E. Okon</p>
-                            <p className="text-xs text-gray-600">Lead Form Teacher • B.Ed Primary</p>
-                          </div>
-                        </div>
-                        <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                      </div>
-                    </div>
-
                     <div>
                       <label className="block text-sm font-semibold text-gray-900 mb-2">Sports House Assignment *</label>
                       <select className="w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600">
@@ -472,50 +524,13 @@ export default function EnrollStudentPage() {
               {/* JSS Tier Form */}
               {selectedTier === 'jss' && (
                 <div className="space-y-6">
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {/* Academic Session & Term - DROPDOWN */}
-                    <div className="space-y-2">
-                      <label className="block text-sm font-semibold text-gray-900 mb-2 flex items-center justify-between">
-                        <span>Academic Session &amp; Term <span className="text-red-600">*</span></span>
-                        <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                        </svg>
-                      </label>
-                      <select className="w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600">
-                        <option selected>2024/2025 Session • Term 2 (Current)</option>
-                        <option>2024/2025 Session • Term 3 (Advance Entry)</option>
-                        <option>2025/2026 Session • Term 1 (Fresh Fall)</option>
-                      </select>
-                      <p className="text-xs text-gray-500">Locked to current active institutional calendar.</p>
-                    </div>
-
-                    {/* Target Class Level - DROPDOWN */}
-                    <div className="space-y-2">
-                      <label className="block text-sm font-semibold text-gray-900 mb-2">
-                        Target Class Level <span className="text-red-600">*</span>
-                      </label>
-                      <select className="w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600">
-                        <option selected>JSS 1 (Basic 7)</option>
-                        <option>JSS 2 (Basic 8)</option>
-                        <option>JSS 3 (Basic 9 - BECE Prep)</option>
-                      </select>
-                      <p className="text-xs text-gray-500">NERDC Basic Education tier.</p>
-                    </div>
-
-                    {/* Arm/Section Allocation - DROPDOWN */}
-                    <div className="space-y-2">
-                      <label className="block text-sm font-semibold text-gray-900 mb-2">
-                        Arm / Section Allocation <span className="text-red-600">*</span>
-                      </label>
-                      <select className="w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600">
-                        <option selected>JSS 1 - Sapphire (Room J-104 • 27/30 Desks)</option>
-                        <option>JSS 1 - Ruby (Room J-105 • 29/30 Desks)</option>
-                        <option>JSS 1 - Emerald (Room J-106 • 24/30 Desks)</option>
-                        <option>JSS 1 - Diamond (Room J-107 • 28/30 Desks)</option>
-                      </select>
-                      <p className="text-xs text-green-600 font-semibold">Optimal: 3 desk spaces available in Sapphire.</p>
-                    </div>
-                  </div>
+                  <ClassPlacementFields
+                    section="JUNIOR_SECONDARY"
+                    levelLabel="Target Class Level"
+                    armLabelText="Arm / Section Allocation"
+                    value={placement}
+                    onChange={setPlacement}
+                  />
 
                   <div>
                     <div className="flex items-center justify-between mb-3">
@@ -617,50 +632,14 @@ export default function EnrollStudentPage() {
               {/* SSS Tier Form */}
               {selectedTier === 'sss' && (
                 <div className="space-y-6">
+                  <ClassPlacementFields
+                    section="SENIOR_SECONDARY"
+                    levelLabel="Target Class Level"
+                    armLabelText="Arm / Section Allocation"
+                    value={placement}
+                    onChange={setPlacement}
+                  />
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {/* Academic Session & Term - DROPDOWN */}
-                    <div className="space-y-2">
-                      <label className="block text-sm font-semibold text-gray-900 mb-2 flex items-center justify-between">
-                        <span>Academic Session &amp; Term <span className="text-red-600">*</span></span>
-                        <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                        </svg>
-                      </label>
-                      <select className="w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600">
-                        <option selected>2024/2025 Session • Term 2 (Current)</option>
-                        <option>2024/2025 Session • Term 3 (Advance Entry)</option>
-                        <option>2025/2026 Session • Term 1 (Fresh Fall)</option>
-                      </select>
-                      <p className="text-xs text-gray-500">Locked to current active institutional calendar.</p>
-                    </div>
-
-                    {/* Target Class Level - DROPDOWN */}
-                    <div className="space-y-2">
-                      <label className="block text-sm font-semibold text-gray-900 mb-2">
-                        Target Class Level <span className="text-red-600">*</span>
-                      </label>
-                      <select className="w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600">
-                        <option selected>SSS 1 (Senior Secondary Year 1)</option>
-                        <option>SSS 2 (Senior Secondary Year 2)</option>
-                        <option>SSS 3 (Senior Secondary Final Year)</option>
-                      </select>
-                      <p className="text-xs text-gray-500">Determines subject prerequisite catalogue.</p>
-                    </div>
-
-                    {/* Arm/Section Allocation - DROPDOWN */}
-                    <div className="space-y-2">
-                      <label className="block text-sm font-semibold text-gray-900 mb-2">
-                        Arm / Section Allocation <span className="text-red-600">*</span>
-                      </label>
-                      <select className="w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600">
-                        <option selected>Science A (Room S-204 • 28/30 Pupils)</option>
-                        <option>Science B (Room S-205 • 26/30 Pupils)</option>
-                        <option>Commercial Alpha (Room C-101 • 24/30 Pupils)</option>
-                        <option>Arts Emerald (Room A-102 • 22/30 Pupils)</option>
-                      </select>
-                      <p className="text-xs text-green-600 font-semibold">Cap: 2 desk spaces available in Science A.</p>
-                    </div>
-
                     {/* Departmental Specialization Track - RADIO BUTTON CARDS (lg:col-span-2) */}
                     <div className="space-y-2 lg:col-span-2">
                       <label className="block text-sm font-semibold text-gray-900 mb-2 flex items-center justify-between">
@@ -769,7 +748,7 @@ export default function EnrollStudentPage() {
                       <input
                         id="photo-upload"
                         type="file"
-                        accept="image/*"
+                        accept={IMAGE_ACCEPT}
                         onChange={handleFileSelect}
                         className="hidden"
                       />
@@ -782,7 +761,7 @@ export default function EnrollStudentPage() {
                       </svg>
                       PASSPORT PHOTO • 300 DPI
                     </div>
-                    <p className="text-xs text-gray-500">Recommended: White/Blue background</p>
+                    <p className="text-xs text-gray-500">JPEG, PNG or WebP • max 5 MB • White/Blue background</p>
                   </div>
                 </div>
 
@@ -794,6 +773,10 @@ export default function EnrollStudentPage() {
                       type="text"
                       className="w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600"
                       placeholder="e.g., Chukwuemeka David"
+                      value={firstName}
+                      onChange={(e) => setFirstName(e.target.value)}
+                      required
+                      maxLength={100}
                     />
                   </div>
 
@@ -803,6 +786,10 @@ export default function EnrollStudentPage() {
                       type="text"
                       className="w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600"
                       placeholder="e.g., Okonkwo"
+                      value={lastName}
+                      onChange={(e) => setLastName(e.target.value)}
+                      required
+                      maxLength={100}
                     />
                   </div>
 
@@ -829,12 +816,22 @@ export default function EnrollStudentPage() {
                   <div>
                     <div className="flex items-center justify-between mb-2">
                       <label className="text-sm font-semibold text-gray-900">Date of Birth *</label>
-                      <span className="text-xs font-bold text-green-600">Age: 12 Yrs, 4 Mos</span>
+                      {dateOfBirth && <span className="text-xs font-bold text-green-600">{ageLabel(dateOfBirth)}</span>}
                     </div>
                     <input
                       type="date"
+                      value={dateOfBirth}
+                      onChange={(e) => setDateOfBirth(e.target.value)}
+                      min={dobRange.min}
+                      max={dobRange.max}
+                      required
                       className="w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600"
                     />
+                    {dobProblem ? (
+                      <p className="text-xs text-red-600 mt-1">{dobProblem}</p>
+                    ) : (
+                      <p className="text-xs text-gray-500 mt-1">Allowed for this tier: {STUDENT_AGE_BANDS[TIER_SECTION[selectedTier]].label} old</p>
+                    )}
                   </div>
 
                   <div className="md:col-span-2">
@@ -852,6 +849,11 @@ export default function EnrollStudentPage() {
                       className="w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-mono tracking-wider focus:outline-none focus:ring-2 focus:ring-blue-600"
                       placeholder="11-digit NIN"
                       maxLength={11}
+                      inputMode="numeric"
+                      pattern="\d{11}"
+                      title="11 digits"
+                      value={nin}
+                      onChange={(e) => setNin(e.target.value.replace(/\D/g, ''))}
                     />
                     <p className="text-xs text-gray-500 mt-1">Matches National Juvenile Identity database</p>
                   </div>
@@ -963,12 +965,33 @@ export default function EnrollStudentPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 <div>
-                  <label className="block text-sm font-semibold text-gray-900 mb-2">Primary Guardian Full Name *</label>
+                  <label className="block text-sm font-semibold text-gray-900 mb-2">Primary Guardian First Name *</label>
                   <input
                     type="text"
                     className="w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600"
-                    placeholder="e.g., Mr. Adewale Johnson"
+                    placeholder="e.g., Adewale"
+                    value={guardianFirstName}
+                    onChange={(e) => setGuardianFirstName(e.target.value)}
+                    required
+                    maxLength={100}
                   />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-900 mb-2">Primary Guardian Surname *</label>
+                  <input
+                    type="text"
+                    className="w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    placeholder="e.g., Johnson"
+                    value={guardianLastName}
+                    onChange={(e) => setGuardianLastName(e.target.value)}
+                    required
+                    maxLength={100}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-900 mb-2">Relationship to Learner *</label>
                   <CodeSetSelect
                     codeSet="RELATIONSHIP"
                     name="guardianRelationship"
@@ -977,45 +1000,66 @@ export default function EnrollStudentPage() {
                     required
                     placeholder="Relationship to learner"
                     aria-label="Primary guardian relationship"
-                    className={`${selectCls} mt-2`}
+                    className={selectCls}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-gray-900 mb-2">Primary Phone (SMS &amp; Portal Login) *</label>
+                  <label className="block text-sm font-semibold text-gray-900 mb-2">Guardian Email (Portal Login) *</label>
                   <input
-                    type="tel"
-                    className="w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-mono focus:outline-none focus:ring-2 focus:ring-blue-600"
-                    placeholder="+234 XXX XXX XXXX"
-                  />
-                  <p className="text-xs text-green-600 font-semibold mt-1">WhatsApp verified &amp; active</p>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-gray-900 mb-2">Emergency Secondary Contact *</label>
-                  <input
-                    type="tel"
+                    type="email"
                     className="w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600"
-                    placeholder="+234 XXX XXX XXXX"
+                    placeholder="e.g., adewale.johnson@example.com"
+                    value={guardianEmail}
+                    onChange={(e) => setGuardianEmail(e.target.value)}
+                    required
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    New guardians get a verification email to activate their portal account. A guardian already registered (e.g. for a sibling) is linked automatically.
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-900 mb-2">Primary Phone (SMS) *</label>
+                  <PhoneInput
+                    value={guardianPhone}
+                    onChange={setGuardianPhone}
+                    required
+                    label="Guardian phone"
+                    className="w-full pr-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-mono focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-900 mb-2">Emergency Secondary Contact</label>
+                  <PhoneInput
+                    value={emergencyPhone}
+                    onChange={setEmergencyPhone}
+                    label="Emergency phone"
+                    className="w-full pr-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-mono focus:outline-none focus:ring-2 focus:ring-blue-600"
                   />
                   <CodeSetSelect
                     codeSet="RELATIONSHIP"
                     name="emergencyRelationship"
                     value={emergencyRelationship}
                     onChange={setEmergencyRelationship}
-                    required
+                    required={!!emergencyPhone}
                     placeholder="Relationship to learner"
                     aria-label="Emergency contact relationship"
                     className={`${selectCls} mt-2`}
                   />
                 </div>
 
-                <div className="md:col-span-2">
+                <div className="md:col-span-2 lg:col-span-3">
                   <label className="block text-sm font-semibold text-gray-900 mb-2">Permanent Residential Address *</label>
                   <input
                     type="text"
                     className="w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600"
                     placeholder="e.g., Plot 418, Maitama Extension, Abuja FCT"
+                    value={residentialAddress}
+                    onChange={(e) => setResidentialAddress(e.target.value)}
+                    required
+                    maxLength={500}
                   />
                 </div>
               </div>
@@ -1045,6 +1089,9 @@ export default function EnrollStudentPage() {
                 </div>
                 <textarea
                   name="medicalNotes"
+                  value={medicalNotes}
+                  onChange={(e) => setMedicalNotes(e.target.value)}
+                  maxLength={1000}
                   className="w-full px-4 py-2 rounded-xl bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
                   rows={2}
                   placeholder="Other notes: severity, medication, PE restrictions..."
@@ -1140,9 +1187,10 @@ export default function EnrollStudentPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-md hover:shadow-lg transition-all flex items-center gap-2"
+                  disabled={submitting}
+                  className="px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-md hover:shadow-lg transition-all flex items-center gap-2 disabled:opacity-60 disabled:cursor-wait"
                 >
-                  <span>Enroll &amp; Generate Student Profile</span>
+                  <span>{uploadPhoto.isPending ? 'Uploading photo…' : enrollStudent.isPending ? 'Enrolling…' : 'Enroll & Generate Student Profile'}</span>
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
                   </svg>

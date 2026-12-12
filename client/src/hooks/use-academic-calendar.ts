@@ -49,6 +49,30 @@ export function useAcademicSessions(status?: SessionStatus) {
   })
 }
 
+/**
+ * Sessions for dropdowns: the calendar list plus the session the user is actually
+ * on (a school with its own calendar gets it from the summary), with the current
+ * session and term pre-resolved. Sorted newest first.
+ */
+export function useSessionOptions() {
+  const sessionsQuery = useAcademicSessions()
+  const summaryQuery = useCalendarSummary()
+  const current = summaryQuery.data?.currentSession ?? null
+  const list = sessionsQuery.data ?? []
+  const sessions = current && !list.some((s) => s.id === current.id) ? [current, ...list] : list
+  return {
+    sessions: [...sessions].sort((a, b) => b.startDate.localeCompare(a.startDate)),
+    currentSession: current,
+    currentTerm: summaryQuery.data?.currentTerm ?? null,
+    isLoading: sessionsQuery.isLoading || summaryQuery.isLoading,
+    isError: sessionsQuery.isError && summaryQuery.isError,
+  }
+}
+
+/** "(Current)", "(Upcoming)", "(Archived)" suffix for session options. */
+export const sessionStatusSuffix = (status: SessionStatus) =>
+  status === 'CURRENT' ? ' (Current)' : status === 'UPCOMING' ? ' (Upcoming)' : ' (Archived)'
+
 export function useAcademicSession(id: string | null) {
   return useQuery({
     queryKey: calendarKeys.session(id ?? ''),

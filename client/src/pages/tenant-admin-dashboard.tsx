@@ -10,6 +10,7 @@ import { useLogout, useTenantDashboard } from '@/hooks'
 import AddSchoolModal from '@/components/modals/AddSchoolModal'
 import { TenantAdminSidebar } from '@/components/layout/TenantAdminSidebar'
 import toast from 'react-hot-toast'
+import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
 // ============================================================================
 // COMPONENT
@@ -144,7 +145,7 @@ export default function TenantAdminDashboardPage() {
                       </>
                     )}
                     <span className="w-1 h-1 rounded-full bg-gray-400"></span>
-                    <span className="text-green-600 font-semibold">2025/2026 Academic Session</span>
+                    <span className="text-green-600 font-semibold"><CurrentSessionText format="{label}" /></span>
                   </p>
                 </div>
 

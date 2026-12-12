@@ -79,6 +79,11 @@ public class PhoneNumberValidator {
      * @return formatted phone number
      * @throws IllegalArgumentException if phone number is invalid
      */
+    /** Formats an optional number: null/blank gives null, anything else must be valid. */
+    public static String formatOptional(String phone) {
+        return phone == null || phone.isBlank() ? null : validateAndFormat(phone);
+    }
+
     public static String validateAndFormat(String phone) {
         if (phone == null || phone.isBlank()) {
             throw new IllegalArgumentException("Phone number cannot be empty");
@@ -86,7 +91,7 @@ public class PhoneNumberValidator {
 
         if (!isValidNigerianPhoneNumber(phone)) {
             throw new IllegalArgumentException(
-                    "Invalid Nigerian phone number. Expected format: 08012345678 or +2348012345678"
+                    "Invalid Nigerian phone number. Use +234 followed by 10 digits, e.g. +2348031234567"
             );
         }
 

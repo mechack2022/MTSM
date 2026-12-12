@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
 import { signupSchema, type SignupFormData } from '@/lib/validations/signup'
 import { authApi } from '@/api/auth'
 import type { SignupResponse } from '@/types'
+import { PhoneInput } from '@/components/forms/PhoneInput'
 
 export default function SignupPage() {
   const navigate = useNavigate()
@@ -21,6 +22,7 @@ export default function SignupPage() {
     formState: { errors },
     watch,
     trigger,
+    control,
   } = useForm<SignupFormData>({
     resolver: zodResolver(signupSchema),
     mode: 'onBlur',
@@ -272,12 +274,19 @@ export default function SignupPage() {
                     <label htmlFor="contactPhone" className="block text-sm font-medium text-gray-700 mb-2">
                       Contact Phone
                     </label>
-                    <input
-                      {...register('contactPhone')}
-                      type="tel"
-                      id="contactPhone"
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
-                      placeholder="+1 (555) 123-4567"
+                    <Controller
+                      control={control}
+                      name="contactPhone"
+                      render={({ field }) => (
+                        <PhoneInput
+                          id="contactPhone"
+                          value={field.value ?? ''}
+                          onChange={field.onChange}
+                          onBlur={field.onBlur}
+                          error={errors.contactPhone ? '' : undefined}
+                          className="w-full pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
+                        />
+                      )}
                     />
                     {errors.contactPhone && (
                       <p className="mt-1 text-sm text-red-600">{errors.contactPhone.message}</p>

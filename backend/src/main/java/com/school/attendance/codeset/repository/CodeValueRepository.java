@@ -34,4 +34,14 @@ public interface CodeValueRepository extends JpaRepository<CodeValue, UUID> {
     @Modifying
     @Query("DELETE FROM CodeValue v WHERE v.codeSetId = :codeSetId AND v.tenantId = :tenantId")
     void deleteAllByCodeSet(@Param("codeSetId") UUID codeSetId, @Param("tenantId") UUID tenantId);
+
+    /**
+     * Content hash of every value of a tenant (labels, codes, active flags, order, …).
+     * Feeds the bundle version so any change, including edits made straight in the
+     * database that don't bump the set's revision, invalidates cached bundles.
+     */
+    @Query(value = "SELECT COALESCE(md5(string_agg(concat_ws('|', v.id, v.code_set_id, v.code, v.label, v.active, " +
+            "v.sort_order, v.parent_code, v.scope, v.school_id, CAST(v.attributes AS text), v.description), ',' ORDER BY v.id)), '') " +
+            "FROM code_values v WHERE v.tenant_id = :tenantId", nativeQuery = true)
+    String contentHashForTenant(@Param("tenantId") UUID tenantId);
 }

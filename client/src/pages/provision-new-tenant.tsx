@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/store'
 import { useLogout } from '@/hooks'
+import { PhoneInput } from '@/components/forms/PhoneInput'
 
 export default function ProvisionNewTenantPage() {
   const location = useLocation()
@@ -447,11 +448,11 @@ export default function ProvisionNewTenantPage() {
                         <label className="block text-sm font-medium text-gray-900 mb-2">
                           Direct Emergency Phone *
                         </label>
-                        <input
-                          type="tel"
+                        <PhoneInput
                           value={formData.phone}
-                          onChange={(e) => setFormData({...formData, phone: e.target.value})}
-                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                          onChange={(v) => setFormData({ ...formData, phone: v })}
+                          required
+                          className="w-full pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                         />
                       </div>
                     </div>

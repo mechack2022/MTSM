@@ -112,6 +112,19 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
     }
 
+    @ExceptionHandler(com.school.attendance.storage.service.StorageUnavailableException.class)
+    public ResponseEntity<ErrorResponse> handleStorageUnavailable(
+            com.school.attendance.storage.service.StorageUnavailableException ex,
+            HttpServletRequest request) {
+        log.error("Object storage error: {}", ex.getCause() != null ? ex.getCause().getMessage() : ex.getMessage());
+        var error = new ErrorResponse(
+                HttpStatus.SERVICE_UNAVAILABLE.value(),
+                ex.getMessage(),
+                request.getRequestURI()
+        );
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(error);
+    }
+
     @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> handleAccessDenied(
             org.springframework.security.access.AccessDeniedException ex,

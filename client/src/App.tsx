@@ -66,6 +66,8 @@ import ClassStreamConfigurationPage from '@/pages/class-stream-configuration'
 import StudentDirectoryPage from '@/pages/student-directory'
 import AdmissionsEnrollmentPage from '@/pages/admissions-enrollment'
 import EnrollStudentPage from '@/pages/enroll-student'
+import StudentProfilePage from '@/pages/student-profile'
+import EditStudentPage from '@/pages/edit-student'
 import AcademicRecordsGradesPage from '@/pages/academic-records-grades'
 import StudentAttendancePage from '@/pages/student-attendance'
 import ClassesSectionsPage from '@/pages/classes-sections'
@@ -534,6 +536,22 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <AdmissionsEnrollmentPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/students/:id"
+        element={
+          <ProtectedRoute>
+            <StudentProfilePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/students/:id/edit"
+        element={
+          <ProtectedRoute>
+            <EditStudentPage />
           </ProtectedRoute>
         }
       />

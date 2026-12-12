@@ -1,5 +1,6 @@
 package com.school.attendance.tenant.dto;
 
+import com.school.attendance.common.validation.NigerianPhone;
 import com.school.attendance.tenant.entity.Tenant;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Size;
@@ -26,7 +27,7 @@ public record UpdateTenantRequest(
     @Email(message = "Invalid email format")
     String contactEmail,
 
-    @Size(max = 20, message = "Phone must not exceed 20 characters")
+    @NigerianPhone
     String contactPhone,
 
     Tenant.TenantStatus status,

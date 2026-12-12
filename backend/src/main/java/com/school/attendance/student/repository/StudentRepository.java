@@ -1,0 +1,36 @@
+package com.school.attendance.student.repository;
+
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import com.school.attendance.student.entity.Student;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+@Repository
+public interface StudentRepository extends JpaRepository<Student, UUID> {
+
+    List<Student> findBySchoolIdAndDeletedAtIsNullOrderByCreatedAtDesc(UUID schoolId);
+
+    Optional<Student> findByIdAndSchoolIdAndDeletedAtIsNull(UUID id, UUID schoolId);
+
+    boolean existsBySchoolIdAndNinAndDeletedAtIsNull(UUID schoolId, String nin);
+
+    boolean existsBySchoolIdAndNinAndDeletedAtIsNullAndIdNot(UUID schoolId, String nin, UUID id);
+
+    List<Student> findBySchoolIdAndStatusAndDeletedAtIsNullOrderByCreatedAtDesc(UUID schoolId, String status);
+
+    /** Locks the learner row so concurrent archive / class changes can't double-count arm seats. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT s FROM Student s WHERE s.id = :id AND s.schoolId = :schoolId AND s.deletedAt IS NULL")
+    Optional<Student> findForUpdate(@Param("id") UUID id, @Param("schoolId") UUID schoolId);
+
+    /** Counts soft-deleted rows too, so admission numbers are never reused. */
+    long countBySchoolId(UUID schoolId);
+}

@@ -1,3 +1,5 @@
+import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
+
 // ============================================================================
 // VIEW SCHEDULE MODAL
 // ============================================================================
@@ -99,7 +101,7 @@ export default function ViewScheduleModal({ isOpen, onClose, teacherName, teache
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-xl font-bold text-[var(--md-sys-color-on-surface,#1a1c1e)] tracking-tight">Weekly Teaching Schedule</h2>
-                <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-xs font-bold">2024/2025 Term 1</span>
+                <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-xs font-bold"><CurrentSessionText format="{session} {term}" /></span>
               </div>
               <p className="text-sm text-[var(--md-sys-color-on-surface-variant,#44474e)] mt-0.5">
                 {teacherName} · {teacherId}

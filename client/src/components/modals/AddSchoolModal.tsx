@@ -8,6 +8,9 @@ import { useTenant } from '@/hooks/use-tenants'
 import { useStates, useLocalGovernments } from '@/hooks/use-locations'
 import { useCreateSchool } from '@/hooks/use-schools'
 import { Topology } from '@/types/school'
+import { PhoneInput } from '@/components/forms/PhoneInput'
+import { phoneFieldError, toNationalDigits } from '@/lib/validations/phone'
+import toast from 'react-hot-toast'
 
 // Educational Tier Enum (matches backend)
 export enum EducationalTier {
@@ -65,18 +68,13 @@ export default function AddSchoolModal({ isOpen, onClose }: AddSchoolModalProps)
     )
   }
 
-  // Handle phone input - only numbers, max 10 digits
-  const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value.replace(/\D/g, '') // Remove non-digits
-    if (value.length <= 10) {
-      setSchoolHeadPhone(value)
-    }
-  }
 
   if (!isOpen) return null
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    const phoneProblem = phoneFieldError(schoolHeadPhone, { required: true, label: 'School head phone' })
+    if (phoneProblem) return void toast.error(phoneProblem)
     setIsSubmitting(true)
 
     try {
@@ -641,22 +639,13 @@ export default function AddSchoolModal({ isOpen, onClose }: AddSchoolModalProps)
                   <label className="block text-sm font-semibold text-gray-900 mb-2">
                     WhatsApp / Phone Number <span className="text-red-500">*</span>
                   </label>
-                  <div className="relative">
-                    <svg className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
-                    </svg>
-                    <span className="absolute left-10 top-1/2 -translate-y-1/2 text-xs font-semibold text-gray-500 select-none">+234</span>
-                    <input
-                      type="tel"
-                      inputMode="numeric"
-                      maxLength={10}
-                      value={schoolHeadPhone}
-                      onChange={handlePhoneChange}
-                      placeholder="8031234567"
-                      className="w-full pl-[4.5rem] pr-4 py-2.5 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
-                      required
-                    />
-                  </div>
+                  <PhoneInput
+                    value={schoolHeadPhone}
+                    onChange={(v) => setSchoolHeadPhone(toNationalDigits(v))}
+                    required
+                    label="School head phone"
+                    className="w-full pr-4 py-2.5 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                  />
                 </div>
               </div>
             </div>

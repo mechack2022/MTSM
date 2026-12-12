@@ -144,6 +144,40 @@ services:
       retries: 3
 
   # ==================================================================
+  # OBJECT STORAGE (SeaweedFS - S3 compatible, images & documents)
+  # ==================================================================
+  # Single-node "weed mini" with the S3 gateway on :8333. Bucket is private:
+  # the backend uploads files and hands out short-lived presigned URLs.
+  # The S3 identity is generated from S3_ACCESS_KEY / S3_SECRET_KEY at start.
+  object-storage:
+    image: chrislusf/seaweedfs:4.57
+    container_name: mtsms-object-storage
+    environment:
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+      STORAGE_ADMIN_PASSWORD: ${STORAGE_ADMIN_PASSWORD}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        cat > /etc/s3.json <<JSON
+        {"identities":[{"name":"mtsms-backend","credentials":[{"accessKey":"$${S3_ACCESS_KEY}","secretKey":"$${S3_SECRET_KEY}"}],"actions":["Admin","Read","Write","List","Tagging"]}]}
+        JSON
+        exec weed mini -dir=/data -s3.config=/etc/s3.json -master.telemetry=false -admin.port=23646 -admin.port.legacy=0 -admin.user=admin -admin.password=$${STORAGE_ADMIN_PASSWORD}
+    volumes:
+      - object-storage-data:/data
+    ports:
+      - "8333:8333"  # S3 API (presigned URLs point here, so browsers must reach it)
+      - "127.0.0.1:23646:23646"  # Admin UI / file browser (login: admin / STORAGE_ADMIN_PASSWORD), this machine only
+    networks:
+      - mtsms-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8333/healthz || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  # ==================================================================
   # PGADMIN (Database Management - Optional)
   # ==================================================================
   pgadmin:
@@ -179,6 +213,8 @@ volumes:
   app-db-data:
     driver: local
   pgadmin-data:
+    driver: local
+  object-storage-data:
     driver: local
 
 # ==================================================================

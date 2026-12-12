@@ -4,18 +4,27 @@
 // Configure foundational policies, calendars, and academic parameters
 // automatically inherited by all campuses
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/store'
 import toast from 'react-hot-toast'
+import { sessionStatusSuffix, useSessionOptions } from '@/hooks/use-academic-calendar'
 
 export default function GeneralSettingsPage() {
   const navigate = useNavigate()
   const { user } = useAuth()
 
   // Form state
-  const [academicSession, setAcademicSession] = useState('2025-2026')
-  const [currentTerm, setCurrentTerm] = useState('second')
+  // Sessions and terms come from the tenant's academic calendar
+  const { sessions, currentSession, currentTerm: activeTerm, isLoading: calendarLoading } = useSessionOptions()
+  const [academicSession, setAcademicSession] = useState('')
+  const [currentTerm, setCurrentTerm] = useState('')
+  const selectedSession = sessions.find((s) => s.id === academicSession) ?? null
+  useEffect(() => {
+    if (academicSession || !currentSession) return
+    setAcademicSession(currentSession.id)
+    setCurrentTerm(activeTerm?.id ?? currentSession.terms[0]?.id ?? '')
+  }, [academicSession, currentSession, activeTerm])
   const [termHarmonization, setTermHarmonization] = useState(true)
   const [morningAssembly, setMorningAssembly] = useState('07:45 AM')
   const [lateGateClosure, setLateGateClosure] = useState('08:15 AM')
@@ -348,12 +357,25 @@ export default function GeneralSettingsPage() {
                       <div className="relative">
                         <select
                           value={academicSession}
-                          onChange={(e) => setAcademicSession(e.target.value)}
+                          disabled={calendarLoading || sessions.length === 0}
+                          onChange={(e) => {
+                            const next = sessions.find((s) => s.id === e.target.value)
+                            setAcademicSession(e.target.value)
+                            setCurrentTerm(
+                              next?.id === currentSession?.id && activeTerm ? activeTerm.id : next?.terms[0]?.id ?? ''
+                            )
+                          }}
                           className="w-full px-3 py-2.5 rounded-lg bg-gray-50 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 appearance-none transition-all cursor-pointer"
                         >
-                          <option value="2025-2026">2025/2026 Academic Session</option>
-                          <option value="2026-2027">2026/2027 Academic Session (Upcoming)</option>
-                          <option value="2024-2025">2024/2025 Academic Session (Archived)</option>
+                          {sessions.length === 0 && (
+                            <option value="">{calendarLoading ? 'Loading sessions…' : 'No sessions in the academic calendar'}</option>
+                          )}
+                          {sessions.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.label}
+                              {sessionStatusSuffix(s.status)}
+                            </option>
+                          ))}
                         </select>
                         <svg className="w-5 h-5 absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -370,12 +392,17 @@ export default function GeneralSettingsPage() {
                       <div className="relative">
                         <select
                           value={currentTerm}
+                          disabled={!selectedSession || selectedSession.terms.length === 0}
                           onChange={(e) => setCurrentTerm(e.target.value)}
                           className="w-full px-3 py-2.5 rounded-lg bg-gray-50 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 appearance-none transition-all cursor-pointer"
                         >
-                          <option value="first">First Term (Michaelmas Term)</option>
-                          <option value="second">Second Term (Lent Term)</option>
-                          <option value="third">Third Term (Trinity Term)</option>
+                          {(selectedSession?.terms ?? []).length === 0 && <option value="">No terms defined</option>}
+                          {(selectedSession?.terms ?? []).map((t) => (
+                            <option key={t.id} value={t.id}>
+                              {t.name}
+                              {t.status === 'ACTIVE' ? ' (Active)' : t.status === 'COMPLETED' ? ' (Completed)' : ''}
+                            </option>
+                          ))}
                         </select>
                         <svg className="w-5 h-5 absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -383,6 +410,14 @@ export default function GeneralSettingsPage() {
                       </div>
                     </div>
                   </div>
+
+                  <p className="text-xs text-gray-500">
+                    Sessions and terms come from the Academic Calendar. To change which session is active,{' '}
+                    <button type="button" onClick={() => navigate('/tenant-config/academic-calendar')} className="text-blue-600 font-semibold hover:underline">
+                      open the Academic Calendar
+                    </button>
+                    .
+                  </p>
 
                   {/* Harmonization switch */}
                   <div className="p-4 rounded-lg bg-gray-100 flex items-center justify-between gap-4">

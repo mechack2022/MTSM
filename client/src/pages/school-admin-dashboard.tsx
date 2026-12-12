@@ -9,6 +9,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { PageHeader, Sidebar } from '@/components/layout'
 import { useCurrentSchool } from '@/hooks/use-schools'
+import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
 export default function SchoolAdminDashboard() {
   const navigate = useNavigate()
@@ -128,7 +129,7 @@ export default function SchoolAdminDashboard() {
                     </svg>
                     <div className="flex flex-col">
                       <span className="text-[11px] text-gray-500 uppercase tracking-wider font-semibold">Session & Term</span>
-                      <span className="text-sm text-gray-900 font-bold">2024/2025 · First Term</span>
+                      <span className="text-sm text-gray-900 font-bold"><CurrentSessionText format="{session} · {term}" /></span>
                     </div>
                     <svg className="w-4 h-4 text-gray-500 ml-1 cursor-pointer" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />

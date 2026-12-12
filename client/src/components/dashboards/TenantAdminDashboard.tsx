@@ -1,5 +1,6 @@
 import { useTenant } from '@/hooks/use-tenants'
 import { useSchools, useSchoolStats } from '@/hooks/use-schools'
+import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
 export default function TenantAdminDashboard() {
   // TEMPORARY: Disabled useTenant() to fix infinite loop
@@ -28,7 +29,7 @@ export default function TenantAdminDashboard() {
         <div className="flex items-center gap-3">
           <div className="text-right">
             <p className="text-sm text-gray-600">ACADEMIC YEAR</p>
-            <p className="font-semibold text-gray-900">2024/2025 • 2nd Term</p>
+            <p className="font-semibold text-gray-900"><CurrentSessionText format="{session} • {term}" /></p>
           </div>
           <button className="px-6 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium shadow-sm">
             + New Campus

@@ -7,8 +7,9 @@
 
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
+import { PageHeader } from '@/components/layout/PageHeader'
+import { PageFooter } from '@/components/layout/PageFooter'
 type TierType = 'all' | 'nursery' | 'primary' | 'jss' | 'sss'
 
 interface TierStats {
@@ -230,58 +231,7 @@ export default function CompositeCampusDashboard() {
       {/* Main Content Area - Offset by sidebar */}
       <div className="pl-72">
         {/* Top Header Bar */}
-        <header className="fixed top-0 left-72 right-0 h-16 bg-white/85 backdrop-blur-xl z-40 shadow-sm border-b border-gray-200">
-          <div className="h-16 w-full px-6 flex items-center justify-between gap-4">
-            {/* Left Section */}
-            <div className="flex items-center gap-4 flex-1 max-w-2xl">
-              <button className="flex items-center gap-2 px-4 py-1.5 rounded-lg bg-gray-50 shadow-sm text-gray-900 hover:bg-gray-100 transition-colors">
-                <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                </svg>
-                <span className="text-sm font-semibold">Abuja Central Campus</span>
-                <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                </svg>
-              </button>
-
-              <div className="hidden xl:flex items-center gap-2 px-4 py-1.5 rounded-full bg-gray-100 text-gray-900">
-                <svg className="w-4 h-4 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                </svg>
-                <span className="text-xs font-semibold"><CurrentSessionText format="{session} Academic Year • {term}" /></span>
-              </div>
-            </div>
-
-            {/* Right Section */}
-            <div className="flex items-center gap-4 shrink-0">
-              <div className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-green-100/50 text-green-800 shadow-sm">
-                <svg className="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <span className="text-xs font-bold uppercase tracking-wide">Online & Synced</span>
-              </div>
-
-              <button className="w-9 h-9 rounded-lg flex items-center justify-center text-gray-700 hover:bg-gray-100 transition-colors relative">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-                </svg>
-                <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-blue-600"></span>
-              </button>
-
-              <div className="flex items-center gap-3 pl-2">
-                <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center">
-                  <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                  </svg>
-                </div>
-                <div className="hidden lg:flex flex-col">
-                  <span className="text-xs font-semibold text-gray-900 leading-tight">Dr. Amina Bello</span>
-                  <span className="text-xs text-gray-600 leading-tight">District Registrar</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </header>
+        <PageHeader />
 
         {/* Main Content */}
         <main className="w-full pt-16 bg-gray-50 min-h-screen">
@@ -750,6 +700,7 @@ export default function CompositeCampusDashboard() {
             </div>
           </div>
         </main>
+        <PageFooter />
 
         {/* Delegation Toast */}
         {showDelegationToast && (

@@ -17,6 +17,8 @@ import { CodeSetLabel, CodeSetSelect } from '@/components/code-sets/CodeSetField
 import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 import { PhoneInput } from '@/components/forms/PhoneInput'
 
+import { PageHeader } from '@/components/layout/PageHeader'
+import { PageFooter } from '@/components/layout/PageFooter'
 export default function EditStaffPage() {
   const navigate = useNavigate()
   const { staffId } = useParams<{ staffId: string }>()
@@ -188,45 +190,7 @@ export default function EditStaffPage() {
       {/* Main Content */}
       <div className="pl-72">
         {/* Top Header */}
-        <header className="fixed top-0 left-72 right-0 h-16 bg-white/90 backdrop-blur-xl shadow-sm z-40 px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-6 flex-1 min-w-0">
-            <button
-              onClick={() => navigate('/staff-directory')}
-              className="flex items-center gap-2 text-gray-600 hover:text-gray-900 transition-colors"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-              </svg>
-              <span className="text-sm font-medium">Back to Directory</span>
-            </button>
-            <div className="hidden xl:flex items-center gap-2 text-sm text-gray-600">
-              <span className="text-gray-900 font-semibold truncate">Staff Directory</span>
-              <span className="text-gray-400">/</span>
-              <span className="text-gray-600">Edit Staff Dossier</span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-4 flex-shrink-0">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50 text-teal-700 text-xs font-bold">
-              <span className="w-2 h-2 rounded-full bg-teal-500"></span>
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-              </svg>
-              <span>Online & Synced</span>
-            </div>
-            <div className="flex items-center gap-3 pl-2">
-              <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center flex-shrink-0">
-                <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                </svg>
-              </div>
-              <div className="hidden md:flex flex-col text-left">
-                <span className="text-sm font-bold text-gray-900 leading-tight">Mrs. Folake Balogun</span>
-                <span className="text-xs text-gray-600 leading-tight">School Administrator</span>
-              </div>
-            </div>
-          </div>
-        </header>
+        <PageHeader title="Edit Staff Dossier" back={{ label: 'Staff Directory', to: '/staff-directory' }} />
 
         {/* Main Content Area */}
         <main className="w-full pt-16 bg-[var(--md-sys-color-surface-container-lowest,#f8f9fa)] min-h-screen px-6 py-6">
@@ -757,6 +721,7 @@ export default function EditStaffPage() {
             </div>
           </div>
         </main>
+        <PageFooter />
       </div>
     </div>
   )

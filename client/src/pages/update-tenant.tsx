@@ -12,6 +12,8 @@ import DeleteConfirmationModal from '@/components/DeleteConfirmationModal'
 import toast from 'react-hot-toast'
 import { PhoneInput } from '@/components/forms/PhoneInput'
 
+import { PageHeader } from '@/components/layout/PageHeader'
+import { PageFooter } from '@/components/layout/PageFooter'
 // ============================================================================
 // COMPONENT
 // ============================================================================
@@ -273,11 +275,7 @@ export default function UpdateTenantPage() {
       {/* Main Content */}
       <div className="pl-72 flex flex-col min-h-screen">
         {/* Header */}
-        <header className="fixed top-0 left-72 right-0 h-16 bg-white/85 backdrop-blur-xl shadow-sm z-40 flex items-center justify-between px-6">
-          <div className="flex items-center gap-4">
-            <h1 className="text-xl font-bold text-gray-900">Update Tenant</h1>
-          </div>
-        </header>
+        <PageHeader />
 
         {/* Page Content */}
         <main className="w-full pt-16 px-6 py-6 flex-1 bg-white">
@@ -684,6 +682,7 @@ export default function UpdateTenantPage() {
             </div>
           </div>
         </main>
+        <PageFooter />
       </div>
 
       {/* Delete Confirmation Modal */}

@@ -11,6 +11,7 @@ import { PageHeader, Sidebar } from '@/components/layout'
 import { useCurrentSchool } from '@/hooks/use-schools'
 import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
+import { PageFooter } from '@/components/layout/PageFooter'
 export default function SchoolAdminDashboard() {
   const navigate = useNavigate()
 
@@ -2989,6 +2990,7 @@ export default function SchoolAdminDashboard() {
             )}
           </div>
         </main>
+        <PageFooter />
 
         {/* Offline Ready Badge */}
         <div className="fixed bottom-6 right-6 z-30 pointer-events-none">

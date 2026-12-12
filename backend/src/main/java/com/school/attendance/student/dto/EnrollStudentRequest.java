@@ -65,7 +65,10 @@ public class EnrollStudentRequest {
     private String bloodGroup;
     private String genotype;
     private String religion;
+    @NotBlank(message = "Nationality is required")
     private String nationality;
+
+    @NotBlank(message = "Admission type is required")
     private String admissionType;
 
     // ---- Section III: guardian & contacts
@@ -77,6 +80,7 @@ public class EnrollStudentRequest {
     private String emergencyContactPhone;
     private String emergencyContactRelationship;
 
+    @NotBlank(message = "Residential address is required")
     @Size(max = 500)
     private String residentialAddress;
 

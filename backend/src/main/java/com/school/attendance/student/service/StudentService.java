@@ -72,6 +72,29 @@ public class StudentService {
      * login account. Everything is validated before any account is created.
      */
     @Transactional
+    /**
+     * Enrolment fields that are required only in some cases. The always-required ones are
+     * enforced by Bean Validation on {@link EnrollStudentRequest}.
+     */
+    static void requireConditionalFields(SchoolSection section, EnrollStudentRequest r) {
+        java.util.List<String> missing = new java.util.ArrayList<>();
+        boolean early = section == SchoolSection.EARLY_YEARS;
+        if (!early && blankToNull(r.getResidencyStatus()) == null) missing.add("residency status");
+        if (!early && "DAY".equals(r.getResidencyStatus()) && blankToNull(r.getTransportMode()) == null) missing.add("transport mode (day learner)");
+        if (section == SchoolSection.SENIOR_SECONDARY && blankToNull(r.getSssDepartment()) == null) missing.add("department track");
+        if (early && blankToNull(r.getAttendanceSchedule()) == null) missing.add("attendance schedule");
+        if ("NG".equals(r.getNationality())) {
+            if (blankToNull(r.getStateOfOriginId()) == null) missing.add("state of origin");
+            if (blankToNull(r.getLgaId()) == null) missing.add("LGA");
+        }
+        if (blankToNull(r.getEmergencyContactPhone()) != null && blankToNull(r.getEmergencyContactRelationship()) == null) {
+            missing.add("emergency contact relationship");
+        }
+        if (!missing.isEmpty()) {
+            throw new BusinessException("Missing required information: " + String.join(", ", missing) + ".");
+        }
+    }
+
     public StudentResponse enroll(UUID schoolId, UUID tenantId, Actor actor, EnrollStudentRequest request) {
         UUID createdBy = actor.userId();
         School school = schoolRepository.findById(schoolId)
@@ -109,6 +132,9 @@ public class StudentService {
         if (arm.isFull()) {
             throw new BusinessException(arm.getFullName() + " is full (" + arm.getCapacity() + "/" + arm.getCapacity() + "). Pick another arm.");
         }
+
+        // ---- Required information that depends on other answers
+        requireConditionalFields(section, request);
 
         // ---- Identity
         StudentAgePolicy.requireAllowed(section, request.getDateOfBirth());

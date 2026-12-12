@@ -11,6 +11,8 @@ import toast from 'react-hot-toast'
 import { TenantAdminSidebar } from '@/components/layout/TenantAdminSidebar'
 import { InheritancePanel } from '@/components/config-inheritance/ConfigInheritance'
 
+import { PageHeader } from '@/components/layout/PageHeader'
+import { PageFooter } from '@/components/layout/PageFooter'
 // ----------------------------------------------------------------------------
 // Types
 // ----------------------------------------------------------------------------
@@ -324,7 +326,8 @@ export default function TenantConfigSubjectsPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TenantAdminSidebar />
-      <div className="pl-72">
+      <div className="pl-72 pt-16">
+        <PageHeader />
         <main className="relative min-h-screen px-8 py-8 w-full">
           <div className="flex flex-col w-full max-w-7xl mx-auto">
             {/* ── Header ──────────────────────────────────────────────── */}
@@ -613,6 +616,7 @@ export default function TenantConfigSubjectsPage() {
             </div>
           </div>
         </main>
+        <PageFooter />
       </div>
 
       {editing && (

@@ -42,6 +42,8 @@ import {
   type TermSpan,
 } from '@/components/config-inheritance/store'
 
+import { PageHeader } from '@/components/layout/PageHeader'
+import { PageFooter } from '@/components/layout/PageFooter'
 const pill = 'text-[11px] font-bold tracking-wide'
 
 const MODULE_ORDER: ModuleKey[] = [
@@ -79,7 +81,8 @@ export default function SchoolSettingsPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <Sidebar />
-      <div className="pl-72">
+      <div className="pl-72 pt-16">
+        <PageHeader />
         <main className="px-8 py-8">
           <div className="max-w-6xl mx-auto flex flex-col gap-6">
             {/* Header */}
@@ -202,6 +205,7 @@ export default function SchoolSettingsPage() {
             </div>
           </div>
         </main>
+        <PageFooter />
       </div>
 
       {customizing && (

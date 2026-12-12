@@ -23,6 +23,8 @@ import { phoneFieldError } from '@/lib/validations/phone'
 import { STUDENT_AGE_BANDS, dobBounds, dobError } from '@/lib/validations/student-age'
 import type { Student, UpdateStudentRequest } from '@/types/student'
 
+import { PageHeader } from '@/components/layout/PageHeader'
+import { PageFooter } from '@/components/layout/PageFooter'
 const SECTION_LABEL: Record<string, string> = {
   EARLY_YEARS: 'Early Years',
   PRIMARY: 'Primary',
@@ -223,7 +225,8 @@ function EditForm({ student }: { student: Student }) {
   return (
     <div className="min-h-screen bg-gray-50">
       <Sidebar />
-      <div className="pl-72">
+      <div className="pl-72 pt-16">
+        <PageHeader />
         <main className="px-8 py-6">
           <form onSubmit={submit} className="max-w-[1100px] mx-auto space-y-6 pb-12">
             <div className="flex items-center gap-2 text-gray-600 text-sm">
@@ -518,6 +521,7 @@ function EditForm({ student }: { student: Student }) {
             </Section>
           </form>
         </main>
+        <PageFooter />
       </div>
     </div>
   )

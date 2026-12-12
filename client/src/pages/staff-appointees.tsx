@@ -13,6 +13,8 @@ import EditStaffModal from '@/components/modals/EditStaffModal'
 import ReassignStaffModal from '@/components/modals/ReassignStaffModal'
 import AppointmentSuccessModal from '@/components/modals/AppointmentSuccessModal'
 
+import { PageHeader } from '@/components/layout/PageHeader'
+import { PageFooter } from '@/components/layout/PageFooter'
 interface StaffMember {
   id: string
   name: string
@@ -323,71 +325,8 @@ export default function StaffAppointeesPage() {
       {/* Main Container */}
       <div className="pl-64 w-full flex flex-col min-h-screen">
         {/* Top Navigation Header */}
-        <header className="sticky top-0 right-0 h-16 bg-white/90 backdrop-blur-md border-b border-gray-200 z-40 flex items-center justify-between px-8 shadow-sm">
-          <div className="flex items-center gap-4">
-            {/* Logo */}
-            <div className="flex items-center gap-2.5">
-              <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-gradient-to-tr from-blue-700 to-blue-500 text-white font-extrabold text-base shadow-sm">
-                E
-              </div>
-              <span className="text-lg text-gray-900 font-bold tracking-tight">EduManage</span>
-              <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold tracking-wide flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>NG GovCloud
-              </span>
-            </div>
-            <div className="h-5 w-px bg-gray-200 mx-2"></div>
-            {/* Campus / Trust Context Breadcrumb */}
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 cursor-pointer transition-colors text-xs font-medium border border-gray-200">
-              <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-              </svg>
-              <span className="font-semibold text-gray-800">Crown Jewel Education Trust</span>
-              <span className="text-gray-400">•</span>
-              <span className="text-gray-600">Proprietor</span>
-              <svg className="w-4 h-4 text-gray-400 ml-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-              </svg>
-            </div>
-          </div>
-
-          {/* Right Header Actions & Profile */}
-          <div className="flex items-center gap-4">
-            {/* Search Input */}
-            <div className="relative flex items-center">
-              <svg className="w-4 h-4 absolute left-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-              <input
-                className="w-64 pl-9 pr-4 py-1.5 rounded-xl bg-gray-50 border border-gray-200 text-gray-800 placeholder:text-gray-400 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white transition-all"
-                placeholder="Search records, staff, logs..."
-                type="text"
-              />
-            </div>
-            {/* Online & Synced Pill */}
-            <div className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span>Online & Synced</span>
-            </div>
-            {/* Notification Bell */}
-            <button className="relative p-2 text-gray-500 hover:text-gray-800 rounded-xl hover:bg-gray-100 transition-colors">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-              </svg>
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
-            </button>
-            <div className="h-6 w-px bg-gray-200"></div>
-            {/* User Profile Pill */}
-            <div className="flex items-center gap-3 pl-1 cursor-pointer group">
-              <div className="flex flex-col text-right">
-                <span className="text-xs font-bold text-gray-800 leading-tight group-hover:text-blue-600 transition-colors">Dr. Aliyu Mohammed</span>
-                <span className="text-[11px] text-gray-500 font-medium">Lead Proprietor</span>
-              </div>
-              <div className="w-8 h-8 rounded-full bg-blue-600 text-white font-semibold text-xs flex items-center justify-center ring-2 ring-blue-100 shadow-sm">
-                AM
-              </div>
-            </div>
-          </div>
-        </header>
+        <PageHeader offsetClassName="left-64" />
+        <div className="h-16" aria-hidden />
 
         {/* Main Content Area */}
         <main className="w-full px-8 py-8 flex flex-col gap-6 max-w-7xl mx-auto">
@@ -680,6 +619,7 @@ export default function StaffAppointeesPage() {
             </div>
           </section>
         </main>
+        <PageFooter />
       </div>
 
       {/* Appoint Staff Modal */}

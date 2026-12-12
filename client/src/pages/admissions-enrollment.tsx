@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useCurrentSchool } from '@/hooks/use-schools'
-import { useAuth } from '@/store'
 import { useLogout } from '@/hooks/use-auth'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { sessionStatusSuffix, useSessionOptions } from '@/hooks/use-academic-calendar'
 import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
+import { PageHeader } from '@/components/layout/PageHeader'
+import { PageFooter } from '@/components/layout/PageFooter'
 // Dummy applicant data
 const dummyApplicants = [
   {
@@ -110,7 +111,6 @@ const dummyApplicants = [
 export default function AdmissionsEnrollmentPage() {
   const navigate = useNavigate()
   const { data: school, isLoading } = useCurrentSchool()
-  const { user } = useAuth()
   const { mutate: logout } = useLogout()
   const [selectedTab, setSelectedTab] = useState('all')
   const [searchQuery, setSearchQuery] = useState('')
@@ -138,42 +138,7 @@ export default function AdmissionsEnrollmentPage() {
 
       <div className="pl-72">
         {/* Header */}
-        <header className="fixed top-0 left-72 right-0 h-20 bg-white/85 backdrop-blur-xl shadow-sm z-40 px-8 flex items-center justify-between gap-6">
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-green-50 text-green-700">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-600 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-green-600"></span>
-              </span>
-              <span className="text-xs font-semibold">Online & Synced</span>
-            </div>
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-50 text-blue-700">
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-              </svg>
-              <span className="text-xs font-semibold"><CurrentSessionText format="{session} Session • {term} ({week})" /></span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-4">
-            <button className="w-10 h-10 rounded-xl flex items-center justify-center text-gray-600 hover:bg-gray-100 transition-all">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-              </svg>
-            </button>
-            <div className="flex items-center gap-3">
-              <div className="flex flex-col text-right">
-                <span className="text-sm font-bold text-gray-900 leading-tight">{user?.fullName || 'Admin User'}</span>
-                <span className="text-xs text-gray-600 leading-tight">School Administrator</span>
-              </div>
-              <div className="w-10 h-10 rounded-full bg-blue-600 flex items-center justify-center shadow-sm">
-                <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                </svg>
-              </div>
-            </div>
-          </div>
-        </header>
+        <PageHeader />
 
         {/* Page Content */}
         <main className="relative pt-20 bg-white min-h-screen px-8 py-6 w-full">
@@ -751,6 +716,7 @@ export default function AdmissionsEnrollmentPage() {
             </div>
           </div>
         </main>
+        <PageFooter />
       </div>
     </div>
   )

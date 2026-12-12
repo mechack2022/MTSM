@@ -10,6 +10,8 @@ import type { SchoolSection } from '@/types/class-arm'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
+import { PageHeader } from '@/components/layout/PageHeader'
+import { PageFooter } from '@/components/layout/PageFooter'
 // ----------------------------------------------------------------------------
 // Real learners from /api/v1/students, shaped into the row model this page renders
 // ----------------------------------------------------------------------------
@@ -234,19 +236,7 @@ export default function StudentDirectoryPage() {
       {/* Main Content */}
       <div className="pl-72">
         {/* Header */}
-        <header className="fixed top-0 left-72 right-0 h-20 bg-white/85 backdrop-blur-xl shadow-sm z-40 px-8 flex items-center justify-between gap-6">
-          <div className="flex items-center gap-4">
-            <div className="w-10 h-10 rounded-full bg-blue-600 flex items-center justify-center shadow-sm">
-              <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-              </svg>
-            </div>
-            <div className="hidden md:flex flex-col text-left">
-              <span className="text-sm font-bold text-gray-900 leading-tight">{school?.schoolHeadName || 'School Admin'}</span>
-              <span className="text-xs text-gray-600 leading-tight">School Administrator</span>
-            </div>
-          </div>
-        </header>
+        <PageHeader />
 
         {/* Page Content */}
         <main className="relative pt-20 bg-white min-h-screen px-8 py-6 w-full">
@@ -893,6 +883,7 @@ export default function StudentDirectoryPage() {
             </div>
           </div>
         </main>
+        <PageFooter />
       </div>
     </div>
   )

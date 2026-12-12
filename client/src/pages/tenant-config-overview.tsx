@@ -13,6 +13,8 @@ import { useNavigate } from 'react-router-dom'
 import { TenantAdminSidebar } from '@/components/layout/TenantAdminSidebar'
 import { useSessionOptions } from '@/hooks/use-academic-calendar'
 
+import { PageHeader } from '@/components/layout/PageHeader'
+import { PageFooter } from '@/components/layout/PageFooter'
 // ----------------------------------------------------------------------------
 // Types
 // ----------------------------------------------------------------------------
@@ -276,7 +278,8 @@ export default function TenantConfigOverviewPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TenantAdminSidebar />
-      <div className="pl-72">
+      <div className="pl-72 pt-16">
+        <PageHeader />
         <main className="relative min-h-screen px-8 py-8 w-full overflow-hidden">
           {/* Ambient glow */}
           <div className="absolute -top-32 -left-20 w-96 h-96 rounded-full bg-blue-600/5 blur-3xl pointer-events-none" />
@@ -608,6 +611,7 @@ export default function TenantConfigOverviewPage() {
             </div>
           </div>
         </main>
+        <PageFooter />
       </div>
 
       {/* Connectivity pill */}

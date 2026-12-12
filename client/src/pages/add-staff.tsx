@@ -17,6 +17,7 @@ import { CodeSetSelect } from '@/components/code-sets/CodeSetField'
 import { PhoneInput } from '@/components/forms/PhoneInput'
 import { phoneFieldError } from '@/lib/validations/phone'
 
+import { PageFooter } from '@/components/layout/PageFooter'
 export default function AddStaffPage() {
   const navigate = useNavigate()
   const [selectedSection, setSelectedSection] = useState<SchoolSection>('EARLY_YEARS')
@@ -630,6 +631,7 @@ export default function AddStaffPage() {
             </div>
           </div>
         </main>
+        <PageFooter />
       </div>
     </div>
   )

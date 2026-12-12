@@ -29,6 +29,8 @@ import {
   type OverridePolicy,
 } from '@/components/config-inheritance/store'
 
+import { PageHeader } from '@/components/layout/PageHeader'
+import { PageFooter } from '@/components/layout/PageFooter'
 interface CreateOpts {
   makeCurrent: boolean
   autoSync: boolean
@@ -274,7 +276,8 @@ export default function TenantConfigAcademicCalendarPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TenantAdminSidebar />
-      <div className="pl-72">
+      <div className="pl-72 pt-16">
+        <PageHeader />
         <main className="relative min-h-screen px-8 py-8 w-full overflow-hidden">
           <div className="absolute -top-32 -right-20 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
           <div className="absolute top-48 -left-20 w-80 h-80 bg-teal-600/10 rounded-full blur-3xl pointer-events-none" />
@@ -590,6 +593,7 @@ export default function TenantConfigAcademicCalendarPage() {
             </div>
           </div>
         </main>
+        <PageFooter />
       </div>
 
       {details && apiById.get(details.id) && (

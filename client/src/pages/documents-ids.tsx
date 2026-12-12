@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Sidebar } from '@/components/layout/Sidebar'
-import { useAuth } from '@/store'
 import { useCurrentSchool } from '@/hooks/use-schools'
-import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
+import { PageHeader } from '@/components/layout/PageHeader'
+import { PageFooter } from '@/components/layout/PageFooter'
 // ============================================================================
 // TYPE DEFINITIONS
 // ============================================================================
@@ -108,7 +108,6 @@ const dummyStudentDocuments: StudentDocument[] = [
 export default function DocumentsIdsPage() {
   const navigate = useNavigate()
   const { data: school, isLoading } = useCurrentSchool()
-  const { user } = useAuth()
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedTab, setSelectedTab] = useState('id-badges')
   const [students, setStudents] = useState(dummyStudentDocuments)
@@ -139,28 +138,8 @@ export default function DocumentsIdsPage() {
 
       <main className="flex-1 ml-72 overflow-y-auto">
         {/* Header */}
-        <header className="sticky top-0 z-30 bg-white/80 backdrop-blur-xl border-b border-gray-200">
-          <div className="px-8 py-4 flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-green-50 text-green-700 border border-green-200">
-                <span className="w-2 h-2 rounded-full bg-green-600 animate-pulse"></span>
-                <span className="text-xs font-bold tracking-wide uppercase">Online &amp; Synced</span>
-              </div>
-              <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-gray-100 text-gray-700">
-                <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                </svg>
-                <span className="text-xs font-semibold"><CurrentSessionText format="{session} Session • {term} ({week})" /></span>
-              </div>
-            </div>
-            <div className="flex items-center gap-4">
-              <span className="text-sm font-semibold text-gray-900">{user?.fullName}</span>
-              <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white text-sm font-semibold">
-                {user?.fullName?.charAt(0) || 'U'}
-              </div>
-            </div>
-          </div>
-        </header>
+        <PageHeader />
+        <div className="h-16" aria-hidden />
 
         <div className="p-8 max-w-[1600px] mx-auto space-y-8">
           {/* Page Header */}
@@ -812,6 +791,7 @@ export default function DocumentsIdsPage() {
           </section>
         </div>
       </main>
+      <PageFooter />
     </div>
   )
 }

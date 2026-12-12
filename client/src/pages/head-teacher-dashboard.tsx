@@ -8,6 +8,8 @@
 import * as React from 'react'
 import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
+import { PageHeader } from '@/components/layout/PageHeader'
+import { PageFooter } from '@/components/layout/PageFooter'
 export default function HeadTeacherDashboard() {
   const [selectedSection, setSelectedSection] = React.useState<'all' | 'ey' | 'pri' | 'jss' | 'sss'>('jss')
 
@@ -110,44 +112,7 @@ export default function HeadTeacherDashboard() {
       {/* Main Content */}
       <div className="pl-72 w-full">
         {/* Header */}
-        <header className="fixed top-0 left-72 right-0 h-16 bg-white/90 backdrop-blur-xl shadow-sm z-40 px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-4 flex-1 min-w-0 max-w-2xl">
-            <div className="flex items-center gap-2 text-sm text-gray-500 flex-shrink-0 hidden xl:flex">
-              <span className="text-gray-900 font-semibold truncate">Crown Jewel High School - Lekki</span>
-              <span className="text-gray-400">/</span>
-              <span className="text-gray-500">Registrar Portal</span>
-            </div>
-            <div className="relative flex-1">
-              <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[18px]">search</span>
-              <input
-                className="w-full pl-9 pr-4 py-2 bg-gray-50 rounded-lg text-sm text-gray-900 placeholder:text-gray-500 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-600 shadow-sm transition-all"
-                placeholder="Search staff records, allocations, classes..."
-                type="text"
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center gap-4 flex-shrink-0">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-bold uppercase tracking-wider">
-              <span className="w-2 h-2 rounded-full bg-blue-600 flex-shrink-0"></span>
-              <span className="material-symbols-outlined text-[14px]">cloud_done</span>
-              <span>Online & Synced</span>
-            </div>
-            <button className="relative p-2 rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition-colors" type="button">
-              <span className="material-symbols-outlined text-[20px]">notifications</span>
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-600 rounded-full"></span>
-            </button>
-            <div className="flex items-center gap-3 pl-2">
-              <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center flex-shrink-0">
-                <span className="material-symbols-outlined text-white text-[18px]">person</span>
-              </div>
-              <div className="hidden md:flex flex-col text-left">
-                <span className="text-sm font-semibold text-gray-900 leading-tight">Mrs. Folake Balogun</span>
-                <span className="text-xs text-gray-500 leading-tight">School Administrator / Registrar</span>
-              </div>
-            </div>
-          </div>
-        </header>
+        <PageHeader />
 
         {/* Main Content Area */}
         <main className="w-full pt-16 bg-background min-h-screen px-6 py-4">
@@ -447,6 +412,7 @@ export default function HeadTeacherDashboard() {
             )}
           </div>
         </main>
+        <PageFooter />
       </div>
 
       {/* Offline Ready Badge */}

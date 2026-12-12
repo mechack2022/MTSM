@@ -17,8 +17,9 @@ import ViewScheduleModal from '@/components/modals/ViewScheduleModal'
 import ViewHomeroomModal from '@/components/modals/ViewHomeroomModal'
 import ReviewDossierModal from '@/components/modals/ReviewDossierModal'
 import ConfirmRosterModal from '@/components/modals/ConfirmRosterModal'
-import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
+import { PageHeader } from '@/components/layout/PageHeader'
+import { PageFooter } from '@/components/layout/PageFooter'
 export default function EmploymentAssignmentsPage() {
   const navigate = useNavigate()
   const [selectedScope, setSelectedScope] = useState('Whole School')
@@ -220,48 +221,8 @@ export default function EmploymentAssignmentsPage() {
       {/* Main Content */}
       <div className="pl-72 flex-1">
         {/* Top Header */}
-        <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-xl shadow-sm border-b border-gray-200">
-          <div className="h-16 px-6 flex items-center justify-between">
-            <div className="flex items-center gap-6 flex-1">
-              <div className="flex flex-col">
-                <div className="flex items-center gap-2">
-                  <span className="text-lg font-bold text-gray-900">Crown Jewel High School - Lekki</span>
-                  <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-xs font-bold">Lagos Campus</span>
-                </div>
-                <div className="flex items-center gap-2 text-xs text-gray-600">
-                  <svg className="w-3.5 h-3.5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                  </svg>
-                  <span><CurrentSessionText format="{session} {term} · {week}" /></span>
-                  <span className="mx-1">•</span>
-                  <span className="text-green-600 font-medium">Mid-term Evaluation Period</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-green-100 text-green-700">
-                <span className="w-2 h-2 rounded-full bg-green-600 animate-pulse"></span>
-                <span className="text-xs font-semibold">Online & Synced</span>
-              </div>
-              <button className="w-9 h-9 rounded-lg bg-gray-100 text-gray-600 hover:text-gray-900 hover:bg-gray-200 flex items-center justify-center transition-all relative">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-                </svg>
-                <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
-              </button>
-              <div className="flex items-center gap-3 pl-4 border-l border-gray-200">
-                <div className="text-right">
-                  <p className="text-sm font-semibold text-gray-900">Mrs. Folake Balogun</p>
-                  <p className="text-xs text-gray-600">School Administrator</p>
-                </div>
-                <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white font-semibold">
-                  FB
-                </div>
-              </div>
-            </div>
-          </div>
-        </header>
+        <PageHeader />
+        <div className="h-16" aria-hidden />
 
         {/* Page Content */}
         <main className="p-6">
@@ -807,6 +768,7 @@ export default function EmploymentAssignmentsPage() {
             </div>
           </div>
         </main>
+        <PageFooter />
       </div>
 
       {/* Add Teaching Assignment Modal */}

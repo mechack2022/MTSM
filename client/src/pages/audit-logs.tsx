@@ -10,6 +10,8 @@ import { useAuth } from '@/store'
 import ViewLogDetailsModal, { AuditLogEntry } from '@/components/modals/ViewLogDetailsModal'
 import { useAuditLogs, useAuditLogStatistics } from '@/hooks/use-audit-logs'
 
+import { PageHeader } from '@/components/layout/PageHeader'
+import { PageFooter } from '@/components/layout/PageFooter'
 export default function AuditLogsPage() {
   const navigate = useNavigate()
   const { user } = useAuth()
@@ -155,54 +157,7 @@ export default function AuditLogsPage() {
       {/* Main Content */}
       <div className="pl-72">
         {/* Top Header */}
-        <header className="fixed top-0 left-72 right-0 h-16 bg-white/85 backdrop-blur-xl shadow-sm z-40 px-6 flex items-center justify-between">
-          <div className="flex items-center gap-4 flex-1 max-w-2xl">
-            <div className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-gray-100 text-gray-900 text-xs font-medium">
-              <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-              </svg>
-              <span className="font-bold">Crown Jewel Education Trust</span>
-              <span className="text-gray-500">• Proprietor</span>
-              <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-              </svg>
-            </div>
-            <div className="flex-1 relative">
-              <svg className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-              <input
-                className="w-full pl-10 pr-4 py-1.5 bg-gray-50 rounded-full text-sm text-gray-900 placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 shadow-sm"
-                placeholder="Search logs, staff, settings..."
-                type="search"
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center gap-4">
-            <div className="px-4 py-1 rounded-full bg-teal-100 text-teal-700 text-xs font-medium flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-teal-500 animate-pulse"></span>
-              <span>Online & Synced</span>
-            </div>
-            <button className="w-10 h-10 rounded-full flex items-center justify-center text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition-colors relative">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-              </svg>
-              <span className="w-2 h-2 rounded-full bg-red-500 absolute top-2 right-2"></span>
-            </button>
-            <div className="flex items-center gap-2 pl-2">
-              <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center">
-                <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                </svg>
-              </div>
-              <div className="hidden xl:block">
-                <span className="text-xs font-bold text-gray-900 block leading-tight">Dr. Aliyu Mohammed</span>
-                <span className="text-xs text-gray-600 block leading-tight">Lead Proprietor</span>
-              </div>
-            </div>
-          </div>
-        </header>
+        <PageHeader />
 
         {/* Page Content */}
         <main className="w-full pt-16 min-h-screen bg-gray-50 px-6 py-6">
@@ -610,6 +565,7 @@ export default function AuditLogsPage() {
             </div>
           </div>
         </main>
+        <PageFooter />
       </div>
 
       {/* View Log Details Modal */}

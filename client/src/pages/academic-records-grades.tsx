@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useCurrentSchool } from '@/hooks/use-schools'
-import { useAuth } from '@/store'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { useSessionOptions } from '@/hooks/use-academic-calendar'
-import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
+import { PageHeader } from '@/components/layout/PageHeader'
+import { PageFooter } from '@/components/layout/PageFooter'
 // Dummy student academic records
 const dummyAcademicRecords = [
   {
@@ -97,7 +97,6 @@ const dummyAcademicRecords = [
 export default function AcademicRecordsGradesPage() {
   const navigate = useNavigate()
   const { data: school, isLoading } = useCurrentSchool()
-  const { user } = useAuth()
   const [selectedTier, setSelectedTier] = useState('all')
   const [selectedClass, setSelectedClass] = useState('All Classes (JSS & SSS)')
   // Terms from the academic calendar: started/finished terms of current and past sessions
@@ -134,46 +133,7 @@ export default function AcademicRecordsGradesPage() {
 
       <div className="pl-72">
         {/* Header */}
-        <header className="fixed top-0 left-72 right-0 h-16 bg-white/85 backdrop-blur-xl shadow-sm z-40 px-8 flex items-center justify-between gap-6">
-          <div className="flex items-center gap-4">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-100 text-green-700">
-              <span className="w-2 h-2 rounded-full bg-green-600 animate-pulse"></span>
-              <span className="text-xs font-bold tracking-wide uppercase">Online & Synced</span>
-            </div>
-            <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-lg bg-gray-100 text-xs text-gray-900">
-              <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-              </svg>
-              <span><CurrentSessionText format="{session} Session • {term} ({week})" /></span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-4">
-            <button className="w-9 h-9 rounded-lg flex items-center justify-center text-gray-600 hover:bg-gray-100 transition-colors relative">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-              </svg>
-              <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-red-600"></span>
-            </button>
-            <button className="w-9 h-9 rounded-lg flex items-center justify-center text-gray-600 hover:bg-gray-100 transition-colors">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </button>
-            <div className="h-6 w-px bg-gray-300"></div>
-            <div className="flex items-center gap-3">
-              <div className="hidden md:flex flex-col text-right">
-                <span className="text-xs font-semibold text-gray-900 leading-tight">{user?.fullName || 'Admin User'}</span>
-                <span className="text-xs text-gray-600 leading-tight">School Admin / Super Admin</span>
-              </div>
-              <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center shadow-sm">
-                <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                </svg>
-              </div>
-            </div>
-          </div>
-        </header>
+        <PageHeader />
 
         {/* Page Content */}
         <main className="relative pt-16 bg-white min-h-screen px-8 py-6 w-full">
@@ -681,6 +641,7 @@ export default function AcademicRecordsGradesPage() {
             </div>
           </div>
         </main>
+        <PageFooter />
       </div>
     </div>
   )

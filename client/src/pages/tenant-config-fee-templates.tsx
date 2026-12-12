@@ -7,11 +7,14 @@
 import { TenantAdminSidebar } from '@/components/layout/TenantAdminSidebar'
 import { InheritancePanel } from '@/components/config-inheritance/ConfigInheritance'
 
+import { PageHeader } from '@/components/layout/PageHeader'
+import { PageFooter } from '@/components/layout/PageFooter'
 export default function TenantConfigFeeTemplatesPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <TenantAdminSidebar />
-      <div className="pl-72">
+      <div className="pl-72 pt-16">
+        <PageHeader />
         <main className="relative bg-white min-h-screen px-8 py-6 w-full">
           <div className="max-w-7xl mx-auto">
             {/* Header */}
@@ -54,6 +57,7 @@ export default function TenantConfigFeeTemplatesPage() {
             </div>
           </div>
         </main>
+        <PageFooter />
       </div>
     </div>
   )

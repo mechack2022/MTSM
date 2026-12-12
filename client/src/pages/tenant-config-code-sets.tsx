@@ -17,6 +17,8 @@ import { CodeSetsManager } from '@/components/code-sets/CodeSetsManager'
 import { useApplicationCodeSets } from '@/hooks/use-application-code-sets'
 import { useTenantDashboard } from '@/hooks'
 
+import { PageHeader } from '@/components/layout/PageHeader'
+import { PageFooter } from '@/components/layout/PageFooter'
 // ----------------------------------------------------------------------------
 // Types & catalogue
 // ----------------------------------------------------------------------------
@@ -366,7 +368,8 @@ export default function TenantConfigCodeSetsPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TenantAdminSidebar />
-      <div className="pl-72">
+      <div className="pl-72 pt-16">
+        <PageHeader />
         <main className="relative min-h-screen px-8 py-8 w-full">
           <div className="flex flex-col w-full max-w-7xl mx-auto pb-20">
             {/* ── Title & stats ──────────────────────────────────────── */}
@@ -582,6 +585,7 @@ export default function TenantConfigCodeSetsPage() {
             </div>
           </div>
         </main>
+        <PageFooter />
       </div>
 
     </div>

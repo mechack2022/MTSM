@@ -20,6 +20,7 @@ import { useStaff } from '@/hooks/use-staff'
 import type { Staff } from '@/types'
 import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
+import { PageFooter } from '@/components/layout/PageFooter'
 const getSectionFromSchoolSection = (schoolSection: string): string[] => {
   const sectionMap: Record<string, string> = {
     'EARLY_YEARS': 'Early Years',
@@ -749,6 +750,7 @@ export default function SchoolAdminStaffDirectoryPage() {
             </div>
           </div>
         </main>
+        <PageFooter />
       </div>
     </div>
   )

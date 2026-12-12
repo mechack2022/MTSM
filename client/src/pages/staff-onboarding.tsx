@@ -4,6 +4,8 @@ import { CodeSetRadioGroup, CodeSetSelect } from '@/components/code-sets/CodeSet
 import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 import { PhoneInput } from '@/components/forms/PhoneInput'
 
+import { PageHeader } from '@/components/layout/PageHeader'
+import { PageFooter } from '@/components/layout/PageFooter'
 interface StaffFormData {
   fullName: string
   email: string
@@ -227,49 +229,8 @@ export default function StaffOnboarding() {
       {/* Main Content */}
       <div className="ml-72 flex-1 flex flex-col min-h-screen">
         {/* Top Header */}
-        <header className="sticky top-0 right-0 h-16 bg-white/90 backdrop-blur-md shadow-sm z-40 pl-4 pr-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-6 flex-1 min-w-0">
-            <div className="flex items-center gap-2 bg-gray-100 px-3 py-1 rounded-full">
-              <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <span className="text-xs font-bold text-gray-900">Crown Jewel High School - Lekki</span>
-            </div>
-            <div className="hidden lg:flex items-center gap-2 bg-gray-50 px-3 py-1 rounded-full">
-              <svg className="w-3.5 h-3.5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-              </svg>
-              <span className="text-xs font-bold text-gray-600"><CurrentSessionText format="{session} {term}" /></span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-4 flex-shrink-0">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50 text-teal-700 text-[11px] font-bold">
-              <span className="w-2 h-2 rounded-full bg-teal-500"></span>
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-              </svg>
-              <span>Online & Synced</span>
-            </div>
-            <button className="relative p-2 rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition-colors">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-              </svg>
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full"></span>
-            </button>
-            <div className="flex items-center gap-3 pl-2">
-              <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center flex-shrink-0">
-                <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                </svg>
-              </div>
-              <div className="hidden md:flex flex-col text-left">
-                <span className="text-sm font-bold text-gray-900 leading-tight">Mrs. Folake Balogun</span>
-                <span className="text-xs text-gray-600 leading-tight">School Administrator / Registrar</span>
-              </div>
-            </div>
-          </div>
-        </header>
+        <PageHeader />
+        <div className="h-16" aria-hidden />
 
         {/* Main Content Area */}
         <main className="w-full pl-4 pr-6 py-6 bg-gray-50 min-h-screen">
@@ -789,6 +750,7 @@ export default function StaffOnboarding() {
             </form>
           </div>
         </main>
+        <PageFooter />
       </div>
     </div>
   )

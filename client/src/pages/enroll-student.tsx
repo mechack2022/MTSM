@@ -15,6 +15,8 @@ import { STUDENT_AGE_BANDS, dobBounds, dobError } from '@/lib/validations/studen
 import { IMAGE_ACCEPT, useUploadImage, validateImageFile } from '@/hooks/use-files'
 import { ClassPlacementFields, EMPTY_PLACEMENT, type PlacementValue } from '@/components/students/ClassPlacementFields'
 
+import { PageHeader } from '@/components/layout/PageHeader'
+import { PageFooter } from '@/components/layout/PageFooter'
 type AcademicTier = 'earlyYears' | 'primary' | 'jss' | 'sss'
 
 /** Card tier -> school section / educational tier used by the backend. */
@@ -103,6 +105,54 @@ export default function EnrollStudentPage() {
   const uploadPhoto = useUploadImage()
   const submitting = uploadPhoto.isPending || enrollStudent.isPending
 
+  // ---- Required-field checks (our own messages; the browser's pop-ups are switched off with noValidate).
+  // Keys are in on-screen order so the first problem is the one we scroll to.
+  const section = TIER_SECTION[selectedTier]
+  const isEarly = section === 'EARLY_YEARS'
+  const isNigerian = nationality === 'NG'
+  const errors: Record<string, string> = {}
+  if (!placement.academicSessionId || !placement.academicTermId) errors.placement = 'Select the academic session and term'
+  else if (!placement.classArmId) errors.placement = 'Select a classroom arm'
+  if (isEarly && !attendanceSchedule) errors.attendanceSchedule = 'Select the attendance schedule'
+  if (section === 'SENIOR_SECONDARY' && !sssDepartment) errors.sssDepartment = 'Select a department track'
+  if (!isEarly && !residency) errors.residency = 'Select the residency status'
+  if (!isEarly && residency === 'DAY' && !transportMode) errors.transportMode = 'Select how the learner gets to school'
+  if (!firstName.trim()) errors.firstName = 'Enter the first name'
+  if (!lastName.trim()) errors.lastName = 'Enter the surname'
+  if (!gender) errors.gender = 'Select the gender'
+  if (!dateOfBirth) errors.dateOfBirth = 'Enter the date of birth'
+  else if (dobProblem) errors.dateOfBirth = dobProblem
+  if (nin && !/^\d{11}$/.test(nin)) errors.nin = 'NIN must be exactly 11 digits'
+  if (isNigerian && !stateOfOrigin) errors.stateOfOrigin = 'Select the state of origin'
+  if (isNigerian && !lga) errors.lga = 'Select the LGA'
+  if (!nationality) errors.nationality = 'Select the nationality'
+  if (!admissionType) errors.admissionType = 'Select the admission type'
+  if (!guardianFirstName.trim()) errors.guardianFirstName = "Enter the guardian's first name"
+  if (!guardianLastName.trim()) errors.guardianLastName = "Enter the guardian's surname"
+  if (!guardianRelationship) errors.guardianRelationship = 'Select the relationship to the learner'
+  if (!guardianEmail.trim()) errors.guardianEmail = "Enter the guardian's email"
+  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guardianEmail.trim())) errors.guardianEmail = 'Enter a valid email address'
+  const guardianPhoneProblem = phoneFieldError(guardianPhone, { required: true, label: 'Guardian phone' })
+  if (guardianPhoneProblem) errors.guardianPhone = guardianPhoneProblem
+  const emergencyPhoneProblem = phoneFieldError(emergencyPhone, { label: 'Emergency phone' })
+  if (emergencyPhoneProblem) errors.emergencyPhone = emergencyPhoneProblem
+  if (emergencyPhone && !emergencyRelationship) errors.emergencyRelationship = 'Select the emergency contact relationship'
+  if (!residentialAddress.trim()) errors.residentialAddress = 'Enter the residential address'
+
+  // Messages appear after the first submit attempt and then update live as fields are filled.
+  const [showErrors, setShowErrors] = useState(false)
+  const err = (k: string) => (showErrors ? errors[k] : undefined)
+  const bad = (k: string) => (err(k) ? ' ring-2 ring-red-500 bg-red-50' : '')
+  const FieldError = ({ k }: { k: string }) =>
+    err(k) ? (
+      <p className="text-xs font-medium text-red-600 mt-1.5 flex items-center gap-1" role="alert">
+        <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        {err(k)}
+      </p>
+    ) : null
+
   // Only tiers this school offers can be selected
   // initialData (selected school) may not carry tiers yet: then every tier stays open and the server enforces
   const schoolTiers = ((school as { educationalTiers?: string[] } | undefined)?.educationalTiers ?? []) as string[]
@@ -119,6 +169,8 @@ export default function EnrollStudentPage() {
     // Class level and arm are tier-specific; keep the session/term
     setPlacement((p) => ({ ...p, classLevel: '', classArmId: '' }))
     setSssDepartment('')
+    // A different tier is a fresh start: hide the previous tier's messages until the next submit
+    setShowErrors(false)
   }
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -142,14 +194,13 @@ export default function EnrollStudentPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (submitting) return
-    if (!placement.academicSessionId || !placement.academicTermId) return void toast.error('Select the academic session and term')
-    if (!placement.classArmId) return void toast.error('Select a classroom arm')
-    if (!gender) return void toast.error("Select the learner's gender")
-    if (selectedTier === 'sss' && !sssDepartment) return void toast.error('Select a departmental specialization track')
-    if (dobProblem) return void toast.error(dobProblem)
-    const phoneProblem =
-      phoneFieldError(guardianPhone, { required: true, label: 'Guardian phone' }) ?? phoneFieldError(emergencyPhone, { label: 'Emergency phone' })
-    if (phoneProblem) return void toast.error(phoneProblem)
+    const problems = Object.keys(errors)
+    if (problems.length) {
+      setShowErrors(true)
+      toast.error(problems.length === 1 ? errors[problems[0]] : `${problems.length} required fields need attention`)
+      document.querySelector(`[data-field="${problems[0]}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      return
+    }
 
     // Passport photo goes to object storage first; the student record keeps its key
     let photoKey: string | undefined
@@ -161,16 +212,15 @@ export default function EnrollStudentPage() {
       }
     }
 
-    const section = TIER_SECTION[selectedTier]
-    const early = section === 'EARLY_YEARS'
+    const early = isEarly
     enrollStudent.mutate(
       {
         schoolSection: section,
         classArmId: placement.classArmId,
         academicSessionId: placement.academicSessionId,
         academicTermId: placement.academicTermId,
-        residencyStatus: residency || undefined,
-        transportMode: residency === 'DAY' ? transportMode || undefined : undefined,
+        residencyStatus: early ? undefined : residency || undefined,
+        transportMode: !early && residency === 'DAY' ? transportMode || undefined : undefined,
         sssDepartment: section === 'SENIOR_SECONDARY' ? sssDepartment : undefined,
         mealPlan: early ? mealPlan || undefined : undefined,
         napSchedule: early ? napSchedule || undefined : undefined,
@@ -181,8 +231,8 @@ export default function EnrollStudentPage() {
         dateOfBirth,
         nin: nin.trim() || undefined,
         photoKey,
-        stateOfOriginId: stateOfOrigin || undefined,
-        lgaId: lga || undefined,
+        stateOfOriginId: isNigerian ? stateOfOrigin || undefined : undefined,
+        lgaId: isNigerian ? lga || undefined : undefined,
         bloodGroup: bloodGroup || undefined,
         genotype: genotype || undefined,
         religion: religion || undefined,
@@ -230,7 +280,8 @@ export default function EnrollStudentPage() {
     <div className="min-h-screen bg-gray-50">
       <Sidebar />
 
-      <div className="pl-72">
+      <div className="pl-72 pt-16">
+        <PageHeader />
         <div className="p-6 max-w-[1400px] mx-auto">
           {/* Breadcrumb */}
           <div className="flex items-center gap-2 text-sm text-gray-600 mb-2">
@@ -424,7 +475,7 @@ export default function EnrollStudentPage() {
           </div>
 
           {/* Main Form */}
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={handleSubmit} noValidate className="space-y-6">
             {/* SECTION 1: Academic Placement (Tier-Specific) */}
             <div className="bg-white rounded-2xl shadow-sm p-6 space-y-6">
               <div className="flex items-center justify-between pb-4 border-b border-gray-200">
@@ -451,6 +502,9 @@ export default function EnrollStudentPage() {
                     value={placement}
                     onChange={setPlacement}
                   />
+                  <div data-field="placement" className="-mt-4">
+                    <FieldError k="placement" />
+                  </div>
 
                   <div>
                     <label className="block text-sm font-semibold text-gray-900 mb-2">Dietary &amp; Nap Schedule Cohort</label>
@@ -467,8 +521,8 @@ export default function EnrollStudentPage() {
                     </div>
                   </div>
 
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-900 mb-2">Daycare / Attendance Schedule</label>
+                  <div data-field="attendanceSchedule">
+                    <label className="block text-sm font-semibold text-gray-900 mb-2">Daycare / Attendance Schedule <span className="text-red-600">*</span></label>
                     <CodeSetRadioGroup
                       codeSet="ATTENDANCE_SCHEDULE"
                       name="attendanceSchedule"
@@ -482,6 +536,7 @@ export default function EnrollStudentPage() {
                         </span>
                       )}
                     />
+                    <FieldError k="attendanceSchedule" />
                   </div>
                 </div>
               )}
@@ -496,9 +551,12 @@ export default function EnrollStudentPage() {
                     value={placement}
                     onChange={setPlacement}
                   />
+                  <div data-field="placement" className="-mt-4">
+                    <FieldError k="placement" />
+                  </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     <div>
-                      <label className="block text-sm font-semibold text-gray-900 mb-2">Sports House Assignment *</label>
+                      <label className="block text-sm font-semibold text-gray-900 mb-2">Sports House Assignment</label>
                       <select className="w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600">
                         <option selected>Dan Fodio House (Green) • Balanced Allocation</option>
                         <option>Moremi House (Yellow)</option>
@@ -507,14 +565,16 @@ export default function EnrollStudentPage() {
                       </select>
                     </div>
 
-                    <div>
-                      <label className="block text-sm font-semibold text-gray-900 mb-2">Residency Status *</label>
-                      <CodeSetSelect codeSet="RESIDENCY_STATUS" name="residency" value={residency} onChange={setResidency} required placeholder="Select residency" className={selectCls} />
+                    <div data-field="residency">
+                      <label className="block text-sm font-semibold text-gray-900 mb-2">Residency Status <span className="text-red-600">*</span></label>
+                      <CodeSetSelect codeSet="RESIDENCY_STATUS" name="residency" value={residency} onChange={setResidency} placeholder="Select residency" className={selectCls + bad('residency')} />
+                      <FieldError k="residency" />
                     </div>
                     {residency === 'DAY' && (
-                      <div>
-                        <label className="block text-sm font-semibold text-gray-900 mb-2">Transport / Commute *</label>
-                        <CodeSetSelect codeSet="TRANSPORT_MODE" name="transportMode" value={transportMode} onChange={setTransportMode} required placeholder="How does the pupil get to school?" className={selectCls} />
+                      <div data-field="transportMode">
+                        <label className="block text-sm font-semibold text-gray-900 mb-2">Transport / Commute <span className="text-red-600">*</span></label>
+                        <CodeSetSelect codeSet="TRANSPORT_MODE" name="transportMode" value={transportMode} onChange={setTransportMode} placeholder="How does the pupil get to school?" className={selectCls + bad('transportMode')} />
+                        <FieldError k="transportMode" />
                       </div>
                     )}
                   </div>
@@ -531,6 +591,9 @@ export default function EnrollStudentPage() {
                     value={placement}
                     onChange={setPlacement}
                   />
+                  <div data-field="placement" className="-mt-4">
+                    <FieldError k="placement" />
+                  </div>
 
                   <div>
                     <div className="flex items-center justify-between mb-3">
@@ -607,8 +670,8 @@ export default function EnrollStudentPage() {
                       </div>
                     </div>
 
-                    <div>
-                      <label className="block text-sm font-semibold text-gray-900 mb-2">Residency &amp; Boarding Status</label>
+                    <div data-field="residency">
+                      <label className="block text-sm font-semibold text-gray-900 mb-2">Residency &amp; Boarding Status <span className="text-red-600">*</span></label>
                       <CodeSetRadioGroup
                         codeSet="RESIDENCY_STATUS"
                         name="residency"
@@ -621,8 +684,12 @@ export default function EnrollStudentPage() {
                           </span>
                         )}
                       />
+                      <FieldError k="residency" />
                       {residency === 'DAY' && (
-                        <CodeSetSelect codeSet="TRANSPORT_MODE" name="transportMode" value={transportMode} onChange={setTransportMode} placeholder="Transport / commute" className={`${selectCls} mt-2`} />
+                        <div data-field="transportMode">
+                          <CodeSetSelect codeSet="TRANSPORT_MODE" name="transportMode" value={transportMode} onChange={setTransportMode} placeholder="Transport / commute *" className={`${selectCls} mt-2${bad('transportMode')}`} />
+                          <FieldError k="transportMode" />
+                        </div>
                       )}
                     </div>
                   </div>
@@ -639,9 +706,12 @@ export default function EnrollStudentPage() {
                     value={placement}
                     onChange={setPlacement}
                   />
+                  <div data-field="placement" className="-mt-4">
+                    <FieldError k="placement" />
+                  </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {/* Departmental Specialization Track - RADIO BUTTON CARDS (lg:col-span-2) */}
-                    <div className="space-y-2 lg:col-span-2">
+                    <div className="space-y-2 lg:col-span-2" data-field="sssDepartment">
                       <label className="block text-sm font-semibold text-gray-900 mb-2 flex items-center justify-between">
                         <span>Departmental Specialization Track (SSS Requirement) <span className="text-red-600">*</span></span>
                         <span className="px-2 py-1 rounded-full bg-blue-100 text-blue-700 text-xs font-bold uppercase">WAEC / NECO Aligned</span>
@@ -663,12 +733,13 @@ export default function EnrollStudentPage() {
                           </span>
                         )}
                       />
+                      <FieldError k="sssDepartment" />
                     </div>
 
                     {/* Sports House Allocation - DROPDOWN */}
                     <div className="space-y-2">
                       <label className="block text-sm font-semibold text-gray-900 mb-2">
-                        Sports House Allocation <span className="text-red-600">*</span>
+                        Sports House Allocation
                       </label>
                       <select className="w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600">
                         <option selected>Blue House (Lord Lugard • North Campus)</option>
@@ -680,7 +751,7 @@ export default function EnrollStudentPage() {
                     </div>
 
                     {/* Residency & Boarding Status - RADIO BUTTONS (lg:col-span-3) */}
-                    <div className="space-y-2 lg:col-span-3">
+                    <div className="space-y-2 lg:col-span-3" data-field="residency">
                       <label className="block text-sm font-semibold text-gray-900 mb-2">
                         Residency &amp; Boarding Status <span className="text-red-600">*</span>
                       </label>
@@ -700,8 +771,12 @@ export default function EnrollStudentPage() {
                           </span>
                         )}
                       />
+                      <FieldError k="residency" />
                       {residency === 'DAY' && (
-                        <CodeSetSelect codeSet="TRANSPORT_MODE" name="transportMode" value={transportMode} onChange={setTransportMode} placeholder="Transport / commute" className={`${selectCls} mt-2 max-w-md`} />
+                        <div data-field="transportMode">
+                          <CodeSetSelect codeSet="TRANSPORT_MODE" name="transportMode" value={transportMode} onChange={setTransportMode} placeholder="Transport / commute *" className={`${selectCls} mt-2 max-w-md${bad('transportMode')}`} />
+                          <FieldError k="transportMode" />
+                        </div>
                       )}
                     </div>
                   </div>
@@ -767,34 +842,34 @@ export default function EnrollStudentPage() {
 
                 {/* Identity Fields */}
                 <div className="lg:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-900 mb-2">First &amp; Middle Name(s) *</label>
+                  <div data-field="firstName">
+                    <label className="block text-sm font-semibold text-gray-900 mb-2">First &amp; Middle Name(s) <span className="text-red-600">*</span></label>
                     <input
                       type="text"
-                      className="w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      className={"w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600" + bad('firstName')}
                       placeholder="e.g., Chukwuemeka David"
                       value={firstName}
                       onChange={(e) => setFirstName(e.target.value)}
-                      required
                       maxLength={100}
                     />
+                    <FieldError k="firstName" />
                   </div>
 
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-900 mb-2">Surname / Family Name *</label>
+                  <div data-field="lastName">
+                    <label className="block text-sm font-semibold text-gray-900 mb-2">Surname / Family Name <span className="text-red-600">*</span></label>
                     <input
                       type="text"
-                      className="w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      className={"w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600" + bad('lastName')}
                       placeholder="e.g., Okonkwo"
                       value={lastName}
                       onChange={(e) => setLastName(e.target.value)}
-                      required
                       maxLength={100}
                     />
+                    <FieldError k="lastName" />
                   </div>
 
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-900 mb-2">Gender *</label>
+                  <div data-field="gender">
+                    <label className="block text-sm font-semibold text-gray-900 mb-2">Gender <span className="text-red-600">*</span></label>
                     <CodeSetRadioGroup
                       codeSet="GENDER"
                       name="gender"
@@ -811,11 +886,12 @@ export default function EnrollStudentPage() {
                         </span>
                       )}
                     />
+                    <FieldError k="gender" />
                   </div>
 
-                  <div>
+                  <div data-field="dateOfBirth">
                     <div className="flex items-center justify-between mb-2">
-                      <label className="text-sm font-semibold text-gray-900">Date of Birth *</label>
+                      <label className="text-sm font-semibold text-gray-900">Date of Birth <span className="text-red-600">*</span></label>
                       {dateOfBirth && <span className="text-xs font-bold text-green-600">{ageLabel(dateOfBirth)}</span>}
                     </div>
                     <input
@@ -824,19 +900,20 @@ export default function EnrollStudentPage() {
                       onChange={(e) => setDateOfBirth(e.target.value)}
                       min={dobRange.min}
                       max={dobRange.max}
-                      required
-                      className="w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      className={"w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600" + bad('dateOfBirth')}
                     />
-                    {dobProblem ? (
+                    {err('dateOfBirth') ? (
+                      <FieldError k="dateOfBirth" />
+                    ) : dobProblem ? (
                       <p className="text-xs text-red-600 mt-1">{dobProblem}</p>
                     ) : (
                       <p className="text-xs text-gray-500 mt-1">Allowed for this tier: {STUDENT_AGE_BANDS[TIER_SECTION[selectedTier]].label} old</p>
                     )}
                   </div>
 
-                  <div className="md:col-span-2">
+                  <div className="md:col-span-2" data-field="nin">
                     <div className="flex items-center justify-between mb-2">
-                      <label className="text-sm font-semibold text-gray-900">National Identification Number (NIN) *</label>
+                      <label className="text-sm font-semibold text-gray-900">National Identification Number (NIN) <span className="font-normal text-gray-500">(optional)</span></label>
                       <span className="inline-flex items-center gap-1 text-xs font-bold text-green-600 bg-green-100 px-2 py-1 rounded-full">
                         <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -846,20 +923,18 @@ export default function EnrollStudentPage() {
                     </div>
                     <input
                       type="text"
-                      className="w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-mono tracking-wider focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      className={"w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-mono tracking-wider focus:outline-none focus:ring-2 focus:ring-blue-600" + bad('nin')}
                       placeholder="11-digit NIN"
                       maxLength={11}
                       inputMode="numeric"
-                      pattern="\d{11}"
-                      title="11 digits"
                       value={nin}
                       onChange={(e) => setNin(e.target.value.replace(/\D/g, ''))}
                     />
-                    <p className="text-xs text-gray-500 mt-1">Matches National Juvenile Identity database</p>
+                    {err('nin') ? <FieldError k="nin" /> : <p className="text-xs text-gray-500 mt-1">Leave blank if the learner has no NIN yet</p>}
                   </div>
 
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-900 mb-2">State of Origin *</label>
+                  <div data-field="stateOfOrigin">
+                    <label className="block text-sm font-semibold text-gray-900 mb-2">State of Origin {isNigerian ? <span className="text-red-600">*</span> : <span className="font-normal text-gray-500">(Nigerian learners only)</span>}</label>
                     <select
                       name="stateOfOrigin"
                       value={stateOfOrigin}
@@ -867,7 +942,7 @@ export default function EnrollStudentPage() {
                         setStateOfOrigin(e.target.value)
                         setLga('')
                       }}
-                      className={selectCls}
+                      className={selectCls + bad('stateOfOrigin')}
                     >
                       <option value="">Select state</option>
                       {(reference?.states ?? []).map((st) => (
@@ -876,11 +951,12 @@ export default function EnrollStudentPage() {
                         </option>
                       ))}
                     </select>
+                    <FieldError k="stateOfOrigin" />
                   </div>
 
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-900 mb-2">LGA *</label>
-                    <select name="lga" value={lga} onChange={(e) => setLga(e.target.value)} disabled={!stateOfOrigin} className={selectCls}>
+                  <div data-field="lga">
+                    <label className="block text-sm font-semibold text-gray-900 mb-2">LGA {isNigerian ? <span className="text-red-600">*</span> : <span className="font-normal text-gray-500">(Nigerian learners only)</span>}</label>
+                    <select name="lga" value={lga} onChange={(e) => setLga(e.target.value)} disabled={!stateOfOrigin} className={selectCls + bad('lga')}>
                       <option value="">{stateOfOrigin ? 'Select LGA' : 'Select a state first'}</option>
                       {lgasForState.map((l) => (
                         <option key={l.id} value={l.id}>
@@ -888,10 +964,11 @@ export default function EnrollStudentPage() {
                         </option>
                       ))}
                     </select>
+                    <FieldError k="lga" />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-gray-900 mb-2">Blood Group *</label>
+                    <label className="block text-sm font-semibold text-gray-900 mb-2">Blood Group <span className="font-normal text-gray-500">(optional)</span></label>
                     <CodeSetRadioGroup
                       codeSet="BLOOD_GROUP"
                       name="bloodGroup"
@@ -911,7 +988,7 @@ export default function EnrollStudentPage() {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-gray-900 mb-2">Genotype *</label>
+                    <label className="block text-sm font-semibold text-gray-900 mb-2">Genotype <span className="font-normal text-gray-500">(optional)</span></label>
                     <CodeSetRadioGroup
                       codeSet="GENOTYPE"
                       name="genotype"
@@ -931,18 +1008,20 @@ export default function EnrollStudentPage() {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-gray-900 mb-2">Religion *</label>
-                    <CodeSetSelect codeSet="RELIGION" name="religion" value={religion} onChange={setReligion} required placeholder="Select religion" className={selectCls} />
+                    <label className="block text-sm font-semibold text-gray-900 mb-2">Religion <span className="font-normal text-gray-500">(optional)</span></label>
+                    <CodeSetSelect codeSet="RELIGION" name="religion" value={religion} onChange={setReligion} placeholder="Select religion" className={selectCls} />
                   </div>
 
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-900 mb-2">Nationality *</label>
-                    <CodeSetSelect codeSet="NATIONALITY" name="nationality" value={nationality} onChange={setNationality} required placeholder="Select nationality" className={selectCls} />
+                  <div data-field="nationality">
+                    <label className="block text-sm font-semibold text-gray-900 mb-2">Nationality <span className="text-red-600">*</span></label>
+                    <CodeSetSelect codeSet="NATIONALITY" name="nationality" value={nationality} onChange={setNationality} placeholder="Select nationality" className={selectCls + bad('nationality')} />
+                    <FieldError k="nationality" />
                   </div>
 
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-900 mb-2">Admission Type *</label>
-                    <CodeSetSelect codeSet="ADMISSION_TYPE" name="admissionType" value={admissionType} onChange={setAdmissionType} required placeholder="How is the learner joining?" className={selectCls} />
+                  <div data-field="admissionType">
+                    <label className="block text-sm font-semibold text-gray-900 mb-2">Admission Type <span className="text-red-600">*</span></label>
+                    <CodeSetSelect codeSet="ADMISSION_TYPE" name="admissionType" value={admissionType} onChange={setAdmissionType} placeholder="How is the learner joining?" className={selectCls + bad('admissionType')} />
+                    <FieldError k="admissionType" />
                   </div>
                 </div>
               </div>
@@ -964,103 +1043,106 @@ export default function EnrollStudentPage() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                <div>
-                  <label className="block text-sm font-semibold text-gray-900 mb-2">Primary Guardian First Name *</label>
+                <div data-field="guardianFirstName">
+                  <label className="block text-sm font-semibold text-gray-900 mb-2">Primary Guardian First Name <span className="text-red-600">*</span></label>
                   <input
                     type="text"
-                    className="w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    className={"w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600" + bad('guardianFirstName')}
                     placeholder="e.g., Adewale"
                     value={guardianFirstName}
                     onChange={(e) => setGuardianFirstName(e.target.value)}
-                    required
                     maxLength={100}
                   />
+                  <FieldError k="guardianFirstName" />
                 </div>
 
-                <div>
-                  <label className="block text-sm font-semibold text-gray-900 mb-2">Primary Guardian Surname *</label>
+                <div data-field="guardianLastName">
+                  <label className="block text-sm font-semibold text-gray-900 mb-2">Primary Guardian Surname <span className="text-red-600">*</span></label>
                   <input
                     type="text"
-                    className="w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    className={"w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600" + bad('guardianLastName')}
                     placeholder="e.g., Johnson"
                     value={guardianLastName}
                     onChange={(e) => setGuardianLastName(e.target.value)}
-                    required
                     maxLength={100}
                   />
+                  <FieldError k="guardianLastName" />
                 </div>
 
-                <div>
-                  <label className="block text-sm font-semibold text-gray-900 mb-2">Relationship to Learner *</label>
+                <div data-field="guardianRelationship">
+                  <label className="block text-sm font-semibold text-gray-900 mb-2">Relationship to Learner <span className="text-red-600">*</span></label>
                   <CodeSetSelect
                     codeSet="RELATIONSHIP"
                     name="guardianRelationship"
                     value={guardianRelationship}
                     onChange={setGuardianRelationship}
-                    required
                     placeholder="Relationship to learner"
                     aria-label="Primary guardian relationship"
-                    className={selectCls}
+                    className={selectCls + bad('guardianRelationship')}
                   />
+                  <FieldError k="guardianRelationship" />
                 </div>
 
-                <div>
-                  <label className="block text-sm font-semibold text-gray-900 mb-2">Guardian Email (Portal Login) *</label>
+                <div data-field="guardianEmail">
+                  <label className="block text-sm font-semibold text-gray-900 mb-2">Guardian Email (Portal Login) <span className="text-red-600">*</span></label>
                   <input
                     type="email"
-                    className="w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    className={"w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600" + bad('guardianEmail')}
                     placeholder="e.g., adewale.johnson@example.com"
                     value={guardianEmail}
                     onChange={(e) => setGuardianEmail(e.target.value)}
-                    required
                   />
+                  <FieldError k="guardianEmail" />
                   <p className="text-xs text-gray-500 mt-1">
                     New guardians get a verification email to activate their portal account. A guardian already registered (e.g. for a sibling) is linked automatically.
                   </p>
                 </div>
 
-                <div>
-                  <label className="block text-sm font-semibold text-gray-900 mb-2">Primary Phone (SMS) *</label>
+                <div data-field="guardianPhone">
+                  <label className="block text-sm font-semibold text-gray-900 mb-2">Primary Phone (SMS) <span className="text-red-600">*</span></label>
                   <PhoneInput
                     value={guardianPhone}
                     onChange={setGuardianPhone}
-                    required
                     label="Guardian phone"
-                    className="w-full pr-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-mono focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    error={err('guardianPhone')}
+                    className={"w-full pr-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-mono focus:outline-none focus:ring-2 focus:ring-blue-600" + bad('guardianPhone')}
                   />
                 </div>
 
-                <div>
-                  <label className="block text-sm font-semibold text-gray-900 mb-2">Emergency Secondary Contact</label>
+                <div data-field="emergencyPhone">
+                  <label className="block text-sm font-semibold text-gray-900 mb-2">Emergency Secondary Contact <span className="font-normal text-gray-500">(optional)</span></label>
                   <PhoneInput
                     value={emergencyPhone}
                     onChange={setEmergencyPhone}
                     label="Emergency phone"
-                    className="w-full pr-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-mono focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    error={err('emergencyPhone')}
+                    className={"w-full pr-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-mono focus:outline-none focus:ring-2 focus:ring-blue-600" + bad('emergencyPhone')}
                   />
                   <CodeSetSelect
                     codeSet="RELATIONSHIP"
                     name="emergencyRelationship"
                     value={emergencyRelationship}
                     onChange={setEmergencyRelationship}
-                    required={!!emergencyPhone}
-                    placeholder="Relationship to learner"
+                    placeholder={emergencyPhone ? 'Relationship to learner *' : 'Relationship to learner'}
                     aria-label="Emergency contact relationship"
-                    className={`${selectCls} mt-2`}
+                    className={`${selectCls} mt-2${bad('emergencyRelationship')}`}
                   />
+                  <div data-field="emergencyRelationship">
+                    <FieldError k="emergencyRelationship" />
+                  </div>
                 </div>
 
-                <div className="md:col-span-2 lg:col-span-3">
-                  <label className="block text-sm font-semibold text-gray-900 mb-2">Permanent Residential Address *</label>
+                <div data-field="residentialAddress" className="md:col-span-2 lg:col-span-3">
+                  <label className="block text-sm font-semibold text-gray-900 mb-2">Permanent Residential Address <span className="text-red-600">*</span></label>
                   <input
                     type="text"
-                    className="w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    className={"w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600" + bad('residentialAddress')}
                     placeholder="e.g., Plot 418, Maitama Extension, Abuja FCT"
                     value={residentialAddress}
                     onChange={(e) => setResidentialAddress(e.target.value)}
-                    required
                     maxLength={500}
                   />
+                  <FieldError k="residentialAddress" />
                 </div>
               </div>
 
@@ -1207,6 +1289,7 @@ export default function EnrollStudentPage() {
             </div>
           </form>
         </div>
+        <PageFooter />
       </div>
     </div>
   )

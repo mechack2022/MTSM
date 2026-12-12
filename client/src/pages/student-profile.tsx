@@ -21,6 +21,8 @@ import { useAuth } from '@/store'
 import toast from 'react-hot-toast'
 import type { Student, StudentFieldChange, StudentGuardianSummary, StudentHistoryAction } from '@/types/student'
 
+import { PageHeader } from '@/components/layout/PageHeader'
+import { PageFooter } from '@/components/layout/PageFooter'
 type ModalState =
   | null
   | { kind: 'class' | 'archive' | 'restore' | 'delete' | 'addGuardian' }
@@ -209,7 +211,8 @@ export default function StudentProfilePage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Sidebar />
-      <div className="pl-72">
+      <div className="pl-72 pt-16">
+        <PageHeader />
         <main className="px-8 py-6 w-full">
           <div className="max-w-[1280px] mx-auto space-y-6 pb-12">
             {/* Breadcrumb */}
@@ -514,6 +517,7 @@ export default function StudentProfilePage() {
             </div>
           </div>
         </main>
+        <PageFooter />
       </div>
 
       {modal?.kind === 'class' && <ChangeClassModal student={s} onClose={close} />}

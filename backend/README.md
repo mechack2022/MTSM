@@ -78,9 +78,9 @@ All services should show "Up (healthy)".
 
 | Service | URL | Credentials |
 |---------|-----|-------------|
-| Keycloak Admin | http://localhost:8080 | admin / admin123 |
+| Keycloak Admin | http://localhost:8080 | admin / <KEYCLOAK_ADMIN_PASSWORD from .env> |
 | MailHog (Email) | http://localhost:8025 | (no login) |
-| PgAdmin | http://localhost:5050 | admin@attendance.local / admin123 |
+| PgAdmin | http://localhost:5050 | admin@attendance.local / <PGADMIN_DEFAULT_PASSWORD from .env> |
 | Swagger UI | http://localhost:8090/swagger-ui.html | (after app starts) |
 
 ### 4. Build the Application
@@ -306,11 +306,11 @@ Attendance Record:
 
 | Service | Username | Password |
 |---------|----------|----------|
-| Keycloak Admin | admin | admin123 |
+| Keycloak Admin | admin | <KEYCLOAK_ADMIN_PASSWORD from .env> |
 | Keycloak User | platform.admin@attendance.local | Admin@123 |
 | App DB | attendance | attendance_dev_password |
-| Keycloak DB | keycloak | keycloak_dev_password |
-| PgAdmin | admin@attendance.local | admin123 |
+| Keycloak DB | keycloak | <KEYCLOAK_DB_PASSWORD from .env> |
+| PgAdmin | admin@attendance.local | <PGADMIN_DEFAULT_PASSWORD from .env> |
 
 ### Production Checklist
 

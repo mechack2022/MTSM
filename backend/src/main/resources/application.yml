@@ -212,6 +212,11 @@ springdoc:
 # APPLICATION-SPECIFIC CONFIGURATION
 # =============================================================================
 app:
+  platform-admin:
+    email: ${PLATFORM_ADMIN_EMAIL:}
+    password: ${PLATFORM_ADMIN_PASSWORD:}
+    first-name: ${PLATFORM_ADMIN_FIRST_NAME:Platform}
+    last-name: ${PLATFORM_ADMIN_LAST_NAME:Admin}
   name: School Attendance System
   version: '@project.version@'
   timezone: Africa/Lagos

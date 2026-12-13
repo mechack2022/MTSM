@@ -66,7 +66,7 @@ Frontend will be available at: http://localhost:3005
 
 - **URL**: http://localhost:3005
 - **Username**: `platform.admin@mtsms.local`
-- **Password**: `Admin@123456`
+- **Password**: `<PLATFORM_ADMIN_PASSWORD from .env>`
 
 ## 📁 Project Structure
 
@@ -113,10 +113,10 @@ See `.env.example` for all variables.
 |---------|-----|-------------|
 | Frontend | http://localhost:3005 | See login section |
 | Backend API | http://localhost:8090 | - |
-| Keycloak Admin | http://localhost:8080 | admin / admin123 |
-| PgAdmin | http://localhost:5050 | admin@attendance.local / admin123 |
+| Keycloak Admin | http://localhost:8080 | admin / <KEYCLOAK_ADMIN_PASSWORD from .env> |
+| PgAdmin | http://localhost:5050 | admin@attendance.local / <PGADMIN_DEFAULT_PASSWORD from .env> |
 | MailHog | http://localhost:8025 | - |
-| PostgreSQL | localhost:5432 | mtsms / mtsms_dev_password |
+| PostgreSQL | localhost:5432 | mtsms / <POSTGRES_PASSWORD from .env> |
 
 ## 🧪 Testing
 
@@ -128,7 +128,7 @@ curl -X POST http://localhost:8080/realms/MTSMS/protocol/openid-connect/token \
   -d "grant_type=password" \
   -d "client_id=mtsms-frontend" \
   -d "username=platform.admin@mtsms.local" \
-  -d "password=Admin@123456"
+  -d "password=<PLATFORM_ADMIN_PASSWORD from .env>"
 
 # Test authenticated endpoint
 curl -X GET http://localhost:8090/api/v1/test/authenticated \

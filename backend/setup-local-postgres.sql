@@ -1,18 +1,19 @@
--- Run this script in your local PostgreSQL 17 to create the mtsms user and database
--- You can run it using: psql postgres < setup-local-postgres.sql
--- Or paste it into any PostgreSQL GUI tool (Postico, pgAdmin, TablePlus, etc.)
+-- Creates the local mtsms user and database (PostgreSQL 16/17).
+--
+-- The password is passed in, never written here. Use the value of POSTGRES_PASSWORD
+-- from your .env:
+--
+--   psql postgres -v app_password="$(grep ^POSTGRES_PASSWORD= .env | cut -d= -f2-)" -f backend/setup-local-postgres.sql
+--
+\if :{?app_password}
+\else
+  \echo 'Pass the password: psql postgres -v app_password=... -f setup-local-postgres.sql'
+  \quit
+\endif
 
 -- Create the mtsms role if it doesn't exist
-DO $$
-BEGIN
-   IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'mtsms') THEN
-      CREATE ROLE mtsms WITH LOGIN PASSWORD 'mtsms_dev_password';
-      RAISE NOTICE 'Role mtsms created';
-   ELSE
-      RAISE NOTICE 'Role mtsms already exists';
-   END IF;
-END
-$$;
+SELECT format('CREATE ROLE mtsms WITH LOGIN PASSWORD %L', :'app_password')
+WHERE NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'mtsms')\gexec
 
 -- Grant privileges
 ALTER ROLE mtsms CREATEDB;
@@ -25,8 +26,4 @@ WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'mtsms')\gexec
 -- Grant all privileges
 GRANT ALL PRIVILEGES ON DATABASE mtsms TO mtsms;
 
--- Display confirmation
-\echo 'Setup complete! You can now connect with:'
-\echo 'Database: mtsms'
-\echo 'User: mtsms'
-\echo 'Password: mtsms_dev_password'
+\echo 'Local database ready. User: mtsms (password: the one you passed in)'

@@ -4,15 +4,28 @@ import { useLogin } from '@/hooks'
 import { useAuth } from '@/store'
 import toast from 'react-hot-toast'
 
+/**
+ * Local demo sign-in, only when running `npm run dev` with VITE_DEMO_* set in .env.
+ * Never part of a production build, so the online site never shows or fills a login.
+ */
+const DEMO_LOGIN =
+  import.meta.env.DEV && import.meta.env.VITE_DEMO_PASSWORD
+    ? {
+        schoolCode: String(import.meta.env.VITE_DEMO_SCHOOL_CODE ?? ''),
+        identifier: String(import.meta.env.VITE_DEMO_IDENTIFIER ?? ''),
+        password: String(import.meta.env.VITE_DEMO_PASSWORD),
+      }
+    : null
+
 export default function LandingPage() {
   const navigate = useNavigate()
   const login = useLogin()
   const { user, token } = useAuth()
 
   const [roleTab, setRoleTab] = useState<'staff' | 'parent'>('staff')
-  const [schoolCode, setSchoolCode] = useState('corona-lagos')
-  const [userIdentifier, setUserIdentifier] = useState('platform.admin@mtsms.local')
-  const [password, setPassword] = useState('Admin@123456')
+  const [schoolCode, setSchoolCode] = useState('')
+  const [userIdentifier, setUserIdentifier] = useState('')
+  const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [isLoggingIn, setIsLoggingIn] = useState(false)
 
@@ -56,10 +69,11 @@ export default function LandingPage() {
   }
 
   const handleFillDemo = () => {
+    if (!DEMO_LOGIN) return
     setRoleTab('staff')
-    setSchoolCode('corona-lagos')
-    setUserIdentifier('platform.admin@mtsms.local')
-    setPassword('Admin@123456')
+    setSchoolCode(DEMO_LOGIN.schoolCode)
+    setUserIdentifier(DEMO_LOGIN.identifier)
+    setPassword(DEMO_LOGIN.password)
   }
 
   const handleRoleChange = (role: 'staff' | 'parent') => {
@@ -297,11 +311,12 @@ export default function LandingPage() {
                   </form>
 
                   {/* Demo Helper */}
+                  {DEMO_LOGIN && (
                   <div className="mt-4 p-3 rounded-lg bg-blue-50 flex items-center justify-between text-blue-900 border border-blue-200">
                     <div className="flex items-center gap-2">
                       <span className="material-symbols-outlined text-[18px] text-blue-600">info</span>
                       <span className="text-xs">
-                        Quick Demo: <strong className="text-xs text-blue-600">platform.admin@mtsms.local</strong>
+                        Quick Demo: <strong className="text-xs text-blue-600">{DEMO_LOGIN.identifier}</strong>
                       </span>
                     </div>
                     <button
@@ -312,6 +327,7 @@ export default function LandingPage() {
                       Auto-fill
                     </button>
                   </div>
+                  )}
                 </div>
               </div>
             </div>

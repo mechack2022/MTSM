@@ -7,6 +7,7 @@ import com.school.attendance.user.repository.UserRepository;
 import com.school.attendance.user.repository.UserRoleRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.annotation.Order;
@@ -28,10 +29,15 @@ public class PlatformAdminBootstrap {
     private final UserRoleRepository userRoleRepository;
     private final KeycloakUserService keycloakUserService;
 
-    private static final String PLATFORM_ADMIN_EMAIL = "platform.admin@mtsms.local";
-    private static final String PLATFORM_ADMIN_PASSWORD = "Admin@123456";
-    private static final String PLATFORM_ADMIN_FIRST_NAME = "Platform";
-    private static final String PLATFORM_ADMIN_LAST_NAME = "Administrator";
+    /** Set from the environment; never written in code. Blank email or password: no admin is created. */
+    @Value("${app.platform-admin.email:}")
+    private String platformAdminEmail;
+    @Value("${app.platform-admin.password:}")
+    private String platformAdminPassword;
+    @Value("${app.platform-admin.first-name:Platform}")
+    private String platformAdminFirstName;
+    @Value("${app.platform-admin.last-name:Admin}")
+    private String platformAdminLastName;
 
     @EventListener(ApplicationReadyEvent.class)
     @Order(1) // Run before KeycloakDatabaseSyncService
@@ -40,10 +46,15 @@ public class PlatformAdminBootstrap {
         log.info("Checking for platform administrator...");
         log.info("=".repeat(80));
 
+        if (platformAdminEmail.isBlank() || platformAdminPassword.isBlank()) {
+            log.warn("PLATFORM_ADMIN_EMAIL / PLATFORM_ADMIN_PASSWORD not set: skipping platform admin creation");
+            return;
+        }
+
         try {
             // Check if platform admin already exists in database
-            if (userRepository.existsByEmail(PLATFORM_ADMIN_EMAIL)) {
-                log.info("✅ Platform administrator already exists: {}", PLATFORM_ADMIN_EMAIL);
+            if (userRepository.existsByEmail(platformAdminEmail)) {
+                log.info("✅ Platform administrator already exists: {}", platformAdminEmail);
                 log.info("=".repeat(80));
                 return;
             }
@@ -51,20 +62,20 @@ public class PlatformAdminBootstrap {
             log.info("🔧 Creating platform administrator...");
 
             // Check if user exists in Keycloak
-            var keycloakUser = keycloakUserService.getUserByEmail(PLATFORM_ADMIN_EMAIL);
+            var keycloakUser = keycloakUserService.getUserByEmail(platformAdminEmail);
             String keycloakUserId;
 
             if (keycloakUser.isPresent()) {
                 // User exists in Keycloak, use existing ID
                 keycloakUserId = keycloakUser.get().getId();
-                log.info("Found existing Keycloak user: {}", PLATFORM_ADMIN_EMAIL);
+                log.info("Found existing Keycloak user: {}", platformAdminEmail);
             } else {
                 // Create new user in Keycloak with platform_admin role, enabled by default
                 keycloakUserId = keycloakUserService.createUser(
-                        PLATFORM_ADMIN_EMAIL,
-                        PLATFORM_ADMIN_FIRST_NAME,
-                        PLATFORM_ADMIN_LAST_NAME,
-                        PLATFORM_ADMIN_PASSWORD,
+                        platformAdminEmail,
+                        platformAdminFirstName,
+                        platformAdminLastName,
+                        platformAdminPassword,
                         "platform_admin",
                         true // enabled
                 );
@@ -73,9 +84,9 @@ public class PlatformAdminBootstrap {
 
             // Create User entity in database
             User platformAdmin = User.builder()
-                    .email(PLATFORM_ADMIN_EMAIL)
-                    .firstName(PLATFORM_ADMIN_FIRST_NAME)
-                    .lastName(PLATFORM_ADMIN_LAST_NAME)
+                    .email(platformAdminEmail)
+                    .firstName(platformAdminFirstName)
+                    .lastName(platformAdminLastName)
                     .phone(null)
                     .keycloakId(keycloakUserId)
                     .emailVerified(true) // Platform admin is pre-verified
@@ -103,8 +114,8 @@ public class PlatformAdminBootstrap {
 
             log.info("=".repeat(80));
             log.info("✅ Platform administrator created successfully!");
-            log.info("   Email: {}", PLATFORM_ADMIN_EMAIL);
-            log.info("   Password: {}", PLATFORM_ADMIN_PASSWORD);
+            log.info("   Email: {}", platformAdminEmail);
+            log.info("   Password: the PLATFORM_ADMIN_PASSWORD you set (never logged)");
             log.info("=".repeat(80));
 
         } catch (Exception e) {

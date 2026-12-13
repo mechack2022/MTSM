@@ -6,6 +6,7 @@ import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
+import { TablePager, usePagination } from '@/components/table/TablePager'
 // ============================================================================
 // TYPE DEFINITIONS
 // ============================================================================
@@ -127,6 +128,7 @@ export default function DisciplineBehaviorPage() {
   const [selectedTier, setSelectedTier] = useState('all')
   const [searchQuery, setSearchQuery] = useState('')
 
+  const pager = usePagination(dummyConductRecords, { pageSize: 10 })
   if (isLoading) {
     return (
       <div className="flex h-screen">
@@ -405,7 +407,7 @@ export default function DisciplineBehaviorPage() {
                   </tr>
                 </thead>
                 <tbody className="text-sm">
-                  {dummyConductRecords.map((record, index) => (
+                  {pager.pageRows.map((record, index) => (
                     <tr
                       key={record.id}
                       className={`hover:bg-gray-50 transition-colors border-b border-gray-100 ${
@@ -499,30 +501,7 @@ export default function DisciplineBehaviorPage() {
               </table>
             </div>
 
-            {/* Pagination */}
-            <div className="p-6 bg-gray-50 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-gray-200">
-              <div className="flex items-center gap-2 text-sm text-gray-600">
-                <span>Showing 4 of 428 recorded ledger cases</span>
-                <span>•</span>
-                <span className="inline-flex items-center gap-1 text-green-600 font-semibold">
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                  </svg>
-                  Audited &amp; Timestamped
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button disabled className="px-3 py-2 rounded-lg bg-gray-100 text-gray-400 text-sm font-semibold">
-                  Previous
-                </button>
-                <button className="w-8 h-8 rounded-lg bg-blue-600 text-white text-sm font-bold">1</button>
-                <button className="w-8 h-8 rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200 text-sm">2</button>
-                <button className="w-8 h-8 rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200 text-sm">3</button>
-                <button className="px-3 py-2 rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200 text-sm font-semibold">
-                  Next
-                </button>
-              </div>
-            </div>
+            <TablePager pager={pager} noun="cases" />
           </div>
 
           {/* Bottom Analytics Cards */}

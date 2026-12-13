@@ -53,6 +53,7 @@ const MODULE_ORDER: ModuleKey[] = [
   'sports-houses',
   'fee-templates',
   'general-defaults',
+  'admission-pipeline',
 ]
 
 export default function SchoolSettingsPage() {

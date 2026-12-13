@@ -15,6 +15,7 @@ import AppointmentSuccessModal from '@/components/modals/AppointmentSuccessModal
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
+import { TablePager, usePagination } from '@/components/table/TablePager'
 interface StaffMember {
   id: string
   name: string
@@ -218,6 +219,7 @@ export default function StaffAppointeesPage() {
     toast.success('Staff access suspended successfully')
   }
 
+  const pager = usePagination(filteredStaff, { pageSize: 10, resetOn: [searchTerm, selectedCampus, filterRole] })
   return (
     <div className="min-h-screen bg-gray-50 flex">
       {/* Sidebar */}
@@ -512,7 +514,7 @@ export default function StaffAppointeesPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 text-gray-800 text-sm">
-                  {filteredStaff.map((staff) => (
+                  {pager.pageRows.map((staff) => (
                     <tr
                       key={staff.id}
                       className={`transition-colors ${
@@ -590,33 +592,7 @@ export default function StaffAppointeesPage() {
               </table>
             </div>
 
-            {/* Pagination & Summary */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-6 py-4 bg-gray-50 border-t border-gray-200">
-              <span className="text-xs text-gray-500 text-center sm:text-left">
-                Showing <span className="font-bold text-gray-700">1 to {filteredStaff.length}</span> of <span className="font-bold text-gray-700">{totalAppointees}</span> appointed staff members
-              </span>
-              <div className="flex items-center gap-1.5">
-                <button className="px-3 py-1.5 rounded-lg border border-gray-200 bg-white text-gray-400 text-xs font-semibold cursor-not-allowed" disabled>
-                  Previous
-                </button>
-                <button className="w-8 h-8 rounded-lg bg-blue-600 text-white text-xs font-semibold flex items-center justify-center shadow-sm">
-                  1
-                </button>
-                <button className="w-8 h-8 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-xs font-semibold flex items-center justify-center transition-colors">
-                  2
-                </button>
-                <button className="w-8 h-8 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-xs font-semibold flex items-center justify-center transition-colors">
-                  3
-                </button>
-                <span className="px-1 text-gray-400 text-xs">...</span>
-                <button className="w-8 h-8 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-xs font-semibold flex items-center justify-center transition-colors">
-                  12
-                </button>
-                <button className="px-3 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-xs font-semibold transition-colors shadow-sm">
-                  Next
-                </button>
-              </div>
-            </div>
+            <TablePager pager={pager} noun="appointed staff" />
           </section>
         </main>
         <PageFooter />

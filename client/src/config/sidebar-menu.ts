@@ -157,12 +157,6 @@ export const SIDEBAR_MENU: MenuItem[] = [
         path: '/student-directory',
       },
       {
-        id: 'admissions-enrollment',
-        label: 'Admissions & Enrollment',
-        icon: 'userAdd',
-        path: '/admissions-enrollment',
-      },
-      {
         id: 'student-attendance',
         label: 'Attendance',
         icon: 'attendance',
@@ -207,6 +201,31 @@ export const SIDEBAR_MENU: MenuItem[] = [
     label: 'Student Directory',
     icon: 'students',
     path: '/tenant-admin/student-directory',
+    accessScopes: ['TENANT'],
+  },
+
+  // ========== ADMISSIONS (school: applicants before they become students) ==========
+  {
+    id: 'admissions',
+    label: 'Admissions',
+    icon: 'userAdd',
+    collapsible: true,
+    accessScopes: ['ASSIGNED_SCHOOLS'],
+    children: [
+      { id: 'admissions-enrollment', label: 'Applicant Pipeline', icon: 'userGroup', path: '/admissions-enrollment' },
+      { id: 'admissions-new', label: 'Register Applicant', icon: 'userAdd', path: '/admissions/new' },
+      { id: 'admissions-intakes', label: 'Intakes', icon: 'calendar', path: '/admissions/intakes' },
+      { id: 'admissions-tests', label: 'Entrance Tests', icon: 'clipboard', path: '/admissions/tests' },
+      { id: 'admissions-question-bank', label: 'Question Bank', icon: 'book', path: '/admissions/question-bank' },
+    ],
+  },
+
+  // ========== ENTRANCE QUESTION BANK (Tenant Admin: shared by all schools) ==========
+  {
+    id: 'tenant-question-bank',
+    label: 'Entrance Question Bank',
+    icon: 'book',
+    path: '/tenant-admin/question-bank',
     accessScopes: ['TENANT'],
   },
 
@@ -260,6 +279,12 @@ export const SIDEBAR_MENU: MenuItem[] = [
         icon: 'settings',
         path: '/tenant-config/general-defaults',
       },
+      {
+        id: 'admission-pipeline',
+        label: 'Admission Pipeline',
+        icon: 'checkCircle',
+        path: '/tenant-config/admission-pipeline',
+      },
     ],
   },
 
@@ -277,6 +302,7 @@ export const SIDEBAR_MENU: MenuItem[] = [
       { id: 'school-sports-houses', label: 'Sports Houses', icon: 'house', path: '/school-settings/sports-houses' },
       { id: 'school-fee-templates', label: 'Fee Templates', icon: 'money', path: '/school-settings/fee-templates' },
       { id: 'school-general-defaults', label: 'General Defaults', icon: 'settings', path: '/school-settings/general-defaults' },
+      { id: 'school-admission-pipeline', label: 'Admission Pipeline', icon: 'checkCircle', path: '/school-settings/admission-pipeline' },
     ],
   },
 

@@ -21,6 +21,9 @@ public class EnrollStudentRequest {
     @NotNull(message = "Academic tier is required")
     private SchoolSection schoolSection;
 
+    /** Set when enrolling an admitted applicant ("Confirm enrol"); the application is linked in the same transaction. */
+    private UUID admissionApplicationId;
+
     @NotNull(message = "Classroom arm is required")
     private UUID classArmId;
 

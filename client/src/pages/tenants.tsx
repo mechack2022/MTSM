@@ -10,6 +10,7 @@ import { useStates } from '@/hooks/use-locations'
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
+import { TablePager, usePagination } from '@/components/table/TablePager'
 // ============================================================================
 // COMPONENT
 // ============================================================================
@@ -27,7 +28,7 @@ export default function TenantsPage() {
   const [isStateDropdownOpen, setIsStateDropdownOpen] = useState(false)
   const [isModalOpen, setIsModalOpen] = useState(false)
   // Filter tenants
-  const filteredTenants = tenants?.filter((tenant) => {
+  const filteredTenants = (tenants ?? []).filter((tenant) => {
     const matchesSearch =
       tenant.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       tenant.code.toLowerCase().includes(searchQuery.toLowerCase())
@@ -51,6 +52,7 @@ export default function TenantsPage() {
     { label: 'Suspended (1)', value: 'Suspended' },
   ]
 
+  const pager = usePagination(filteredTenants, { pageSize: 10, resetOn: [searchQuery, selectedState, selectedStatus] })
   return (
     <div className="min-h-screen bg-surface">
       {/* Sidebar */}
@@ -335,7 +337,7 @@ export default function TenantsPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
-                    {filteredTenants?.map((tenant) => (
+                    {pager.pageRows.map((tenant) => (
                       <tr key={tenant.id} className="hover:bg-gray-50 transition-colors">
                         <td className="py-3.5 px-4">
                           <div className="flex items-center gap-3">
@@ -419,33 +421,7 @@ export default function TenantsPage() {
               )}
             </div>
 
-            {/* Pagination */}
-            <div className="p-4 bg-white flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-gray-200">
-              <div className="text-sm text-gray-600">
-                Showing <span className="font-semibold text-gray-900">1-{filteredTenants?.length || 0}</span> of{' '}
-                <span className="font-semibold text-gray-900">{tenants?.length || 0}</span> tenants
-              </div>
-              <div className="flex items-center gap-1">
-                <button
-                  disabled
-                  className="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-400 cursor-not-allowed text-xs font-medium inline-flex items-center gap-1"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                  </svg>
-                  Previous
-                </button>
-                <button className="px-3 py-1 rounded-lg bg-blue-600 text-white text-xs font-medium">
-                  1
-                </button>
-                <button className="px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-medium inline-flex items-center gap-1">
-                  Next
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                  </svg>
-                </button>
-              </div>
-            </div>
+            <TablePager pager={pager} noun="tenants" />
           </div>
         </main>
 

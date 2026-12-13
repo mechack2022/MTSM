@@ -18,6 +18,7 @@ import type { School, CreateSchoolRequest, UpdateSchoolRequest } from '@/types'
 import AnimatedBackground from '@/components/AnimatedBackground'
 import { PhoneInput } from '@/components/forms/PhoneInput'
 import { optionalPhoneSchema } from '@/lib/validations/phone-schema'
+import { TablePager, usePagination } from '@/components/table/TablePager'
 
 // ============================================================================
 // VALIDATION SCHEMA
@@ -114,7 +115,7 @@ export default function SchoolsPage() {
   })
 
   // Filter schools by search query
-  const filteredSchools = schools?.filter(
+  const filteredSchools = (schools ?? []).filter(
     (school) =>
       school.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       school.code.toLowerCase().includes(searchQuery.toLowerCase())
@@ -191,6 +192,7 @@ export default function SchoolsPage() {
     setIsModalOpen(true)
   }
 
+  const pager = usePagination(filteredSchools, { pageSize: 10, resetOn: [searchQuery] })
   return (
     <div className="min-h-screen relative overflow-hidden">
       <AnimatedBackground />
@@ -257,13 +259,14 @@ export default function SchoolsPage() {
             <div className="p-8 text-center text-gray-500">
               Loading schools...
             </div>
-          ) : filteredSchools?.length === 0 ? (
+          ) : filteredSchools.length === 0 ? (
             <div className="p-8 text-center text-gray-500">
               {searchQuery
                 ? 'No schools found matching your search.'
                 : 'No schools yet. Create your first school to get started.'}
             </div>
           ) : (
+          <>
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
@@ -285,7 +288,7 @@ export default function SchoolsPage() {
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {filteredSchools?.map((school) => (
+                {pager.pageRows.map((school) => (
                   <tr key={school.id} className="hover:bg-gray-50">
                     <td className="px-6 py-4">
                       <div className="flex items-center">
@@ -356,6 +359,8 @@ export default function SchoolsPage() {
                 ))}
               </tbody>
             </table>
+            <TablePager pager={pager} noun="schools" />
+          </>
           )}
         </div>
       </div>

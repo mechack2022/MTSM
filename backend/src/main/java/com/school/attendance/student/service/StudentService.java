@@ -7,6 +7,8 @@ import com.school.attendance.academiccalendar.repository.AcademicSessionReposito
 import com.school.attendance.academiccalendar.repository.AcademicTermRepository;
 import com.school.attendance.classmanagement.entity.ClassArm;
 import com.school.attendance.classmanagement.repository.ClassArmRepository;
+import com.school.attendance.admission.entity.AdmissionApplication;
+import com.school.attendance.admission.service.AdmissionApplicationService;
 import com.school.attendance.codeset.service.CodeSetLookupService;
 import com.school.attendance.common.exception.BusinessException;
 import com.school.attendance.common.exception.DuplicateResourceException;
@@ -66,12 +68,44 @@ public class StudentService {
     private final StudentHistoryRecorder history;
     private final StudentHistoryRepository historyRepository;
     private final ObjectProvider<StudentDependencyCheck> dependencyChecks;
+    private final AdmissionApplicationService admissionApplications;
 
     /**
-     * Enrolls a learner into a class arm and links (or creates) the primary guardian's
-     * login account. Everything is validated before any account is created.
+     * What an admitted applicant's enrolment changes from their application. The child, the
+     * class admitted into and the primary guardian are fixed by the accepted offer.
      */
-    @Transactional
+    static List<String> changedFromApplication(AdmissionApplication a, EnrollStudentRequest r, ClassArm arm) {
+        List<String> out = new java.util.ArrayList<>();
+        if (!same(a.getFirstName(), r.getFirstName())) out.add("first name");
+        if (!same(a.getLastName(), r.getLastName())) out.add("surname");
+        if (!a.getDateOfBirth().equals(r.getDateOfBirth())) out.add("date of birth");
+        if (!same(a.getGender(), r.getGender())) out.add("gender");
+        if (!same(a.getAdmissionType(), r.getAdmissionType())) out.add("admission type");
+        if (arm.getClassName() != null && !same(a.getLevel(), arm.getClassName().getDisplayName())) out.add("class (admitted into " + a.getLevel() + ")");
+        EnrollStudentRequest.GuardianDetails g = r.getGuardian();
+        if (g == null) {
+            out.add("primary guardian");
+            return out;
+        }
+        if (!same(a.getGuardianFirstName(), g.getFirstName()) || !same(a.getGuardianLastName(), g.getLastName())) out.add("guardian name");
+        if (!same(a.getGuardianEmail(), g.getEmail())) out.add("guardian email");
+        if (!same(a.getGuardianRelationship(), g.getRelationship())) out.add("guardian relationship");
+        if (!samePhone(a.getGuardianPhone(), g.getPhone())) out.add("guardian phone");
+        return out;
+    }
+
+    private static boolean same(String a, String b) {
+        return (a == null ? "" : a.trim()).equalsIgnoreCase(b == null ? "" : b.trim());
+    }
+
+    private static boolean samePhone(String stored, String given) {
+        try {
+            return com.school.attendance.common.util.PhoneNumberValidator.validateAndFormat(given).equals(stored);
+        } catch (RuntimeException e) {
+            return same(stored, given);
+        }
+    }
+
     /**
      * Enrolment fields that are required only in some cases. The always-required ones are
      * enforced by Bean Validation on {@link EnrollStudentRequest}.
@@ -95,6 +129,11 @@ public class StudentService {
         }
     }
 
+    /**
+     * Enrolls a learner into a class arm and links (or creates) the primary guardian's
+     * login account. Everything is validated before any account is created.
+     */
+    @Transactional
     public StudentResponse enroll(UUID schoolId, UUID tenantId, Actor actor, EnrollStudentRequest request) {
         UUID createdBy = actor.userId();
         School school = schoolRepository.findById(schoolId)
@@ -156,6 +195,17 @@ public class StudentService {
             storageService.requireOwnedObject(photoKey, tenantId, schoolId, ImageCategory.STUDENT_PHOTO);
         }
 
+        // ---- Admitted applicant: must be at placement with an accepted offer (School Admin only)
+        AdmissionApplication application = request.getAdmissionApplicationId() == null ? null
+                : admissionApplications.requireReadyForEnrolment(request.getAdmissionApplicationId(), schoolId, section, actor);
+        if (application != null) {
+            List<String> changed = changedFromApplication(application, request, arm);
+            if (!changed.isEmpty()) {
+                throw new BusinessException("These details must match admission application " + application.getRef() + ": "
+                        + String.join(", ", changed) + ". They are what the guardian applied with and accepted.");
+            }
+        }
+
         // ---- Guardian account (created last, once everything else is valid)
         GuardianAccountService.GuardianAccount guardian = guardianAccountService.findOrCreate(
                 tenantId, schoolId, createdBy, request.getGuardian());
@@ -210,6 +260,9 @@ public class StudentService {
         history.record(student, StudentHistory.Action.ENROLLED,
                 "Enrolled into " + arm.getFullName() + " (" + session.getName() + ", " + term.getName() + ")",
                 List.of(), null, actor);
+        if (application != null) {
+            admissionApplications.markEnrolled(application, student.getId(), student.getAdmissionNumber(), actor);
+        }
 
         log.info("Enrolled {} ({}) into {} for school {}", student.getAdmissionNumber(), student.getId(), arm.getFullName(), schoolId);
         return toResponse(student, arm, guardianService.list(student.getId(), schoolId).stream()

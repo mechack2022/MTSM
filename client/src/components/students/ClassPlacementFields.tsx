@@ -36,8 +36,11 @@ export function ClassPlacementFields({
   armsAsCards = false,
   value,
   onChange,
+  levelLocked = false,
 }: {
   section: SchoolSection
+  /** The class was decided elsewhere (the admission offer): it cannot be changed here. */
+  levelLocked?: boolean
   levelLabel: string
   armLabelText?: string
   /** Early Years shows arms ("learning pods") as cards */
@@ -116,7 +119,8 @@ export function ClassPlacementFields({
           <select
             required
             value={value.classLevel}
-            disabled={levelsLoading}
+            disabled={levelsLoading || levelLocked}
+            title={levelLocked ? 'The class the child was admitted to' : undefined}
             onChange={(e) => onChange({ ...value, classLevel: e.target.value, classArmId: '' })}
             className={selectCls}
           >

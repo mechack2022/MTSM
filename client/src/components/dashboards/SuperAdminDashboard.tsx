@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { TablePager, usePagination } from '@/components/table/TablePager'
 
 export default function SuperAdminDashboard() {
   const [activeTab, setActiveTab] = useState('all')
@@ -133,6 +134,7 @@ export default function SuperAdminDashboard() {
     tenant.regNumber.toLowerCase().includes(searchQuery.toLowerCase())
   )
 
+  const pager = usePagination(filteredTenants, { pageSize: 10, resetOn: [searchQuery, activeTab] })
   return (
     <div className="space-y-6">
       {/* Page Header */}
@@ -452,7 +454,7 @@ export default function SuperAdminDashboard() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {filteredTenants.map((tenant) => (
+              {pager.pageRows.map((tenant) => (
                 <tr key={tenant.id} className="hover:bg-gray-50">
                   <td className="py-4 px-4">
                     <div className="flex items-center gap-3">
@@ -521,25 +523,7 @@ export default function SuperAdminDashboard() {
           </table>
         </div>
 
-        {/* Pagination */}
-        <div className="flex items-center justify-between mt-4 pt-4 border-t border-gray-200">
-          <p className="text-sm text-gray-600">
-            Showing <strong>1-7</strong> of <strong>48</strong> Registered Educational Tenants • 100% Core Shared Synced
-          </p>
-          <div className="flex items-center gap-2">
-            <button className="px-3 py-1 border border-gray-300 rounded hover:bg-gray-50 text-sm">
-              &lt;
-            </button>
-            <button className="px-3 py-1 bg-blue-600 text-white rounded text-sm font-medium">1</button>
-            <button className="px-3 py-1 border border-gray-300 rounded hover:bg-gray-50 text-sm">2</button>
-            <button className="px-3 py-1 border border-gray-300 rounded hover:bg-gray-50 text-sm">3</button>
-            <button className="px-3 py-1 border border-gray-300 rounded hover:bg-gray-50 text-sm">...</button>
-            <button className="px-3 py-1 border border-gray-300 rounded hover:bg-gray-50 text-sm">7</button>
-            <button className="px-3 py-1 border border-gray-300 rounded hover:bg-gray-50 text-sm">
-              &gt;
-            </button>
-          </div>
-        </div>
+        <TablePager pager={pager} noun="tenants" />
       </div>
 
       {/* Bottom Grid - Recent Events & Edge Node Health */}

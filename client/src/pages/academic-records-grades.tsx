@@ -6,6 +6,7 @@ import { useSessionOptions } from '@/hooks/use-academic-calendar'
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
+import { TablePager, usePagination } from '@/components/table/TablePager'
 // Dummy student academic records
 const dummyAcademicRecords = [
   {
@@ -116,6 +117,7 @@ export default function AcademicRecordsGradesPage() {
   const selectedTerm = termChoice || defaultTerm
   const [searchQuery, setSearchQuery] = useState('')
 
+  const pager = usePagination(dummyAcademicRecords, { pageSize: 10 })
   if (isLoading || !school) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
@@ -445,7 +447,7 @@ export default function AcademicRecordsGradesPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100 text-sm text-gray-900">
-                    {dummyAcademicRecords.map((record) => (
+                    {pager.pageRows.map((record) => (
                       <tr key={record.id} className="hover:bg-gray-50 transition-colors">
                         <td className="py-3.5 px-4">
                           <div className="flex items-center gap-3">
@@ -513,27 +515,7 @@ export default function AcademicRecordsGradesPage() {
                 </table>
               </div>
 
-              {/* Table Pagination */}
-              <div className="px-6 py-4 bg-gray-50 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-gray-600">
-                <div className="flex items-center gap-2">
-                  <span>Showing <strong className="text-gray-900">1 - 4</strong> of 1,452 Students</span>
-                  <span className="w-1 h-1 rounded-full bg-gray-400"></span>
-                  <span className="text-green-600 font-medium">32 Class Broadsheets Active</span>
-                </div>
-                <div className="flex items-center gap-1">
-                  <button className="px-2.5 py-1 rounded bg-white text-gray-900 text-xs hover:bg-gray-100 transition-colors disabled:opacity-50" disabled>
-                    Previous
-                  </button>
-                  <button className="px-2.5 py-1 rounded bg-blue-600 text-white text-xs">1</button>
-                  <button className="px-2.5 py-1 rounded bg-white text-gray-900 text-xs hover:bg-gray-100 transition-colors">2</button>
-                  <button className="px-2.5 py-1 rounded bg-white text-gray-900 text-xs hover:bg-gray-100 transition-colors">3</button>
-                  <span className="px-1 text-gray-400">...</span>
-                  <button className="px-2.5 py-1 rounded bg-white text-gray-900 text-xs hover:bg-gray-100 transition-colors">36</button>
-                  <button className="px-2.5 py-1 rounded bg-white text-gray-900 text-xs hover:bg-gray-100 transition-colors">
-                    Next
-                  </button>
-                </div>
-              </div>
+              <TablePager pager={pager} noun="students" />
             </div>
 
             {/* Operational Command Cards */}

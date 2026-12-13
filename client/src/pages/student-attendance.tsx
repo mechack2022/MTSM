@@ -5,6 +5,7 @@ import { Sidebar } from '@/components/layout/Sidebar'
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
+import { TablePager, usePagination } from '@/components/table/TablePager'
 // Dummy attendance records
 const dummyAttendanceRecords = [
   {
@@ -118,6 +119,7 @@ export default function StudentAttendancePage() {
   const [selectedTier, setSelectedTier] = useState('all')
   const [searchQuery, setSearchQuery] = useState('')
 
+  const pager = usePagination(dummyAttendanceRecords, { pageSize: 10 })
   if (isLoading || !school) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
@@ -457,7 +459,7 @@ export default function StudentAttendancePage() {
                     </tr>
                   </thead>
                   <tbody className="text-gray-900 text-sm">
-                    {dummyAttendanceRecords.map((record) => (
+                    {pager.pageRows.map((record) => (
                       <tr key={record.id} className={`hover:bg-gray-50 transition-colors group ${record.bgHighlight || ''}`}>
                         <td className="py-4 pl-6 pr-2">
                           <input className="w-4 h-4 rounded text-blue-600 focus:ring-0 cursor-pointer" type="checkbox" />
@@ -562,23 +564,7 @@ export default function StudentAttendancePage() {
                 </table>
               </div>
 
-              {/* Table Footer / Pagination */}
-              <div className="px-6 py-4 bg-gray-50 flex flex-col sm:flex-row items-center justify-between gap-3 text-gray-600 text-xs">
-                <div className="flex items-center gap-2">
-                  <span>Showing <strong className="text-gray-900">1 - 6</strong> of <strong className="text-gray-900">1,428</strong> students</span>
-                  <span className="inline-block w-1 h-1 rounded-full bg-gray-400"></span>
-                  <span>Filtered: All active tiers</span>
-                </div>
-                <div className="flex items-center gap-1">
-                  <button className="px-2.5 py-1 rounded bg-white text-gray-900 text-xs disabled:opacity-40 shadow-sm" disabled>Previous</button>
-                  <button className="w-7 h-7 rounded bg-blue-600 text-white text-xs font-bold shadow-sm">1</button>
-                  <button className="w-7 h-7 rounded bg-white text-gray-900 text-xs hover:bg-gray-100 shadow-sm">2</button>
-                  <button className="w-7 h-7 rounded bg-white text-gray-900 text-xs hover:bg-gray-100 shadow-sm">3</button>
-                  <span className="px-1 text-gray-400">...</span>
-                  <button className="w-7 h-7 rounded bg-white text-gray-900 text-xs hover:bg-gray-100 shadow-sm">238</button>
-                  <button className="px-2.5 py-1 rounded bg-white text-gray-900 text-xs hover:bg-gray-100 shadow-sm">Next</button>
-                </div>
-              </div>
+              <TablePager pager={pager} noun="students" />
             </div>
           </div>
         </main>

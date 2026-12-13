@@ -1,4 +1,5 @@
 import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
+import { TablePager, usePagination } from '@/components/table/TablePager'
 
 // ============================================================================
 // VIEW HOMEROOM MODAL
@@ -28,7 +29,6 @@ interface ViewHomeroomModalProps {
 }
 
 export default function ViewHomeroomModal({ isOpen, onClose, className, teacherName, assistant }: ViewHomeroomModalProps) {
-  if (!isOpen) return null
 
   // Sample student data
   const students: Student[] = [
@@ -39,6 +39,8 @@ export default function ViewHomeroomModal({ isOpen, onClose, className, teacherN
     { id: 'STU-005', name: 'Eze Samuel', admissionNumber: 'ADM/2023/460', gender: 'M', attendanceRate: 75, performanceStatus: 'Needs Support' },
     { id: 'STU-006', name: 'Nwosu Chinedu', admissionNumber: 'ADM/2023/461', gender: 'M', attendanceRate: 94, performanceStatus: 'Good' },
   ]
+  const pager = usePagination(students, { pageSize: 10 })
+  if (!isOpen) return null
 
   const maleCount = students.filter(s => s.gender === 'M').length
   const femaleCount = students.filter(s => s.gender === 'F').length
@@ -150,7 +152,7 @@ export default function ViewHomeroomModal({ isOpen, onClose, className, teacherN
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
-                  {students.map((student, index) => (
+                  {pager.pageRows.map((student, index) => (
                     <tr key={student.id} className="hover:bg-gray-50">
                       <td className="px-4 py-3 text-sm text-gray-900">{index + 1}</td>
                       <td className="px-4 py-3">
@@ -188,6 +190,7 @@ export default function ViewHomeroomModal({ isOpen, onClose, className, teacherN
                 </tbody>
               </table>
             </div>
+            <TablePager pager={pager} noun="students" />
           </div>
 
           {/* Teacher Responsibilities */}

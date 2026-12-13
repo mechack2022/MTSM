@@ -11,6 +11,7 @@ import toast from 'react-hot-toast'
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
+import { TablePager, usePagination } from '@/components/table/TablePager'
 interface School {
   id: string
   name: string
@@ -104,6 +105,7 @@ export default function MySchoolsCampusesPage() {
   const totalCapacity = schools.reduce((sum, school) => sum + school.capacity, 0)
   const utilizationPercent = (totalEnrolled / totalCapacity) * 100
 
+  const pager = usePagination(filteredSchools, { pageSize: 10, resetOn: [searchTerm, filterStatus] })
   return (
     <div className="min-h-screen bg-white">
       {/* Sidebar */}
@@ -483,7 +485,7 @@ export default function MySchoolsCampusesPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100 text-gray-900">
-                      {filteredSchools.map((school, idx) => (
+                      {pager.pageRows.map((school, idx) => (
                         <tr key={school.id} className={`hover:bg-gray-50/60 transition-colors ${idx % 2 === 1 ? 'bg-gray-50/20' : ''}`}>
                           <td className="py-4 px-6">
                             <div className="flex items-center gap-4">
@@ -579,24 +581,7 @@ export default function MySchoolsCampusesPage() {
                   </table>
                 </div>
 
-                {/* Pagination Footer */}
-                <div className="p-4 bg-gray-50/40 flex flex-col sm:flex-row items-center justify-between gap-4 text-gray-600 text-xs">
-                  <div className="flex items-center gap-2">
-                    <svg className="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                    </svg>
-                    <span>Showing <strong className="text-gray-900 font-semibold">{filteredSchools.length} of {schools.length}</strong> schools registered under {dashboard?.tenantName || 'your organization'}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button className="px-3 py-1 rounded bg-gray-200 text-gray-400 text-xs cursor-not-allowed" disabled>
-                      Previous
-                    </button>
-                    <span className="px-2 py-1 rounded bg-blue-600 text-white text-xs font-bold">1</span>
-                    <button className="px-3 py-1 rounded bg-gray-200 text-gray-400 text-xs cursor-not-allowed" disabled>
-                      Next
-                    </button>
-                  </div>
-                </div>
+                <TablePager pager={pager} noun="schools" />
               </div>
 
               {/* Quick Insights */}

@@ -19,6 +19,7 @@ import { CodeSetDrawer } from './CodeSetDrawer'
 import { CreateCodeSetModal } from './CreateCodeSetModal'
 import { ImportCodeSetsModal } from './ImportCodeSetsModal'
 import { CodeChip, errorMessage, fmtDate, Icon, KindBadge, pill, StatusBadge } from './ui'
+import { TablePager, usePagination } from '@/components/table/TablePager'
 
 type Tab = 'active' | CodeSetStatus
 
@@ -79,6 +80,7 @@ export function CodeSetsManager(props: {
         ),
     })
 
+  const pager = usePagination(visible, { pageSize: 20, resetOn: [tab, category, props.search] })
   return (
     <section className="flex flex-col gap-4">
       {/* Toolbar */}
@@ -184,11 +186,12 @@ export function CodeSetsManager(props: {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {visible.map((s) => (
+              {pager.pageRows.map((s) => (
                 <Row key={s.id} set={s} onOpen={() => setOpenId(s.id)} onDuplicate={() => setDuplicating(s)} />
               ))}
             </tbody>
           </table>
+          <TablePager pager={pager} noun="code sets" />
         </div>
       )}
 

@@ -65,6 +65,15 @@ import ClassesManagementPage from '@/pages/classes-management'
 import ClassStreamConfigurationPage from '@/pages/class-stream-configuration'
 import StudentDirectoryPage from '@/pages/student-directory'
 import AdmissionsEnrollmentPage from '@/pages/admissions-enrollment'
+import AdmissionNewPage from '@/pages/admission-new'
+import AdmissionApplicationPage from '@/pages/admission-application'
+import AdmissionIntakesPage from '@/pages/admission-intakes'
+import EntranceTestsPage from '@/pages/entrance-tests'
+import EntranceTestDetailPage from '@/pages/entrance-test-detail'
+import QuestionBankPage from '@/pages/question-bank'
+import TenantConfigAdmissionPipelinePage from '@/pages/tenant-config-admission-pipeline'
+import ExamPortalPage from '@/pages/exam-portal'
+import AdmissionOfferPage from '@/pages/admission-offer'
 import EnrollStudentPage from '@/pages/enroll-student'
 import StudentProfilePage from '@/pages/student-profile'
 import EditStudentPage from '@/pages/edit-student'
@@ -539,6 +548,76 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       />
+      <Route
+        path="/admissions/new"
+        element={
+          <ProtectedRoute>
+            <AdmissionNewPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admissions/applications/:id"
+        element={
+          <ProtectedRoute>
+            <AdmissionApplicationPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admissions/intakes"
+        element={
+          <ProtectedRoute>
+            <AdmissionIntakesPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admissions/tests"
+        element={
+          <ProtectedRoute>
+            <EntranceTestsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admissions/tests/:id"
+        element={
+          <ProtectedRoute>
+            <EntranceTestDetailPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admissions/question-bank"
+        element={
+          <ProtectedRoute>
+            <QuestionBankPage mode="school" />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/tenant-admin/question-bank"
+        element={
+          <ProtectedRoute>
+            <QuestionBankPage mode="tenant" />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/tenant-config/admission-pipeline"
+        element={
+          <ProtectedRoute>
+            <TenantConfigAdmissionPipelinePage />
+          </ProtectedRoute>
+        }
+      />
+      {/* Candidate exam portal: public, candidates have no account */}
+      <Route path="/exam" element={<ExamPortalPage />} />
+      {/* Guardian's private offer link from the offer email: public, no account */}
+      <Route path="/admission-offer/:token" element={<AdmissionOfferPage />} />
+      <Route path="/admissions/tests/exam" element={<Navigate to="/exam" replace />} />
+      <Route path="/admissions/exam" element={<Navigate to="/exam" replace />} />
       <Route
         path="/students/:id"
         element={

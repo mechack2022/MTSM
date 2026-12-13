@@ -13,6 +13,7 @@ import { InheritancePanel } from '@/components/config-inheritance/ConfigInherita
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
+import { TablePager, usePagination } from '@/components/table/TablePager'
 // ----------------------------------------------------------------------------
 // Types & dummy data
 // ----------------------------------------------------------------------------
@@ -280,6 +281,7 @@ export default function TenantConfigSportsHousesPage() {
 
   const visibleRows = expanded ? campuses : liveRows
 
+  const pager = usePagination(visibleRows, { pageSize: 10, resetOn: [expanded] })
   return (
     <div className="min-h-screen bg-slate-50">
       <TenantAdminSidebar />
@@ -530,7 +532,7 @@ export default function TenantConfigSportsHousesPage() {
                       </tr>
                     </thead>
                     <tbody className="text-sm text-slate-900">
-                      {visibleRows.map((cmp) => {
+                      {pager.pageRows.map((cmp) => {
                         const p = parityOf(cmp, houses)
                         const flagged = cmp.status !== 'syncing' && p.pct > PARITY_THRESHOLD
                         return (
@@ -579,6 +581,7 @@ export default function TenantConfigSportsHousesPage() {
                     </tbody>
                   </table>
                 </div>
+                <TablePager pager={pager} noun="campuses" />
                 <div className="px-6 py-3 bg-slate-50 flex items-center justify-between text-slate-600 text-xs">
                   <span>
                     Showing {expanded ? campuses.length : liveRows.length} of {campuses.length} campus allocations

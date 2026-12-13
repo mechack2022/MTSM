@@ -39,6 +39,10 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/test/public").permitAll()
                         .requestMatchers("/api/v1/locations/**").permitAll()
                         .requestMatchers("/api/v1/email-verification/**").permitAll()
+                        // Entrance-test candidates have no account; the exam portal uses its own session token
+                        .requestMatchers("/api/v1/exam/**").permitAll()
+                        // Guardians answer the admission offer through a private link in the offer email (no account yet)
+                        .requestMatchers("/api/v1/admission-offer/**").permitAll()
                         .anyRequest().authenticated()
                 )
                 .oauth2ResourceServer(oauth2 -> oauth2

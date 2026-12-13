@@ -26,6 +26,7 @@ import {
   type CodeValue,
 } from '@/types'
 import { attributesToText, CodeChip, fmtDate, Icon, KindBadge, pill, StatusBadge, textToAttributes } from './ui'
+import { TablePager, usePagination } from '@/components/table/TablePager'
 
 const field =
   'w-full bg-slate-50 px-3 py-2 rounded-lg text-sm text-slate-900 focus:outline-none focus:bg-slate-100 focus:ring-2 focus:ring-blue-500/20 disabled:opacity-60'
@@ -297,6 +298,7 @@ function ValuesSection({ set, readOnly }: { set: ApplicationCodeSet; readOnly: b
     reorder.mutate({ setId: set.id, valueIds: ids })
   }
 
+  const pager = usePagination(values, { pageSize: 20, resetOn: [showRetired] })
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -367,7 +369,7 @@ function ValuesSection({ set, readOnly }: { set: ApplicationCodeSet; readOnly: b
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {values.map((v, i) =>
+              {pager.pageRows.map((v, i) =>
                 editing === v.id ? (
                   <EditValueRow key={v.id} set={set} value={v} onDone={() => setEditing(null)} />
                 ) : (
@@ -385,6 +387,7 @@ function ValuesSection({ set, readOnly }: { set: ApplicationCodeSet; readOnly: b
               )}
             </tbody>
           </table>
+          <TablePager pager={pager} noun="values" />
         </div>
       )}
       <p className="text-xs text-slate-500">

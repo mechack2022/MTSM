@@ -5,6 +5,7 @@ import { useCurrentSchool } from '@/hooks/use-schools'
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
+import { TablePager, usePagination } from '@/components/table/TablePager'
 // ============================================================================
 // TYPE DEFINITIONS
 // ============================================================================
@@ -118,6 +119,7 @@ export default function DocumentsIdsPage() {
     setStudents(students.map((s) => ({ ...s, selected: s.id === id })))
   }
 
+  const pager = usePagination(students, { pageSize: 10 })
   if (isLoading) {
     return (
       <div className="flex h-screen">
@@ -597,7 +599,7 @@ export default function DocumentsIdsPage() {
                       </tr>
                     </thead>
                     <tbody className="text-gray-900 text-sm">
-                      {students.map((student) => (
+                      {pager.pageRows.map((student) => (
                         <tr
                           key={student.id}
                           onClick={() => handleRowClick(student.id)}
@@ -674,32 +676,7 @@ export default function DocumentsIdsPage() {
                   </table>
                 </div>
 
-                {/* Pagination */}
-                <div className="p-6 bg-gray-50 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-gray-600 text-sm border-t border-gray-200">
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-gray-900">1 student selected</span>
-                    <span>• Showing 1–5 of 1,428 enrolled students</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button className="px-3 py-1 rounded-lg bg-white text-gray-700 hover:bg-gray-100 font-semibold text-sm">
-                      Previous
-                    </button>
-                    <button className="w-8 h-8 rounded-lg bg-blue-600 text-white font-semibold text-sm">1</button>
-                    <button className="w-8 h-8 rounded-lg bg-white text-gray-700 hover:bg-gray-100 font-semibold text-sm">
-                      2
-                    </button>
-                    <button className="w-8 h-8 rounded-lg bg-white text-gray-700 hover:bg-gray-100 font-semibold text-sm">
-                      3
-                    </button>
-                    <span>...</span>
-                    <button className="w-8 h-8 rounded-lg bg-white text-gray-700 hover:bg-gray-100 font-semibold text-sm">
-                      286
-                    </button>
-                    <button className="px-3 py-1 rounded-lg bg-white text-gray-700 hover:bg-gray-100 font-semibold text-sm">
-                      Next
-                    </button>
-                  </div>
-                </div>
+                <TablePager pager={pager} noun="students" />
               </div>
 
               {/* Fast Action Banners */}

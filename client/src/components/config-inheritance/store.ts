@@ -22,6 +22,7 @@ export type ModuleKey =
   | 'sports-houses'
   | 'fee-templates'
   | 'general-defaults'
+  | 'admission-pipeline'
 
 /** allow: schools may create their own configuration. enforce: they may not. */
 export type OverridePolicy = 'allow' | 'enforce'
@@ -191,6 +192,11 @@ const custom = (
   lastSync: '2025-02-11T08:40:00',
 })
 
+/** Read-only summary of an admission pipeline, shown in inheritance views. */
+export function admissionPipelineSnapshot(stageNames: string[], label = 'Tenant admission pipeline'): ConfigSnapshot {
+  return { label, rows: stageNames.map((n, i) => ({ label: `Stage ${i + 1}`, value: n })).concat([{ label: 'Final', value: 'Enrolled' }]) }
+}
+
 const INITIAL: Record<ModuleKey, ModuleConfig> = {
   'academic-calendar': {
     key: 'academic-calendar',
@@ -309,6 +315,21 @@ const INITIAL: Record<ModuleKey, ModuleConfig> = {
       ...Object.fromEntries(SCHOOLS.map((s) => [s.id, inherited(1)])),
       nursery: custom(1, { label: 'Covenant Nursery Defaults', rows: rows([['Timezone', 'Africa/Lagos (WAT)'], ['Currency', 'NGN (₦)'], ['Attendance cut-off', '08:30'], ['Grading', 'Descriptive (Emerging → Exceeding)']]) }, '2024-06-03T08:00:00', 'Early-years grading & later drop-off'),
     },
+  },
+  'admission-pipeline': {
+    key: 'admission-pipeline',
+    label: 'Admission Pipeline',
+    icon: 'conversion_path',
+    tenantRoute: '/tenant-config/admission-pipeline',
+    schoolRoute: '/school-settings/admission-pipeline',
+    tenantRole: 'Set default admission pipeline',
+    customizeLabel: 'Customize Admission Pipeline',
+    customizeScope: 'Schools can rename, reorder or switch off optional stages. Entrance test, offer and placement always stay on.',
+    policy: 'allow',
+    versions: [
+      v(1, admissionPipelineSnapshot(['Document review', 'Entrance test', 'Admission offer', 'Acceptance fee', 'Placement & enrolment']), '2026-10-01T09:00:00', 'Initial admission pipeline for all schools', 6),
+    ],
+    adoption: Object.fromEntries(SCHOOLS.map((sc) => [sc.id, inherited(1)])),
   },
 }
 

@@ -21,6 +21,7 @@ import type { Staff } from '@/types'
 import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
 import { PageFooter } from '@/components/layout/PageFooter'
+import { TablePager, usePagination } from '@/components/table/TablePager'
 const getSectionFromSchoolSection = (schoolSection: string): string[] => {
   const sectionMap: Record<string, string> = {
     'EARLY_YEARS': 'Early Years',
@@ -211,6 +212,7 @@ export default function SchoolAdminStaffDirectoryPage() {
   ).length
   const onLeave = filteredStaff.filter((s) => s.status === 'On Leave').length
 
+  const pager = usePagination(filteredStaff, { pageSize: 10, resetOn: [selectedScope, selectedStatus, departmentFilter] })
   return (
     <div className="min-h-screen bg-[var(--md-sys-color-surface-container-lowest,#f8f9fa)]">
       <Sidebar />
@@ -464,7 +466,7 @@ export default function SchoolAdminStaffDirectoryPage() {
                             </td>
                           </tr>
                         ) : (
-                          filteredStaff.map((staff) => (
+                          pager.pageRows.map((staff) => (
                             <tr key={staff.id} className="hover:bg-gray-50 transition-colors">
                               <td className="px-4 py-4">
                                 <div className="flex items-center gap-3">
@@ -528,30 +530,7 @@ export default function SchoolAdminStaffDirectoryPage() {
                     </table>
                   </div>
 
-                  {/* Pagination Footer */}
-                  <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex items-center justify-between">
-                    <p className="text-sm text-[var(--md-sys-color-on-surface-variant,#44474e)]">
-                      Showing <span className="font-semibold">{filteredStaff.length}</span> of <span className="font-semibold">{ALL_STAFF.length}</span> staff members
-                      {selectedScope !== 'Whole School' && <span className="ml-1">in {selectedScope}</span>}
-                    </p>
-                    <div className="flex gap-2">
-                      <button className="px-3 py-1.5 rounded-lg bg-white border border-gray-300 text-gray-700 text-sm font-medium hover:bg-gray-50 transition-all">
-                        Previous
-                      </button>
-                      <button className="px-3 py-1.5 rounded-lg bg-[var(--md-sys-color-primary,#1976d2)] text-white text-sm font-semibold shadow-sm">
-                        1
-                      </button>
-                      <button className="px-3 py-1.5 rounded-lg bg-white border border-gray-300 text-gray-700 text-sm font-medium hover:bg-gray-50 transition-all">
-                        2
-                      </button>
-                      <button className="px-3 py-1.5 rounded-lg bg-white border border-gray-300 text-gray-700 text-sm font-medium hover:bg-gray-50 transition-all">
-                        3
-                      </button>
-                      <button className="px-3 py-1.5 rounded-lg bg-white border border-gray-300 text-gray-700 text-sm font-medium hover:bg-gray-50 transition-all">
-                        Next
-                      </button>
-                    </div>
-                  </div>
+                  <TablePager pager={pager} noun="staff members" />
                 </div>
               </div>
 

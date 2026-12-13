@@ -30,6 +30,7 @@ import {
   type OverridePolicy,
   type SyncStatus,
 } from './store'
+import { TablePager, usePagination } from '@/components/table/TablePager'
 
 // ----------------------------------------------------------------------------
 // Primitives
@@ -549,6 +550,7 @@ function Stat({ value, label, className }: { value: number; label: string; class
 
 function AdoptionTable({ module: m }: { module: ModuleConfig }) {
   const latest = latestVersion(m)
+  const pager = usePagination(SCHOOLS, { pageSize: 10 })
   return (
     <div className="overflow-x-auto rounded-xl ring-1 ring-slate-200">
       <table className="w-full text-sm">
@@ -562,7 +564,7 @@ function AdoptionTable({ module: m }: { module: ModuleConfig }) {
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
-          {SCHOOLS.map((s) => {
+          {pager.pageRows.map((s) => {
             const a = m.adoption[s.id]
             const state = schoolState(m, s.id)
             const label = a.state === 'custom' ? a.custom!.snapshot.label : latest.snapshot.label
@@ -599,6 +601,7 @@ function AdoptionTable({ module: m }: { module: ModuleConfig }) {
           })}
         </tbody>
       </table>
+      <TablePager pager={pager} noun="schools" />
     </div>
   )
 }

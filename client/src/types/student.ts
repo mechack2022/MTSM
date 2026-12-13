@@ -51,6 +51,8 @@ export interface EnrollStudentRequest {
   allergies?: string[]
   immunizations?: string[]
   medicalNotes?: string
+  /** Set when enrolling from an admission application (Confirm enrol). */
+  admissionApplicationId?: string
 }
 
 export interface StudentGuardianSummary {

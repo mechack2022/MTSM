@@ -12,6 +12,7 @@ import { useAuditLogs, useAuditLogStatistics } from '@/hooks/use-audit-logs'
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
+import { TablePager, useServerPagination } from '@/components/table/TablePager'
 export default function AuditLogsPage() {
   const navigate = useNavigate()
   const { user } = useAuth()
@@ -21,14 +22,14 @@ export default function AuditLogsPage() {
   const [filterCategory, setFilterCategory] = useState<'all' | 'staff' | 'policy' | 'operations' | 'financial' | 'security'>('all')
   const [selectedLog, setSelectedLog] = useState<AuditLogEntry | null>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
-  const [currentPage, setCurrentPage] = useState(0)
 
+  const paging = useServerPagination({ pageSize: 20, resetOn: [searchTerm, selectedSeverity, selectedCampus] })
   const { data: auditLogsData, isLoading: logsLoading } = useAuditLogs({
     searchTerm: searchTerm || undefined,
     severity: selectedSeverity !== 'all' ? selectedSeverity : undefined,
     schoolId: selectedCampus !== 'all' ? selectedCampus : undefined,
-    page: currentPage,
-    size: 20,
+    page: paging.apiPage,
+    size: paging.pageSize,
   })
 
   const { data: statistics } = useAuditLogStatistics()
@@ -45,7 +46,6 @@ export default function AuditLogsPage() {
 
   const auditLogs = auditLogsData?.content || []
   const totalElements = auditLogsData?.totalElements || 0
-  const totalPages = auditLogsData?.totalPages || 0
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -514,29 +514,7 @@ export default function AuditLogsPage() {
                 </table>
               </div>
 
-              {/* Table Footer / Pagination */}
-              <div className="py-3.5 px-4 bg-gray-50 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-gray-200">
-                <div className="text-sm text-gray-600">
-                  Showing <span className="font-semibold text-gray-900">1 – 6</span> of <span className="font-semibold text-gray-900">1,248</span> recorded audit events
-                </div>
-                <div className="flex items-center gap-1">
-                  <button className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:bg-gray-100 transition-colors disabled:opacity-40" disabled>
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                    </svg>
-                  </button>
-                  <button className="w-8 h-8 rounded-lg bg-blue-600 text-white text-xs font-bold shadow-sm">1</button>
-                  <button className="w-8 h-8 rounded-lg text-gray-900 hover:bg-gray-100 text-xs transition-colors">2</button>
-                  <button className="w-8 h-8 rounded-lg text-gray-900 hover:bg-gray-100 text-xs transition-colors">3</button>
-                  <span className="px-1 text-gray-500 text-xs">...</span>
-                  <button className="w-8 h-8 rounded-lg text-gray-900 hover:bg-gray-100 text-xs transition-colors">208</button>
-                  <button className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-600 hover:bg-gray-100 transition-colors">
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                    </svg>
-                  </button>
-                </div>
-              </div>
+              <TablePager pager={paging.pagerFor(totalElements)} noun="audit events" />
             </div>
 
             {/* Bottom Informational Banner / Compliance & Integrity */}

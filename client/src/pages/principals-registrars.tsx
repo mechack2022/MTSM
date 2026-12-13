@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '@/store'
 import { useLogout } from '@/hooks'
 import { PhoneInput } from '@/components/forms/PhoneInput'
+import { TablePager, usePagination } from '@/components/table/TablePager'
 
 export default function PrincipalsRegistrarsPage() {
   const { user } = useAuth()
@@ -87,6 +88,7 @@ export default function PrincipalsRegistrarsPage() {
     }
   ]
 
+  const pager = usePagination(leaders, { pageSize: 10 })
   return (
     <div className="min-h-screen flex flex-col bg-gray-50">
       {/* Top Header */}
@@ -298,7 +300,7 @@ export default function PrincipalsRegistrarsPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-200">
-                    {leaders.map((leader) => (
+                    {pager.pageRows.map((leader) => (
                       <tr key={leader.id} className="hover:bg-gray-50">
                         <td className="px-4 py-4">
                           <div className="flex items-center gap-3">
@@ -338,6 +340,7 @@ export default function PrincipalsRegistrarsPage() {
                   </tbody>
                 </table>
               </div>
+              <TablePager pager={pager} noun="leaders" />
 
               <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg text-sm">
                 <p className="text-blue-900">

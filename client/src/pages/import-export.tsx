@@ -6,6 +6,7 @@ import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
+import { TablePager, usePagination } from '@/components/table/TablePager'
 // ============================================================================
 // TYPE DEFINITIONS
 // ============================================================================
@@ -114,6 +115,7 @@ export default function ImportExportPage() {
     alert(`Processing ingestion for ${selectedFile.name}...`)
   }
 
+  const pager = usePagination(dummyLogs, { pageSize: 10 })
   if (isLoading) {
     return (
       <div className="flex h-screen">
@@ -644,7 +646,7 @@ export default function ImportExportPage() {
                   </tr>
                 </thead>
                 <tbody className="text-gray-700">
-                  {dummyLogs.map((log) => (
+                  {pager.pageRows.map((log) => (
                     <tr key={log.id} className="hover:bg-gray-50 transition-colors border-b border-gray-100">
                       <td className="py-4 px-4 font-mono text-xs text-gray-600">{log.timestamp}</td>
                       <td className="py-4 px-4">
@@ -682,6 +684,7 @@ export default function ImportExportPage() {
                 </tbody>
               </table>
             </div>
+            <TablePager pager={pager} noun="transfers" />
           </div>
 
           {/* Compliance Banner */}

@@ -6,6 +6,7 @@ import toast from 'react-hot-toast'
 import { downloadCodeSetWorkbook, useImportCodeSets } from '@/hooks/use-application-code-sets'
 import type { CodeSetImportResult } from '@/types'
 import { CodeChip, errorMessage, Icon, pill } from './ui'
+import { TablePager, usePagination } from '@/components/table/TablePager'
 
 const MAX_BYTES = 10 * 1024 * 1024
 
@@ -307,11 +308,12 @@ function Stat({ label, value, tone }: { label: string; value: number; tone: stri
 
 function RowTable({ result, filter }: { result: CodeSetImportResult; filter: 'issues' | 'all' }) {
   const rows = filter === 'all' ? result.rows : result.rows.filter((r) => r.action === 'ERROR' || r.action === 'SKIPPED')
+  const pager = usePagination(rows, { pageSize: 50, resetOn: [filter, result] })
   if (rows.length === 0) {
     return <p className="text-sm text-slate-500 px-1">{filter === 'issues' ? 'No errors or skipped rows.' : 'No rows.'}</p>
   }
-  const shown = rows.slice(0, 300)
   return (
+    <>
     <div className="rounded-xl ring-1 ring-slate-200 overflow-x-auto max-h-72 overflow-y-auto">
       <table className="w-full text-sm">
         <thead className="bg-slate-50 text-left sticky top-0">
@@ -323,7 +325,7 @@ function RowTable({ result, filter }: { result: CodeSetImportResult; filter: 'is
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
-          {shown.map((r, i) => (
+          {pager.pageRows.map((r, i) => (
             <tr key={`${r.row}-${i}`} className={r.action === 'ERROR' ? 'bg-red-50/50' : ''}>
               <td className="px-3 py-1.5 text-slate-500">{r.row}</td>
               <td className="px-3 py-1.5 text-slate-900">{r.codeSet}</td>
@@ -349,9 +351,8 @@ function RowTable({ result, filter }: { result: CodeSetImportResult; filter: 'is
           ))}
         </tbody>
       </table>
-      {rows.length > shown.length && (
-        <p className="px-3 py-2 text-xs text-slate-500">Showing first {shown.length} of {rows.length} rows.</p>
-      )}
     </div>
+    <TablePager pager={pager} noun="rows" inset={false} />
+    </>
   )
 }

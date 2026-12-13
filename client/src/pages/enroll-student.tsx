@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useApplication } from '@/hooks/use-admissions'
 import toast from 'react-hot-toast'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { useCurrentSchool } from '@/hooks/use-schools'
@@ -105,6 +106,32 @@ export default function EnrollStudentPage() {
   const uploadPhoto = useUploadImage()
   const submitting = uploadPhoto.isPending || enrollStudent.isPending
 
+  // ---- Confirm Enrol from an admission application: pre-fill what the applicant gave us
+  const [searchParams] = useSearchParams()
+  const applicationId = searchParams.get('application')
+  const { data: applicationDetail } = useApplication(applicationId)
+  const application = applicationDetail?.application
+  /** Details from the admission application are fixed: they are what the guardian applied with and accepted. */
+  const locked = !!application
+  useEffect(() => {
+    if (!application) return
+    const tier = (Object.keys(TIER_SECTION) as AcademicTier[]).find((t) => TIER_SECTION[t] === application.section)
+    if (tier) setSelectedTier(tier)
+    setFirstName(application.firstName)
+    setLastName(application.lastName)
+    setDateOfBirth(application.dateOfBirth)
+    setGender(application.gender)
+    setAdmissionType(application.admissionType)
+    setGuardianFirstName(application.guardian.firstName)
+    setGuardianLastName(application.guardian.lastName)
+    setGuardianRelationship(application.guardian.relationship)
+    setGuardianPhone(application.guardian.phone)
+    setGuardianEmail(application.guardian.email)
+    setPlacement((p) => ({ ...p, classLevel: application.level, classArmId: '' }))
+    // Fill in once, when the application has loaded
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [application?.id])
+
   // ---- Required-field checks (our own messages; the browser's pop-ups are switched off with noValidate).
   // Keys are in on-screen order so the first problem is the one we scroll to.
   const section = TIER_SECTION[selectedTier]
@@ -164,7 +191,7 @@ export default function EnrollStudentPage() {
   }, [selectedOffered, firstOffered])
 
   const selectTier = (tier: AcademicTier) => {
-    if (!offeredTiers.includes(tier) || tier === selectedTier) return
+    if (locked || !offeredTiers.includes(tier) || tier === selectedTier) return
     setSelectedTier(tier)
     // Class level and arm are tier-specific; keep the session/term
     setPlacement((p) => ({ ...p, classLevel: '', classArmId: '' }))
@@ -252,6 +279,7 @@ export default function EnrollStudentPage() {
         allergies,
         immunizations: early ? immunizations : [],
         medicalNotes: medicalNotes.trim() || undefined,
+        admissionApplicationId: application?.id,
       },
       {
         onSuccess: (student) => {
@@ -261,7 +289,9 @@ export default function EnrollStudentPage() {
           } else if (student.guardian) {
             toast(`Linked to ${student.guardian.fullName}'s existing guardian account.`, { duration: 6000 })
           }
-          navigate('/student-directory')
+          // The server marks the application enrolled in the same transaction
+          if (application) navigate(`/admissions/applications/${application.id}`)
+          else navigate('/student-directory')
         },
         onError: (err: any) => toast.error(err?.message || 'Enrollment failed'),
       }
@@ -283,6 +313,25 @@ export default function EnrollStudentPage() {
       <div className="pl-72 pt-16">
         <PageHeader />
         <div className="p-6 max-w-[1400px] mx-auto">
+          {application && (
+            <div className="mb-4 flex items-start gap-3 px-4 py-3 rounded-xl bg-blue-50 ring-1 ring-blue-200 text-sm text-blue-900">
+              <span className="material-symbols-outlined text-[20px]">how_to_reg</span>
+              <span>
+                Confirming enrolment for application <span className="font-semibold">{application.ref}</span> ({application.firstName} {application.lastName}, applied for{' '}
+                {application.level}). The tier, class, child's details and primary guardian come from the application and <b>cannot be changed here</b>: they are what
+                the guardian applied with and accepted. Choose the class arm and complete the rest.
+                {application.offer?.answeredAt && (
+                  <span className="block mt-1 text-blue-800">
+                    Offer accepted{' '}
+                    {application.offer.answeredVia === 'GUARDIAN_LINK'
+                      ? `by the guardian (${application.offer.answeredBy}) online`
+                      : `for the guardian, recorded by ${application.offer.answeredBy}`}{' '}
+                    on {new Date(application.offer.answeredAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}.
+                  </span>
+                )}
+              </span>
+            </div>
+          )}
           {/* Breadcrumb */}
           <div className="flex items-center gap-2 text-sm text-gray-600 mb-2">
             <span className="hover:text-blue-600 cursor-pointer transition-colors">Student Management</span>
@@ -501,6 +550,7 @@ export default function EnrollStudentPage() {
                     armsAsCards
                     value={placement}
                     onChange={setPlacement}
+                    levelLocked={locked}
                   />
                   <div data-field="placement" className="-mt-4">
                     <FieldError k="placement" />
@@ -550,6 +600,7 @@ export default function EnrollStudentPage() {
                     armLabelText="Classroom Arm Allocation"
                     value={placement}
                     onChange={setPlacement}
+                    levelLocked={locked}
                   />
                   <div data-field="placement" className="-mt-4">
                     <FieldError k="placement" />
@@ -590,6 +641,7 @@ export default function EnrollStudentPage() {
                     armLabelText="Arm / Section Allocation"
                     value={placement}
                     onChange={setPlacement}
+                    levelLocked={locked}
                   />
                   <div data-field="placement" className="-mt-4">
                     <FieldError k="placement" />
@@ -705,6 +757,7 @@ export default function EnrollStudentPage() {
                     armLabelText="Arm / Section Allocation"
                     value={placement}
                     onChange={setPlacement}
+                    levelLocked={locked}
                   />
                   <div data-field="placement" className="-mt-4">
                     <FieldError k="placement" />
@@ -846,9 +899,10 @@ export default function EnrollStudentPage() {
                     <label className="block text-sm font-semibold text-gray-900 mb-2">First &amp; Middle Name(s) <span className="text-red-600">*</span></label>
                     <input
                       type="text"
-                      className={"w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600" + bad('firstName')}
+                      className={"w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600 read-only:bg-gray-100 read-only:text-gray-600 read-only:cursor-not-allowed read-only:focus:ring-0" + bad('firstName')}
                       placeholder="e.g., Chukwuemeka David"
                       value={firstName}
+                      readOnly={locked}
                       onChange={(e) => setFirstName(e.target.value)}
                       maxLength={100}
                     />
@@ -859,9 +913,10 @@ export default function EnrollStudentPage() {
                     <label className="block text-sm font-semibold text-gray-900 mb-2">Surname / Family Name <span className="text-red-600">*</span></label>
                     <input
                       type="text"
-                      className={"w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600" + bad('lastName')}
+                      className={"w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600 read-only:bg-gray-100 read-only:text-gray-600 read-only:cursor-not-allowed read-only:focus:ring-0" + bad('lastName')}
                       placeholder="e.g., Okonkwo"
                       value={lastName}
+                      readOnly={locked}
                       onChange={(e) => setLastName(e.target.value)}
                       maxLength={100}
                     />
@@ -875,6 +930,7 @@ export default function EnrollStudentPage() {
                       name="gender"
                       value={gender}
                       onChange={setGender}
+                      disabled={locked}
                       className="grid grid-cols-2 gap-2"
                       renderOption={(o, selected) => (
                         <span
@@ -897,10 +953,11 @@ export default function EnrollStudentPage() {
                     <input
                       type="date"
                       value={dateOfBirth}
+                      readOnly={locked}
                       onChange={(e) => setDateOfBirth(e.target.value)}
                       min={dobRange.min}
                       max={dobRange.max}
-                      className={"w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600" + bad('dateOfBirth')}
+                      className={"w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600 read-only:bg-gray-100 read-only:text-gray-600 read-only:cursor-not-allowed read-only:focus:ring-0" + bad('dateOfBirth')}
                     />
                     {err('dateOfBirth') ? (
                       <FieldError k="dateOfBirth" />
@@ -1020,7 +1077,7 @@ export default function EnrollStudentPage() {
 
                   <div data-field="admissionType">
                     <label className="block text-sm font-semibold text-gray-900 mb-2">Admission Type <span className="text-red-600">*</span></label>
-                    <CodeSetSelect codeSet="ADMISSION_TYPE" name="admissionType" value={admissionType} onChange={setAdmissionType} placeholder="How is the learner joining?" className={selectCls + bad('admissionType')} />
+                    <CodeSetSelect codeSet="ADMISSION_TYPE" name="admissionType" value={admissionType} onChange={setAdmissionType} disabled={locked} placeholder="How is the learner joining?" className={selectCls + bad('admissionType')} />
                     <FieldError k="admissionType" />
                   </div>
                 </div>
@@ -1047,9 +1104,10 @@ export default function EnrollStudentPage() {
                   <label className="block text-sm font-semibold text-gray-900 mb-2">Primary Guardian First Name <span className="text-red-600">*</span></label>
                   <input
                     type="text"
-                    className={"w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600" + bad('guardianFirstName')}
+                    className={"w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600 read-only:bg-gray-100 read-only:text-gray-600 read-only:cursor-not-allowed read-only:focus:ring-0" + bad('guardianFirstName')}
                     placeholder="e.g., Adewale"
                     value={guardianFirstName}
+                    readOnly={locked}
                     onChange={(e) => setGuardianFirstName(e.target.value)}
                     maxLength={100}
                   />
@@ -1060,9 +1118,10 @@ export default function EnrollStudentPage() {
                   <label className="block text-sm font-semibold text-gray-900 mb-2">Primary Guardian Surname <span className="text-red-600">*</span></label>
                   <input
                     type="text"
-                    className={"w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600" + bad('guardianLastName')}
+                    className={"w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600 read-only:bg-gray-100 read-only:text-gray-600 read-only:cursor-not-allowed read-only:focus:ring-0" + bad('guardianLastName')}
                     placeholder="e.g., Johnson"
                     value={guardianLastName}
+                    readOnly={locked}
                     onChange={(e) => setGuardianLastName(e.target.value)}
                     maxLength={100}
                   />
@@ -1076,6 +1135,7 @@ export default function EnrollStudentPage() {
                     name="guardianRelationship"
                     value={guardianRelationship}
                     onChange={setGuardianRelationship}
+                    disabled={locked}
                     placeholder="Relationship to learner"
                     aria-label="Primary guardian relationship"
                     className={selectCls + bad('guardianRelationship')}
@@ -1087,9 +1147,10 @@ export default function EnrollStudentPage() {
                   <label className="block text-sm font-semibold text-gray-900 mb-2">Guardian Email (Portal Login) <span className="text-red-600">*</span></label>
                   <input
                     type="email"
-                    className={"w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600" + bad('guardianEmail')}
+                    className={"w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600 read-only:bg-gray-100 read-only:text-gray-600 read-only:cursor-not-allowed read-only:focus:ring-0" + bad('guardianEmail')}
                     placeholder="e.g., adewale.johnson@example.com"
                     value={guardianEmail}
+                    readOnly={locked}
                     onChange={(e) => setGuardianEmail(e.target.value)}
                   />
                   <FieldError k="guardianEmail" />
@@ -1103,6 +1164,7 @@ export default function EnrollStudentPage() {
                   <PhoneInput
                     value={guardianPhone}
                     onChange={setGuardianPhone}
+                    disabled={locked}
                     label="Guardian phone"
                     error={err('guardianPhone')}
                     className={"w-full pr-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-mono focus:outline-none focus:ring-2 focus:ring-blue-600" + bad('guardianPhone')}

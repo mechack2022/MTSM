@@ -27,12 +27,14 @@ interface AppStore {
   // ==================== AUTHENTICATION ====================
   user: User | null
   token: string | null
+  refreshToken: string | null
   tenant: Tenant | null
   assignedSchools: School[]
 
   setAuth: (data: {
     user: User
     token: string
+    refreshToken?: string
     tenant: Tenant | null
     assignedSchools: School[]
   }) => void
@@ -86,23 +88,33 @@ export const useAppStore = create<AppStore>()(
       // ==================== AUTHENTICATION STATE ====================
       user: null,
       token: null,
+      refreshToken: null,
       tenant: null,
       assignedSchools: [],
 
-      setAuth: ({ user, token, tenant, assignedSchools }) => {
+      setAuth: ({ user, token, refreshToken, tenant, assignedSchools }) => {
+        console.log('Store.setAuth called with:', {
+          userId: user.id,
+          userName: user.fullName,
+          token: token?.substring(0, 20) + '...',
+          role: user.roleName
+        })
         set({
           user,
           token,
+          refreshToken: refreshToken || null,
           tenant,
           assignedSchools,
           selectedSchool: assignedSchools[0] || null,
         })
+        console.log('Store.setAuth completed, state updated')
       },
 
       clearAuth: () => {
         set({
           user: null,
           token: null,
+          refreshToken: null,
           tenant: null,
           assignedSchools: [],
           selectedSchool: null,
@@ -205,15 +217,24 @@ export const useAppStore = create<AppStore>()(
 
       // ==================== COMPUTED VALUES ====================
       get pendingSyncCount() {
-        return get().offlineQueue.filter((a) => !a.synced).length
+        const state = get()
+        if (!state || !Array.isArray(state.offlineQueue)) {
+          return 0
+        }
+        return state.offlineQueue.filter((a) => !a.synced).length
       },
 
       get isAuthenticated() {
-        return !!get().token && !!get().user
+        const state = get()
+        return !!state?.token && !!state?.user
       },
 
       get hasSchoolAccess() {
-        return get().assignedSchools.length > 0 || get().user?.isPlatformAdmin
+        const state = get()
+        if (!state) return false
+        return (Array.isArray(state.assignedSchools) && state.assignedSchools.length > 0) ||
+               state.user?.isPlatformAdmin ||
+               false
       },
     }),
     {
@@ -224,6 +245,7 @@ export const useAppStore = create<AppStore>()(
       partialize: (state) => ({
         user: state.user,
         token: state.token,
+        refreshToken: state.refreshToken,
         tenant: state.tenant,
         assignedSchools: state.assignedSchools,
         selectedSchool: state.selectedSchool,
@@ -231,6 +253,59 @@ export const useAppStore = create<AppStore>()(
         offlineQueue: state.offlineQueue,
         lastSyncTime: state.lastSyncTime,
       }),
+
+      // Merge persisted state with default state to ensure all properties exist
+      merge: (persistedState, currentState) => {
+        const merged = {
+          ...currentState,
+          ...(persistedState as Partial<AppStore>),
+        }
+
+        // Fix corrupted string 'null' values from localStorage
+        if (merged.token === 'null' || merged.token === 'undefined') {
+          merged.token = null
+        }
+        if (merged.refreshToken === 'null' || merged.refreshToken === 'undefined') {
+          merged.refreshToken = null
+        }
+        if (merged.user === 'null' || merged.user === 'undefined' || (merged.user as any) === null) {
+          merged.user = null
+        }
+        if (merged.tenant === 'null' || merged.tenant === 'undefined' || (merged.tenant as any) === null) {
+          merged.tenant = null
+        }
+        if (merged.selectedSchool === 'null' || merged.selectedSchool === 'undefined' || (merged.selectedSchool as any) === null) {
+          merged.selectedSchool = null
+        }
+
+        // Ensure offlineQueue is always an array (before getters are accessed)
+        if (!merged.offlineQueue || !Array.isArray(merged.offlineQueue)) {
+          merged.offlineQueue = []
+        }
+
+        // Ensure assignedSchools is always an array
+        if (!merged.assignedSchools || !Array.isArray(merged.assignedSchools)) {
+          merged.assignedSchools = []
+        }
+
+        return merged
+      },
+
+      // Add debugging
+      onRehydrateStorage: () => {
+        console.log('Store: Starting rehydration from localStorage')
+        return (state, error) => {
+          if (error) {
+            console.error('Store: Rehydration failed!', error)
+          } else {
+            console.log('Store: Rehydration completed:', {
+              hasUser: !!state?.user,
+              hasToken: !!state?.token,
+              userName: state?.user?.fullName
+            })
+          }
+        }
+      },
     }
   )
 )

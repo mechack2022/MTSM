@@ -1,0 +1,203 @@
+package com.school.attendance.student.service;
+
+import com.school.attendance.common.exception.BusinessException;
+import com.school.attendance.common.exception.DuplicateResourceException;
+import com.school.attendance.common.util.PasswordGenerator;
+import com.school.attendance.common.util.PhoneNumberValidator;
+import com.school.attendance.email.entity.EmailVerification;
+import com.school.attendance.email.service.EmailVerificationService;
+import com.school.attendance.keycloak.KeycloakUserService;
+import com.school.attendance.student.dto.EnrollStudentRequest.GuardianDetails;
+import com.school.attendance.user.entity.User;
+import com.school.attendance.user.entity.UserRole;
+import com.school.attendance.user.repository.UserRepository;
+import com.school.attendance.user.repository.UserRoleRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Finds or creates the login account for a learner's guardian.
+ *
+ * <p>New guardians go through the same flow as school admins: a Keycloak user with the
+ * {@code guardian} realm role and a temporary password, a {@code users} row, a school-scoped
+ * {@code GUARDIAN} role, and a verification email. The guardian verifies, sees the temporary
+ * password, and must change it at first login.</p>
+ *
+ * <p>A guardian who already has an account in this tenant (e.g. a sibling is enrolled) is
+ * reused: no new account and no new email.</p>
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class GuardianAccountService {
+
+    public static final String GUARDIAN_ROLE = "GUARDIAN";
+    private static final String KEYCLOAK_GUARDIAN_ROLE = "guardian";
+
+    private final UserRepository userRepository;
+    private final UserRoleRepository userRoleRepository;
+    private final KeycloakUserService keycloakUserService;
+    private final EmailVerificationService emailVerificationService;
+
+    public record GuardianAccount(User user, boolean created) {}
+
+    /** Normalized guardian phone (+234…), or an IllegalArgumentException (400) if invalid. */
+    public String normalizePhone(String phone) {
+        return PhoneNumberValidator.validateAndFormat(phone);
+    }
+
+    @Transactional
+    public GuardianAccount findOrCreate(UUID tenantId, UUID schoolId, UUID createdBy, GuardianDetails details) {
+        String email = details.getEmail().trim().toLowerCase(Locale.ROOT);
+        String phone = normalizePhone(details.getPhone());
+
+        var existing = userRepository.findByEmail(email);
+        if (existing.isPresent()) {
+            User user = existing.get();
+            if (user.isDeleted()) {
+                throw new BusinessException("The account for " + email + " has been deactivated. Use a different guardian email.");
+            }
+            if (Boolean.TRUE.equals(user.getIsPlatformAdmin()) || !tenantId.equals(user.getTenantId())) {
+                throw new BusinessException("The email " + email + " is already registered to another organisation.");
+            }
+            ensureGuardianRole(user, tenantId, schoolId, createdBy);
+            log.info("Linked existing user {} as guardian for school {}", user.getId(), schoolId);
+            return new GuardianAccount(user, false);
+        }
+
+        if (userRepository.existsByPhone(phone)) {
+            throw new DuplicateResourceException(
+                    "The phone number " + phone + " is already used by another account. Use the guardian's own number or their existing email.");
+        }
+
+        String tempPassword = PasswordGenerator.generatePassword();
+        String keycloakUserId = keycloakUserService.createUserWithTenantAndSchool(
+                email, details.getFirstName().trim(), details.getLastName().trim(),
+                tempPassword, KEYCLOAK_GUARDIAN_ROLE, tenantId, schoolId);
+
+        User user = userRepository.save(User.builder()
+                .email(email)
+                .firstName(details.getFirstName().trim())
+                .lastName(details.getLastName().trim())
+                .phone(phone)
+                .keycloakId(keycloakUserId)
+                .emailVerified(false)
+                .tenantId(tenantId)
+                .isPlatformAdmin(false)
+                .createdBy(createdBy)
+                .build());
+
+        userRoleRepository.save(UserRole.builder()
+                .userId(user.getId())
+                .role(GUARDIAN_ROLE)
+                .tenantId(tenantId)
+                .schoolId(schoolId)
+                .isActive(true)
+                .assignedAt(LocalDateTime.now())
+                .assignedBy(createdBy)
+                .build());
+
+        String recipientName = user.getFullName();
+        emailVerificationService.createVerificationAndSendEmail(
+                email,
+                recipientName,
+                EmailVerification.VerificationType.GUARDIAN_EMAIL,
+                Map.of(
+                        "tenantId", tenantId.toString(),
+                        "schoolId", schoolId.toString(),
+                        "userId", user.getId().toString(),
+                        "keycloakUserId", keycloakUserId,
+                        "recipientName", recipientName,
+                        "tempPassword", tempPassword
+                ));
+
+        log.info("Created guardian account {} for school {} and sent verification email", user.getId(), schoolId);
+        return new GuardianAccount(user, true);
+    }
+
+    private void ensureGuardianRole(User user, UUID tenantId, UUID schoolId, UUID createdBy) {
+        // One role row per scope (uk_user_role_scope): reactivate a revoked one instead of inserting
+        var role = userRoleRepository.findSchoolRoleAnyState(user.getId(), GUARDIAN_ROLE, schoolId).orElse(null);
+        if (role == null) {
+            userRoleRepository.save(UserRole.builder()
+                    .userId(user.getId())
+                    .role(GUARDIAN_ROLE)
+                    .tenantId(tenantId)
+                    .schoolId(schoolId)
+                    .isActive(true)
+                    .assignedAt(LocalDateTime.now())
+                    .assignedBy(createdBy)
+                    .build());
+        } else if (!Boolean.TRUE.equals(role.getIsActive())) {
+            role.setIsActive(true);
+            role.setRevokedAt(null);
+            role.setRevokedBy(null);
+            role.setAssignedAt(LocalDateTime.now());
+            role.setAssignedBy(createdBy);
+            userRoleRepository.save(role);
+        }
+        if (user.getKeycloakId() != null) {
+            // Logs and carries on if the user already has the role
+            keycloakUserService.assignRoleToUser(user.getKeycloakId(), KEYCLOAK_GUARDIAN_ROLE);
+        }
+    }
+
+    /**
+     * Corrects a guardian's own account: name, phone and email. The account is shared by
+     * all their linked learners. A new email becomes their login: it is marked unverified
+     * in Keycloak and a verification email goes to the new address.
+     *
+     * @return true when the email changed
+     */
+    @Transactional
+    public boolean updateContact(User user, UUID tenantId, UUID schoolId,
+                                 String firstName, String lastName, String rawEmail, String rawPhone) {
+        String email = rawEmail.trim().toLowerCase(Locale.ROOT);
+        String phone = normalizePhone(rawPhone);
+        boolean emailChanged = !email.equalsIgnoreCase(user.getEmail());
+
+        if (emailChanged && userRepository.findByEmail(email).isPresent()) {
+            throw new DuplicateResourceException("The email " + email + " is already used by another account.");
+        }
+        if (!phone.equals(user.getPhone()) && userRepository.existsByPhone(phone)) {
+            throw new DuplicateResourceException("The phone number " + phone + " is already used by another account.");
+        }
+
+        user.setFirstName(firstName.trim());
+        user.setLastName(lastName.trim());
+        user.setPhone(phone);
+        if (emailChanged) {
+            user.setEmail(email);
+            user.setEmailVerified(false);
+        }
+        userRepository.save(user);
+
+        if (user.getKeycloakId() != null) {
+            // Remote call last: if it fails the transaction rolls back and nothing changes
+            keycloakUserService.updateUserProfile(user.getKeycloakId(), email, user.getFirstName(), user.getLastName());
+        }
+
+        if (emailChanged) {
+            emailVerificationService.createVerificationAndSendEmail(
+                    email,
+                    user.getFullName(),
+                    EmailVerification.VerificationType.GUARDIAN_EMAIL,
+                    Map.of(
+                            "tenantId", tenantId.toString(),
+                            "schoolId", schoolId.toString(),
+                            "userId", user.getId().toString(),
+                            "keycloakUserId", user.getKeycloakId() == null ? "" : user.getKeycloakId(),
+                            "recipientName", user.getFullName()
+                    ));
+            log.info("Guardian {} email changed; verification sent to the new address", user.getId());
+        }
+        return emailChanged;
+    }
+}

@@ -3,7 +3,7 @@
 // ============================================================================
 
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useNavigate } from 'react-router-dom'
@@ -11,13 +11,14 @@ import {
   useSchools,
   useCreateSchool,
   useUpdateSchool,
-  useAcademicYears,
-  useAcademicTerms,
   useAllTenants,
 } from '@/hooks'
 import { useAuth } from '@/store'
 import type { School, CreateSchoolRequest, UpdateSchoolRequest } from '@/types'
 import AnimatedBackground from '@/components/AnimatedBackground'
+import { PhoneInput } from '@/components/forms/PhoneInput'
+import { optionalPhoneSchema } from '@/lib/validations/phone-schema'
+import { TablePager, usePagination } from '@/components/table/TablePager'
 
 // ============================================================================
 // VALIDATION SCHEMA
@@ -31,7 +32,7 @@ const createSchoolSchema = z.object({
     .max(5, 'Code must be 3-5 uppercase letters')
     .regex(/^[A-Z]{3,5}$/, 'Code must be 3-5 uppercase letters (e.g., ABC, PILOT)'),
   address: z.string().max(500, 'Address too long').optional().or(z.literal('')),
-  phone: z.string().max(50, 'Phone too long').optional().or(z.literal('')),
+  phone: optionalPhoneSchema,
   email: z
     .string()
     .email('Invalid email format')
@@ -45,7 +46,7 @@ const createSchoolSchema = z.object({
 const updateSchoolSchema = z.object({
   name: z.string().min(1, 'School name is required').max(255, 'Name too long').optional(),
   address: z.string().max(500, 'Address too long').optional().or(z.literal('')),
-  phone: z.string().max(50, 'Phone too long').optional().or(z.literal('')),
+  phone: optionalPhoneSchema,
   email: z
     .string()
     .email('Invalid email format')
@@ -76,8 +77,10 @@ export default function SchoolsPage() {
   const { data: tenants } = useAllTenants()
 
   // For update form: load academic years/terms from the school's tenant
-  const { data: academicYears } = useAcademicYears(false, editingSchool?.tenantId)
-  const { data: academicTerms } = useAcademicTerms(false, editingSchool?.tenantId)
+  // TODO: source sessions and terms from the Academic Calendar module once its API exists.
+  // (They used to come from the legacy /code-sets endpoint, which never existed on the backend.)
+  const academicYears: { id: string; displayName: string }[] = []
+  const academicTerms: { id: string; displayName: string }[] = []
 
   // Mutations
   const createSchool = useCreateSchool()
@@ -112,7 +115,7 @@ export default function SchoolsPage() {
   })
 
   // Filter schools by search query
-  const filteredSchools = schools?.filter(
+  const filteredSchools = (schools ?? []).filter(
     (school) =>
       school.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       school.code.toLowerCase().includes(searchQuery.toLowerCase())
@@ -189,6 +192,7 @@ export default function SchoolsPage() {
     setIsModalOpen(true)
   }
 
+  const pager = usePagination(filteredSchools, { pageSize: 10, resetOn: [searchQuery] })
   return (
     <div className="min-h-screen relative overflow-hidden">
       <AnimatedBackground />
@@ -255,13 +259,14 @@ export default function SchoolsPage() {
             <div className="p-8 text-center text-gray-500">
               Loading schools...
             </div>
-          ) : filteredSchools?.length === 0 ? (
+          ) : filteredSchools.length === 0 ? (
             <div className="p-8 text-center text-gray-500">
               {searchQuery
                 ? 'No schools found matching your search.'
                 : 'No schools yet. Create your first school to get started.'}
             </div>
           ) : (
+          <>
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
@@ -283,7 +288,7 @@ export default function SchoolsPage() {
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {filteredSchools?.map((school) => (
+                {pager.pageRows.map((school) => (
                   <tr key={school.id} className="hover:bg-gray-50">
                     <td className="px-6 py-4">
                       <div className="flex items-center">
@@ -354,6 +359,8 @@ export default function SchoolsPage() {
                 ))}
               </tbody>
             </table>
+            <TablePager pager={pager} noun="schools" />
+          </>
           )}
         </div>
       </div>
@@ -494,15 +501,20 @@ export default function SchoolsPage() {
                     <label className="block text-sm font-medium text-gray-700 mb-1">
                       Phone
                     </label>
-                    <input
-                      type="tel"
-                      {...createForm.register('phone')}
-                      className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                        createForm.formState.errors.phone
-                          ? 'border-red-300'
-                          : 'border-gray-300'
-                      }`}
-                      placeholder="+1 (555) 123-4567"
+                    <Controller
+                      control={createForm.control}
+                      name="phone"
+                      render={({ field }) => (
+                        <PhoneInput
+                          value={field.value ?? ''}
+                          onChange={field.onChange}
+                          onBlur={field.onBlur}
+                          error={createForm.formState.errors.phone ? '' : undefined}
+                          className={`w-full pr-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                            createForm.formState.errors.phone ? 'border-red-300' : 'border-gray-300'
+                          }`}
+                        />
+                      )}
                     />
                     {createForm.formState.errors.phone && (
                       <p className="mt-1 text-sm text-red-600">
@@ -671,15 +683,20 @@ export default function SchoolsPage() {
                     <label className="block text-sm font-medium text-gray-700 mb-1">
                       Phone
                     </label>
-                    <input
-                      type="tel"
-                      {...updateForm.register('phone')}
-                      className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                        updateForm.formState.errors.phone
-                          ? 'border-red-300'
-                          : 'border-gray-300'
-                      }`}
-                      placeholder="+1 (555) 123-4567"
+                    <Controller
+                      control={updateForm.control}
+                      name="phone"
+                      render={({ field }) => (
+                        <PhoneInput
+                          value={field.value ?? ''}
+                          onChange={field.onChange}
+                          onBlur={field.onBlur}
+                          error={updateForm.formState.errors.phone ? '' : undefined}
+                          className={`w-full pr-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                            updateForm.formState.errors.phone ? 'border-red-300' : 'border-gray-300'
+                          }`}
+                        />
+                      )}
                     />
                     {updateForm.formState.errors.phone && (
                       <p className="mt-1 text-sm text-red-600">

@@ -143,7 +143,7 @@ offline:
 # SERVER CONFIGURATION
 # =============================================================================
 server:
-  port: ${SERVER_PORT:8090}  # Different from Keycloak (8080)
+  port: ${PORT:${SERVER_PORT:8090}}  # Render sets PORT; locally 8090 (Keycloak uses 8080)
   shutdown: graceful
   error:
     include-message: always
@@ -171,6 +171,9 @@ management:
   health:
     db:
       enabled: true
+    # An email outage must not mark the whole app DOWN (Render would stop routing traffic).
+    mail:
+      enabled: false
     livenessstate:
       enabled: true
     readinessstate:
@@ -212,6 +215,9 @@ springdoc:
 # APPLICATION-SPECIFIC CONFIGURATION
 # =============================================================================
 app:
+  keycloak:
+    # Delete Keycloak users missing from the database at startup. Never true in production.
+    delete-orphans: ${KEYCLOAK_DELETE_ORPHANS:false}
   platform-admin:
     email: ${PLATFORM_ADMIN_EMAIL:}
     password: ${PLATFORM_ADMIN_PASSWORD:}

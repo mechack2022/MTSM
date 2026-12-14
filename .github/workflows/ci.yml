@@ -65,5 +65,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build Docker images
-        run: docker compose build backend   # TODO: change to "docker compose build" when client is ready
+      # docker-compose.yml only holds the supporting services (databases, Keycloak, mail,
+      # storage), so build the backend image straight from its Dockerfile.
+      - name: Build backend Docker image
+        run: docker build -t mtsms-backend:ci ./backend

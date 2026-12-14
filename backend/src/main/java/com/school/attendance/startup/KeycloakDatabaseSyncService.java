@@ -5,6 +5,7 @@ import com.school.attendance.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.keycloak.representations.idm.UserRepresentation;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.annotation.Order;
@@ -40,9 +41,21 @@ public class KeycloakDatabaseSyncService {
     private final KeycloakUserService keycloakUserService;
     private final UserRepository userRepository;
 
+    /**
+     * Deletes Keycloak users whose email is not in the users table. Off by default: if the
+     * database is ever empty, restored or pointed at the wrong place, this would wipe every
+     * real account. Turn on only deliberately, never in production.
+     */
+    @Value("${app.keycloak.delete-orphans:false}")
+    private boolean deleteOrphans;
+
     @EventListener(ApplicationReadyEvent.class)
     @Order(2) // Run after PlatformAdminBootstrap
     public void syncKeycloakWithDatabase() {
+        if (!deleteOrphans) {
+            log.info("Keycloak orphan clean-up is off (KEYCLOAK_DELETE_ORPHANS=false): no Keycloak users are deleted at startup");
+            return;
+        }
         log.info("=".repeat(80));
         log.info("Starting Keycloak-Database synchronization check...");
         log.info("=".repeat(80));

@@ -43,9 +43,10 @@ public enum AuditLogCategory {
     FACILITY_UPDATE("Facility Update", "bg-indigo-100 text-indigo-700"),
 
     // Student & Enrollment
-    STUDENT_ENROLLMENT("Student Enrollment", "bg-green-100 text-green-700"),
-    STUDENT_TRANSFER("Student Transfer", "bg-yellow-100 text-yellow-700"),
-    STUDENT_WITHDRAWAL("Student Withdrawal", "bg-red-100 text-red-700"),
+    STUDENT_ENROLLMENT("Learner Enrollment", "bg-green-100 text-green-700"),
+    ATTENDANCE("Attendance", "bg-emerald-100 text-emerald-700"),
+    STUDENT_TRANSFER("Learner Transfer", "bg-yellow-100 text-yellow-700"),
+    STUDENT_WITHDRAWAL("Learner Withdrawal", "bg-red-100 text-red-700"),
 
     // Admissions
     ADMISSION_DECISION("Admission Decision", "bg-teal-100 text-teal-700"),

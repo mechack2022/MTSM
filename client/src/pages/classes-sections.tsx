@@ -253,7 +253,7 @@ export default function ClassesSectionsPage() {
             <div className="flex flex-col">
               <div className="flex items-center gap-2 text-sm text-gray-600 mb-2">
                 <button onClick={() => navigate('/student-directory')} className="hover:text-blue-600 transition-colors">
-                  Student Management
+                  Learner Management
                 </button>
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
@@ -321,7 +321,7 @@ export default function ClassesSectionsPage() {
                 <div>
                   <span className="text-xs font-bold uppercase text-green-600 tracking-wider">Compliance Benchmark</span>
                   <div className="text-4xl font-bold text-gray-900 mt-2">29.8</div>
-                  <span className="text-lg font-semibold text-gray-900 mt-1 block">Students / Arm</span>
+                  <span className="text-lg font-semibold text-gray-900 mt-1 block">Learners / Arm</span>
                 </div>
                 <div className="w-11 h-11 rounded-lg bg-green-100 flex items-center justify-center text-green-600">
                   <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -658,7 +658,7 @@ export default function ClassesSectionsPage() {
                     <div className="flex flex-col">
                       <span className="text-lg font-semibold text-gray-900">Unassigned Queue</span>
                       <span className="text-xs font-bold uppercase text-orange-600 tracking-wider">
-                        6 Fresh Intake Students
+                        6 Fresh Intake Learners
                       </span>
                     </div>
                   </div>
@@ -738,7 +738,7 @@ export default function ClassesSectionsPage() {
           {/* Bottom Navigation Bar */}
           <section className="mt-8 bg-white rounded-xl p-6 shadow-sm border border-gray-200 flex flex-col lg:flex-row items-center justify-between gap-6">
             <div className="flex flex-wrap items-center gap-4">
-              <span className="text-xs font-bold uppercase text-gray-500 tracking-wider">Student Management Modules:</span>
+              <span className="text-xs font-bold uppercase text-gray-500 tracking-wider">Learner Management Modules:</span>
               <div className="flex flex-wrap items-center gap-2">
                 <button onClick={() => navigate('/student-directory')} className="px-3 py-1 rounded bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm transition-colors">
                   Directory

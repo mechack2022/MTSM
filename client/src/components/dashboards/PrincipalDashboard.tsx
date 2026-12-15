@@ -41,7 +41,7 @@ export default function PrincipalDashboard() {
                 Welcome, Principal Okafor
               </h1>
               <p className="text-sm text-on-surface-variant leading-relaxed">
-                Overseeing Junior Secondary (JSS) &amp; Senior Secondary (SSS) — 460 Students, 22 Specialist Faculty, WAEC &amp; BECE Examination Centers.
+                Overseeing Junior Secondary (JSS) &amp; Senior Secondary (SSS) — 460 Learners, 22 Specialist Faculty, WAEC &amp; BECE Examination Centers.
               </p>
               {/* Authority Track Badges */}
               <div className="flex flex-wrap items-center gap-2 pt-1">

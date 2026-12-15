@@ -78,7 +78,7 @@ export default function TenantAdminDashboard() {
             <h3 className="text-4xl font-bold text-gray-900">
               {isLoading ? '...' : totalStudents.toLocaleString()}
             </h3>
-            <span className="text-gray-500 text-sm">Students</span>
+            <span className="text-gray-500 text-sm">Learners</span>
           </div>
           <div className="flex items-center gap-3 text-xs text-gray-600 mt-3">
             <div>
@@ -389,7 +389,7 @@ export default function TenantAdminDashboard() {
                 </div>
                 <p className="text-xs text-gray-600">Lagos & FCT Annual Report</p>
                 <p className="text-xs text-gray-900 font-medium mt-1">Campus</p>
-                <p className="text-xs text-gray-600">IVERS Academic: student records and campus passporting, state & Campus Transport logs</p>
+                <p className="text-xs text-gray-600">IVERS Academic: learner records and campus passporting, state & Campus Transport logs</p>
                 <div className="mt-2">
                   <span className="text-xs text-green-600 font-medium">92% Ready</span>
                   <div className="w-full bg-gray-200 rounded-full h-1 mt-1">

@@ -144,7 +144,7 @@ public class AdmissionApplicationService {
      */
     public AdmissionApplication updateDetails(UUID id, UUID schoolId, AdmissionRequests.UpdateApplicant r, Actor actor) {
         AdmissionApplication a = get(id, schoolId);
-        if (a.getStatus() == Status.ENROLLED) throw new BusinessException("This applicant is enrolled. Change the details on the student record instead.");
+        if (a.getStatus() == Status.ENROLLED) throw new BusinessException("This applicant is enrolled. Change the details on the learner record instead.");
         if (a.isClosed()) throw new BusinessException("This application is closed, so its details can no longer be changed.");
 
         String level = AdmissionLevels.canonical(r.section(), r.level());
@@ -538,7 +538,7 @@ public class AdmissionApplicationService {
     public void markEnrolled(AdmissionApplication a, UUID studentId, String admissionNumber, Actor actor) {
         a.setStatus(Status.ENROLLED);
         a.setStudentId(studentId);
-        journal.event(a, "how_to_reg", "Enrolment confirmed as " + admissionNumber + ". Student record and guardian account created.", actor);
+        journal.event(a, "how_to_reg", "Enrolment confirmed as " + admissionNumber + ". Learner record and guardian account created.", actor);
         audit.application(a, AuditLogCategory.ADMISSION_DECISION, "Enrolment confirmed",
                 a.getRef() + " enrolled into " + a.getLevel() + " as " + admissionNumber, AdmissionAudit.By.of(actor));
         repository.save(a);

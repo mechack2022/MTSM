@@ -563,7 +563,7 @@ export default function TenantDeployedPage() {
                       </div>
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-1">
-                          <h4 className="font-bold text-gray-700">Biometric Turnstiles & Student Admissions Intake</h4>
+                          <h4 className="font-bold text-gray-700">Biometric Turnstiles & Learner Admissions Intake</h4>
                           <span className="px-2 py-0.5 bg-purple-100 text-purple-700 text-xs font-bold rounded">HARDWARE READY</span>
                         </div>
                         <p className="text-sm text-gray-600">Local edge synchronizers are ready to pair with optical turnstiles at Victoria Island, Lekki, and Ikeja gates.</p>

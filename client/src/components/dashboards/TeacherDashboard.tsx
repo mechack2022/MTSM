@@ -218,7 +218,7 @@ export default function TeacherDashboard() {
                 <div className="flex flex-col">
                   <div className="flex items-center gap-2">
                     <span className="text-lg font-bold text-on-surface">SSS 2 Gold</span>
-                    <span className="text-xs text-on-surface-variant">· 25 Students Enrolled</span>
+                    <span className="text-xs text-on-surface-variant">· 25 Learners Enrolled</span>
                   </div>
                   <p className="text-sm text-on-surface-variant mt-0.5">
                     Physics Practicals: Ohms Law, Electric Current &amp; Resistor Networks
@@ -373,7 +373,7 @@ export default function TeacherDashboard() {
               <div className="flex items-center justify-between">
                 <div className="flex flex-col">
                   <span className="text-lg font-bold text-on-surface">SSS 2 Gold · Physics</span>
-                  <span className="text-xs text-on-surface-variant">25 Students · Term 1 Continuous Assessment</span>
+                  <span className="text-xs text-on-surface-variant">25 Learners · Term 1 Continuous Assessment</span>
                 </div>
                 <span className="px-2 py-0.5 rounded bg-surface-container text-on-surface-variant text-[11px] font-bold tracking-wide">WAEC Stream</span>
               </div>
@@ -418,7 +418,7 @@ export default function TeacherDashboard() {
               <div className="flex items-center justify-between">
                 <div className="flex flex-col">
                   <span className="text-lg font-bold text-on-surface">SSS 3 Platinum · Physics</span>
-                  <span className="text-xs text-on-surface-variant">28 Students · WAEC Mock Practical Assessment</span>
+                  <span className="text-xs text-on-surface-variant">28 Learners · WAEC Mock Practical Assessment</span>
                 </div>
                 <span className="px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed-variant text-[11px] font-bold tracking-wide">Priority</span>
               </div>

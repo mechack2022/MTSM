@@ -76,7 +76,7 @@ export default function AdmissionsEnrollmentPage() {
   return (
     <AdmissionsShell
       title="Admissions & Enrollment"
-      subtitle="Applicants move through the admission pipeline set by your trust. They become students only when the School Admin confirms enrolment."
+      subtitle="Applicants move through the admission pipeline set by your trust. They become learners only when the School Admin confirms enrolment."
       crumbs={[{ label: 'Admissions' }, { label: 'Applicant pipeline' }]}
       actions={
         <>

@@ -572,7 +572,7 @@ export default function UpdateTenantPage() {
 
                   {/* Student Quota */}
                   <div className="flex flex-col gap-2">
-                    <label className="text-xs font-semibold text-gray-700" htmlFor="studentQuota">Student Quota</label>
+                    <label className="text-xs font-semibold text-gray-700" htmlFor="studentQuota">Learner Quota</label>
                     <input
                       className="w-full px-4 py-2.5 rounded-lg bg-gray-100 text-gray-900 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                       id="studentQuota"

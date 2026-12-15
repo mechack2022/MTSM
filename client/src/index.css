@@ -86,3 +86,39 @@
 .animate-slideIn {
   animation: slideIn 0.3s ease-in-out;
 }
+
+/* ============================================================================
+   ATTENDANCE - small, purposeful motion (off for "reduce motion")
+   ============================================================================ */
+
+@keyframes attRise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes attGrow {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+@keyframes attPop {
+  0% { transform: scale(0.85); }
+  60% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+@keyframes attSlideDown {
+  from { opacity: 0; transform: translateY(-4px); max-height: 0; }
+  to { opacity: 1; transform: translateY(0); max-height: 80px; }
+}
+@keyframes attBreathe {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.85); }
+}
+
+.att-rise { animation: attRise 0.42s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: var(--d, 0ms); }
+.att-grow { transform-origin: bottom; animation: attGrow 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: var(--d, 0ms); }
+.att-pop { animation: attPop 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
+.att-slide { animation: attSlideDown 0.22s ease-out both; overflow: hidden; }
+.att-breathe { animation: attBreathe 1.8s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .att-rise, .att-grow, .att-pop, .att-slide, .att-breathe { animation: none !important; }
+}

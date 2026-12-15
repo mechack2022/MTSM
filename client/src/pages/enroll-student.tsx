@@ -335,7 +335,7 @@ export default function EnrollStudentPage() {
           )}
           {/* Breadcrumb */}
           <div className="flex items-center gap-2 text-sm text-gray-600 mb-2">
-            <span className="hover:text-blue-600 cursor-pointer transition-colors">Student Management</span>
+            <span className="hover:text-blue-600 cursor-pointer transition-colors">Learner Management</span>
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
             </svg>
@@ -348,14 +348,14 @@ export default function EnrollStudentPage() {
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
             </svg>
-            <span className="text-blue-600 font-semibold">Enroll New Student</span>
+            <span className="text-blue-600 font-semibold">Enroll New Learner</span>
           </div>
 
           {/* Page Header */}
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
             <div>
               <div className="flex flex-wrap items-center gap-2 mb-2">
-                <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Enroll New Student</h1>
+                <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Enroll New Learner</h1>
                 <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-blue-100 text-blue-700 text-xs font-bold uppercase">
                   <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -859,7 +859,7 @@ export default function EnrollStudentPage() {
                   <div className="relative group mb-4">
                     <div className="w-40 h-44 rounded-2xl overflow-hidden shadow-md bg-gray-100 flex items-center justify-center">
                       {photoPreview ? (
-                        <img src={photoPreview} alt="Student" className="w-full h-full object-cover" />
+                        <img src={photoPreview} alt="Learner" className="w-full h-full object-cover" />
                       ) : (
                         <svg className="w-16 h-16 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
@@ -1301,7 +1301,7 @@ export default function EnrollStudentPage() {
                 <label className="p-4 rounded-xl bg-gray-50 hover:bg-gray-100 cursor-pointer flex items-start gap-3">
                   <input type="checkbox" defaultChecked className="mt-1 w-4 h-4 rounded text-blue-600 accent-blue-600" />
                   <div>
-                    <p className="font-semibold text-gray-900">Generate Smart Student ID Card &amp; Admission Dossier</p>
+                    <p className="font-semibold text-gray-900">Generate Smart Learner ID Card &amp; Admission Dossier</p>
                     <p className="text-sm text-gray-600">Generates printable PVC card file with NFC chip key, QR code, and barcode.</p>
                   </div>
                 </label>
@@ -1335,7 +1335,7 @@ export default function EnrollStudentPage() {
                   disabled={submitting}
                   className="px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-md hover:shadow-lg transition-all flex items-center gap-2 disabled:opacity-60 disabled:cursor-wait"
                 >
-                  <span>{uploadPhoto.isPending ? 'Uploading photo…' : enrollStudent.isPending ? 'Enrolling…' : 'Enroll & Generate Student Profile'}</span>
+                  <span>{uploadPhoto.isPending ? 'Uploading photo…' : enrollStudent.isPending ? 'Enrolling…' : 'Enroll & Generate Learner Profile'}</span>
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
                   </svg>

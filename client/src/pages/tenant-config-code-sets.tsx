@@ -80,7 +80,7 @@ const CATEGORIES: Category[] = [
   {
     id: 'operations',
     title: 'Campus Operations & Logistics',
-    subtitle: 'Boarding protocols, residential allocation tags, and student administrative paperwork',
+    subtitle: 'Boarding protocols, residential allocation tags, and learner administrative paperwork',
     icon: 'commute',
     iconClass: 'bg-blue-100 text-blue-700',
     badgeClass: 'text-blue-700',
@@ -88,7 +88,7 @@ const CATEGORIES: Category[] = [
   {
     id: 'pastoral',
     title: 'Pastoral Care & Discipline Taxonomy',
-    subtitle: 'Behavioral standards, corrective measures, merits, and student pastoral dossiers',
+    subtitle: 'Behavioral standards, corrective measures, merits, and learner pastoral dossiers',
     icon: 'balance',
     iconClass: 'bg-amber-100 text-amber-700',
     badgeClass: 'text-amber-700',
@@ -103,7 +103,7 @@ const CODE_SETS: CodeSetCard[] = [
     group: 'SPORTS_HOUSE',
     title: 'Sports Houses',
     description:
-      'Inter-house sports teams, athletic houses, house colors, and student house allocations across all campuses.',
+      'Inter-house sports teams, athletic houses, house colors, and learner house allocations across all campuses.',
     icon: 'emoji_events',
     iconClass: 'bg-blue-100 text-blue-700',
     countLabel: '4 Houses Active',

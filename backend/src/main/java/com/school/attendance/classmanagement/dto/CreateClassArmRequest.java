@@ -25,7 +25,7 @@ public class CreateClassArmRequest {
 
     @NotNull(message = "Capacity is required")
     @Min(value = 1, message = "Capacity must be at least 1")
-    @Max(value = 30, message = "Capacity cannot exceed 30 students")
+    @Max(value = 30, message = "Capacity cannot exceed 30 learners")
     private Integer capacity;
 
     private UUID leadCaregiverId; // Optional - can be assigned later

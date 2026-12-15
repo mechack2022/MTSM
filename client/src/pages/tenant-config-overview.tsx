@@ -139,7 +139,7 @@ const MODULES: ConfigModule[] = [
     iconCls: 'bg-amber-50 text-amber-700',
     progress: 30,
     summary:
-      'Trust official seal uploaded ✓ | Terminal report card broadsheet, smart RFID student ID cards, and graduation certificates pending template configuration and principal sign-off.',
+      'Trust official seal uploaded ✓ | Terminal report card broadsheet, smart RFID learner ID cards, and graduation certificates pending template configuration and principal sign-off.',
     chips: [
       { label: 'Official Seal Verified', icon: 'check', tone: 'success' },
       { label: 'Broadsheet Draft', icon: 'hourglass_empty', tone: 'warning' },

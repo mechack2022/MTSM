@@ -145,14 +145,14 @@ export const SIDEBAR_MENU: MenuItem[] = [
   // ========== STUDENT MANAGEMENT ==========
   {
     id: 'student-management',
-    label: 'Student Management',
+    label: 'Learner Management',
     icon: 'students',
     collapsible: true,
     accessScopes: ['ASSIGNED_SCHOOLS'],
     children: [
       {
         id: 'student-directory',
-        label: 'Student Directory / Profiles',
+        label: 'Learner Directory / Profiles',
         icon: 'students',
         path: '/student-directory',
       },
@@ -198,7 +198,7 @@ export const SIDEBAR_MENU: MenuItem[] = [
   // ========== STUDENT DIRECTORY (Tenant Admin) ==========
   {
     id: 'student-directory-tenant',
-    label: 'Student Directory',
+    label: 'Learner Directory',
     icon: 'students',
     path: '/tenant-admin/student-directory',
     accessScopes: ['TENANT'],

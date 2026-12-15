@@ -183,7 +183,7 @@ export default function StudentProfilePage() {
           <div className="bg-white rounded-xl shadow-sm p-8 text-center space-y-3">
             <p className="text-gray-900 font-semibold">{(error as any)?.message || 'Learner not found.'}</p>
             <button onClick={() => navigate('/student-directory')} className="px-4 py-2 rounded-lg bg-blue-600 text-white font-medium">
-              Back to Student Directory
+              Back to Learner Directory
             </button>
           </div>
         </div>
@@ -219,7 +219,7 @@ export default function StudentProfilePage() {
             {/* Breadcrumb */}
             <div className="flex items-center gap-2 text-gray-600 text-sm">
               <button onClick={() => navigate('/student-directory')} className="hover:text-blue-600">
-                Student Directory
+                Learner Directory
               </button>
               <span>›</span>
               <span className="text-blue-600 font-semibold">{formatPersonName(s.fullName)}</span>

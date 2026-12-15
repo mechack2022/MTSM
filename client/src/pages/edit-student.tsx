@@ -232,7 +232,7 @@ function EditForm({ student }: { student: Student }) {
           <form onSubmit={submit} className="max-w-[1100px] mx-auto space-y-6 pb-12">
             <div className="flex items-center gap-2 text-gray-600 text-sm">
               <button type="button" onClick={() => navigate('/student-directory')} className="hover:text-blue-600">
-                Student Directory
+                Learner Directory
               </button>
               <span>›</span>
               <button type="button" onClick={() => navigate(`/students/${student.id}`)} className="hover:text-blue-600">

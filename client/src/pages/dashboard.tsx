@@ -284,7 +284,7 @@ export default function DashboardPage() {
                   </a>
                   <a className="flex items-center gap-3 px-4 py-2.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm transition-colors" href="#">
                     <span className="material-symbols-outlined text-[20px]">group</span>
-                    <span>Student Records</span>
+                    <span>Learner Records</span>
                   </a>
                   <a className="flex items-center gap-3 px-4 py-2.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm transition-colors" href="#">
                     <span className="material-symbols-outlined text-[20px]">summarize</span>

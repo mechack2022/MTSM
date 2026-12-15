@@ -318,7 +318,7 @@ export type ExemptionKind = 'TRANSFER' | 'SIBLING' | 'STAFF_CHILD' | 'OTHER'
 
 export const EXEMPTION_KINDS: { id: ExemptionKind; label: string; hint: string }[] = [
   { id: 'TRANSFER', label: 'Transfer with previous results', hint: 'Coming from another school with report cards for this class.' },
-  { id: 'SIBLING', label: 'Sibling of a current student', hint: 'A brother or sister is already in the school.' },
+  { id: 'SIBLING', label: 'Sibling of a current learner', hint: 'A brother or sister is already in the school.' },
   { id: 'STAFF_CHILD', label: 'Child of a staff member', hint: 'Parent or guardian works at the school.' },
   { id: 'OTHER', label: 'Other reason', hint: 'Explain in the reason below.' },
 ]

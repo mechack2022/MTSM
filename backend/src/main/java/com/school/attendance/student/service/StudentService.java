@@ -296,14 +296,14 @@ public class StudentService {
     @Transactional(readOnly = true)
     public StudentResponse get(UUID id, UUID schoolId) {
         Student s = studentRepository.findByIdAndSchoolIdAndDeletedAtIsNull(id, schoolId)
-                .orElseThrow(() -> new ResourceNotFoundException("Student not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Learner not found with id: " + id));
         return toResponse(s);
     }
 
     @Transactional(readOnly = true)
     public List<StudentHistoryResponse> history(UUID id, UUID schoolId) {
         studentRepository.findByIdAndSchoolIdAndDeletedAtIsNull(id, schoolId)
-                .orElseThrow(() -> new ResourceNotFoundException("Student not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Learner not found with id: " + id));
         return historyRepository.findByStudentIdOrderByCreatedAtDesc(id).stream().map(StudentHistoryResponse::of).toList();
     }
 
@@ -683,7 +683,7 @@ public class StudentService {
 
     private Student lockStudent(UUID id, UUID schoolId) {
         return studentRepository.findForUpdate(id, schoolId)
-                .orElseThrow(() -> new ResourceNotFoundException("Student not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Learner not found with id: " + id));
     }
 
     private static void requireActive(Student s, String action) {

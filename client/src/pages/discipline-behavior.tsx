@@ -158,7 +158,7 @@ export default function DisciplineBehaviorPage() {
           <section className="flex flex-col xl:flex-row xl:items-end justify-between gap-6">
             <div className="flex flex-col max-w-3xl">
               <div className="flex items-center gap-2 mb-2">
-                <span className="text-xs font-bold uppercase text-blue-600 tracking-widest">Student Management</span>
+                <span className="text-xs font-bold uppercase text-blue-600 tracking-widest">Learner Management</span>
                 <span className="text-gray-400">•</span>
                 <span className="text-sm text-gray-600">6. Discipline &amp; Behavior Ledger</span>
                 <span className="text-gray-400">•</span>
@@ -168,7 +168,7 @@ export default function DisciplineBehaviorPage() {
                 </span>
               </div>
               <h1 className="text-4xl font-extrabold text-gray-900 tracking-tight">
-                Discipline, Conduct &amp; Student Guidance
+                Discipline, Conduct &amp; Learner Guidance
               </h1>
               <p className="text-gray-600 mt-2">
                 Track behavior infractions, merit points, prefect citations, guidance counseling dossiers, and parent
@@ -297,7 +297,7 @@ export default function DisciplineBehaviorPage() {
                     <span className="text-4xl font-bold text-gray-900">98.2%</span>
                     <span className="text-sm font-semibold text-green-600">Good Standing</span>
                   </div>
-                  <p className="text-sm text-gray-600 mt-1">1,402 of 1,428 students with zero citations</p>
+                  <p className="text-sm text-gray-600 mt-1">1,402 of 1,428 learners with zero citations</p>
                 </div>
               </div>
               <div className="mt-6 flex items-center justify-between text-sm bg-gray-100 px-3 py-2 rounded-lg">
@@ -359,7 +359,7 @@ export default function DisciplineBehaviorPage() {
                 </svg>
                 <input
                   type="text"
-                  placeholder="Search student, adm no, or tag..."
+                  placeholder="Search learner, adm no, or tag..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-10 pr-4 py-2 bg-gray-100 text-gray-900 placeholder:text-gray-500 rounded-lg text-sm outline-none w-56 lg:w-64 focus:bg-white focus:ring-2 focus:ring-blue-500 transition-all"
@@ -377,7 +377,7 @@ export default function DisciplineBehaviorPage() {
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
             <div className="p-6 bg-gray-50 flex flex-wrap items-center justify-between gap-4 border-b border-gray-200">
               <div className="flex items-center gap-3">
-                <span className="text-lg font-bold text-gray-900">Verified Student Conduct Feed</span>
+                <span className="text-lg font-bold text-gray-900">Verified Learner Conduct Feed</span>
                 <span className="px-3 py-1 rounded-full bg-gray-200 text-gray-700 text-xs font-bold">
                   LIVE AUDIT LOG
                 </span>
@@ -398,7 +398,7 @@ export default function DisciplineBehaviorPage() {
                 <thead>
                   <tr className="bg-gray-100 text-gray-700 text-xs font-bold uppercase tracking-wider">
                     <th className="py-4 px-6">Date &amp; Time</th>
-                    <th className="py-4 px-6">Student &amp; Adm No</th>
+                    <th className="py-4 px-6">Learner &amp; Adm No</th>
                     <th className="py-4 px-6">Arm / Tier</th>
                     <th className="py-4 px-6">Category / Type</th>
                     <th className="py-4 px-6">Narrative &amp; Citation</th>
@@ -685,8 +685,8 @@ export default function DisciplineBehaviorPage() {
                 </svg>
               </div>
               <div>
-                <span className="text-sm font-bold text-gray-900 block">Student Management Sub-Modules</span>
-                <p className="text-sm text-gray-600">Switch context without leaving the student records domain</p>
+                <span className="text-sm font-bold text-gray-900 block">Learner Management Sub-Modules</span>
+                <p className="text-sm text-gray-600">Switch context without leaving the learner records domain</p>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">

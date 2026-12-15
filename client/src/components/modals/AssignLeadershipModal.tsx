@@ -228,7 +228,7 @@ export default function AssignLeadershipModal({
                   <div className="mt-4 pt-2 flex flex-col gap-1">
                     <div className="flex items-center gap-2 text-red-600 text-xs font-medium">
                       <span className="material-symbols-outlined text-[16px]">error_outline</span>
-                      <span>Intake Paused: Mandatory for NIMC Student Sync</span>
+                      <span>Intake Paused: Mandatory for NIMC Learner Sync</span>
                     </div>
                     <p className="text-xs text-gray-600">
                       Responsible for WAEC/NECO continuous broadsheets, local stamp authority, and primary identity KYC.
@@ -473,7 +473,7 @@ export default function AssignLeadershipModal({
                       </span>
                     </div>
                     <p className="text-xs text-gray-600">
-                      Applies digital cryptographic watermark & seal to student report cards and transfer certificates.
+                      Applies digital cryptographic watermark & seal to learner report cards and transfer certificates.
                     </p>
                   </div>
                 </label>

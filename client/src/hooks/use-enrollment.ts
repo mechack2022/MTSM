@@ -108,7 +108,7 @@ export function useEnrollLearner() {
         queryKeys.enrollments.byClass(newEnrollment.classSectionId),
         context?.previousEnrollments
       )
-      toast.error('Failed to enroll student')
+      toast.error('Failed to enroll learner')
     },
 
     // Refetch on success
@@ -119,7 +119,7 @@ export function useEnrollLearner() {
       queryClient.invalidateQueries({
         queryKey: queryKeys.enrollments.byLearner(variables.learnerId),
       })
-      toast.success('Student enrolled successfully!')
+      toast.success('Learner enrolled successfully!')
     },
   })
 }
@@ -150,11 +150,11 @@ export function useWithdrawLearner() {
     onSuccess: (data) => {
       // Invalidate all enrollment queries
       queryClient.invalidateQueries({ queryKey: queryKeys.enrollments.all })
-      toast.success('Student withdrawn successfully')
+      toast.success('Learner withdrawn successfully')
     },
 
     onError: () => {
-      toast.error('Failed to withdraw student')
+      toast.error('Failed to withdraw learner')
     },
   })
 }

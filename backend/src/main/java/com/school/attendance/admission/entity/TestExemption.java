@@ -5,7 +5,7 @@ import java.util.Arrays;
 /** Why an applicant may skip the entrance test. Stored by code, so new kinds need no database change. */
 public enum TestExemption {
     TRANSFER("Transfer with previous school results"),
-    SIBLING("Sibling of a current student"),
+    SIBLING("Sibling of a current learner"),
     STAFF_CHILD("Child of a staff member"),
     OTHER("Other reason");
 

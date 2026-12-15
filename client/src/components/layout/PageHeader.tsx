@@ -8,7 +8,7 @@
 // Pages give their content `pt-16` (64px) so it starts below the bar.
 //
 //   <PageHeader />
-//   <PageHeader title="Edit Learner Profile" back={{ label: 'Student Directory', to: '/student-directory' }} />
+//   <PageHeader title="Edit Learner Profile" back={{ label: 'Learner Directory', to: '/student-directory' }} />
 // ============================================================================
 
 import { useEffect, useRef, useState } from 'react'

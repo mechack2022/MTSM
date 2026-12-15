@@ -658,7 +658,7 @@ export default function AddSchoolModal({ isOpen, onClose }: AddSchoolModalProps)
                 </div>
                 <div>
                   <h3 className="text-lg font-bold text-gray-900">Capacity Allocation</h3>
-                  <p className="text-xs text-gray-600">Student enrollment quota for this campus (deducted from trust-wide seat pool).</p>
+                  <p className="text-xs text-gray-600">Learner enrollment quota for this campus (deducted from trust-wide seat pool).</p>
                 </div>
               </div>
 
@@ -680,7 +680,7 @@ export default function AddSchoolModal({ isOpen, onClose }: AddSchoolModalProps)
                     className="w-full pl-10 pr-20 py-2.5 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
                     required
                   />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-medium">students</span>
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-medium">learners</span>
                 </div>
                 <p className="text-xs text-gray-500 mt-2 flex items-center gap-1.5">
                   <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">

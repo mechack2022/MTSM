@@ -482,7 +482,7 @@ export default function SchoolAdminDashboard() {
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex-1">
                         <h4 className="text-sm font-bold text-gray-900">Sign-Off Primary 6 End-of-Term Reports</h4>
-                        <p className="text-xs text-gray-600 mt-1">48 student reports awaiting final registrar sign-off before distribution to parents</p>
+                        <p className="text-xs text-gray-600 mt-1">48 learner reports awaiting final registrar sign-off before distribution to parents</p>
                       </div>
                       <span className="px-2.5 py-0.5 rounded-full bg-orange-600 text-white text-xs font-bold flex-shrink-0">MEDIUM</span>
                     </div>
@@ -1827,7 +1827,7 @@ export default function SchoolAdminDashboard() {
                       </div>
                       <h1 className="text-3xl font-bold text-white tracking-tight">JSS 1 – JSS 3 Operational View</h1>
                       <p className="text-sm text-purple-100 leading-relaxed">
-                        <strong className="text-white font-semibold">245 enrolled students</strong> across 9 class arms
+                        <strong className="text-white font-semibold">245 enrolled learners</strong> across 9 class arms
                         {schoolTopology.topologyType === 'all-in-one' ? ' • First Floor West Wing' : ' • Standalone Building'}
                         • Vice Principal (JSS): <strong className="text-white">Mrs. Ngozi Adekunle</strong>
                         • <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-500/20 text-green-100 text-xs font-medium">
@@ -1862,7 +1862,7 @@ export default function SchoolAdminDashboard() {
                     </div>
                     <div className="text-3xl font-bold text-gray-900 mb-1">22</div>
                     <div className="text-sm text-gray-500 mb-2">Teaching Faculty (JSS)</div>
-                    <div className="text-xs font-semibold text-gray-600">1:11 Student-Teacher Ratio</div>
+                    <div className="text-xs font-semibold text-gray-600">1:11 Learner-Teacher Ratio</div>
                   </div>
 
                   <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-200">
@@ -1910,7 +1910,7 @@ export default function SchoolAdminDashboard() {
                         <tr className="bg-gray-100 text-gray-600 text-xs uppercase tracking-wider">
                           <th className="px-6 py-3 font-semibold">Grade & Class Arm</th>
                           <th className="px-6 py-3 font-semibold">Homeroom Teacher</th>
-                          <th className="px-6 py-3 font-semibold">Students</th>
+                          <th className="px-6 py-3 font-semibold">Learners</th>
                           <th className="px-6 py-3 font-semibold">Capacity</th>
                           <th className="px-6 py-3 font-semibold">CA Status</th>
                           <th className="px-6 py-3 font-semibold text-right">Actions</th>
@@ -2350,7 +2350,7 @@ export default function SchoolAdminDashboard() {
                             <h4 className="font-semibold text-gray-900">BECE Mock Exam Scheduling</h4>
                             <span className="text-xs font-medium text-blue-600 bg-blue-100 px-2 py-0.5 rounded-full">In Progress</span>
                           </div>
-                          <p className="text-sm text-gray-600 mb-2">Schedule mock BECE examination for JSS 3 students (84 candidates)</p>
+                          <p className="text-sm text-gray-600 mb-2">Schedule mock BECE examination for JSS 3 learners (84 candidates)</p>
                           <div className="flex items-center gap-2 text-xs text-gray-500">
                             <span className="material-symbols-outlined text-xs">event</span>
                             <span>Target: Next week</span>
@@ -2480,7 +2480,7 @@ export default function SchoolAdminDashboard() {
                       </div>
                       <h1 className="text-3xl font-bold text-white tracking-tight">Senior Secondary School (SSS 1–3)</h1>
                       <p className="text-sm text-orange-100 leading-relaxed">
-                        <strong className="text-white font-semibold">215 enrolled students</strong> across departmental cohorts (Science, Arts, Commercial)
+                        <strong className="text-white font-semibold">215 enrolled learners</strong> across departmental cohorts (Science, Arts, Commercial)
                         {schoolTopology.topologyType === 'all-in-one' ? ' • Second Floor South Wing' : ' • Standalone Building'}
                         • Vice Principal (SSS): <strong className="text-white">Dr. Emeka Nwankwo</strong>
                         • <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-500/20 text-green-100 text-xs font-medium">
@@ -2515,7 +2515,7 @@ export default function SchoolAdminDashboard() {
                     </div>
                     <div className="text-3xl font-bold text-gray-900 mb-1">24</div>
                     <div className="text-sm text-gray-500 mb-2">Specialist Faculty (SSS)</div>
-                    <div className="text-xs font-semibold text-gray-600">1:9 Student-Teacher Ratio</div>
+                    <div className="text-xs font-semibold text-gray-600">1:9 Learner-Teacher Ratio</div>
                   </div>
 
                   <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-200">
@@ -2569,7 +2569,7 @@ export default function SchoolAdminDashboard() {
                               <h4 className="font-semibold text-gray-900 text-sm">WAEC Mock Results Review</h4>
                               <span className="text-xs font-medium text-red-600 bg-red-100 px-2 py-0.5 rounded-full">Urgent</span>
                             </div>
-                            <p className="text-xs text-gray-600 mb-2">Analyze mock WAEC results for SSS 3 students and identify intervention areas</p>
+                            <p className="text-xs text-gray-600 mb-2">Analyze mock WAEC results for SSS 3 learners and identify intervention areas</p>
                             <div className="flex items-center gap-2 text-xs text-gray-500">
                               <span className="material-symbols-outlined text-xs">schedule</span>
                               <span>Due: Tomorrow</span>
@@ -2589,7 +2589,7 @@ export default function SchoolAdminDashboard() {
                               <h4 className="font-semibold text-gray-900 text-sm">UTME Registration Deadline</h4>
                               <span className="text-xs font-medium text-amber-600 bg-amber-100 px-2 py-0.5 rounded-full">Pending</span>
                             </div>
-                            <p className="text-xs text-gray-600 mb-2">Complete UTME registration for SSS 3 students (68 candidates)</p>
+                            <p className="text-xs text-gray-600 mb-2">Complete UTME registration for SSS 3 learners (68 candidates)</p>
                             <div className="flex items-center gap-2 text-xs text-gray-500">
                               <span className="material-symbols-outlined text-xs">event</span>
                               <span>Deadline: Next week</span>
@@ -2648,7 +2648,7 @@ export default function SchoolAdminDashboard() {
                           <div className="pb-6 flex-1">
                             <div className="inline-block px-2 py-0.5 rounded-full bg-green-100 text-green-700 text-xs font-medium mb-2">Completed</div>
                             <h4 className="font-semibold text-gray-900 mb-1">WAEC Registration</h4>
-                            <p className="text-sm text-gray-600 mb-2">All 72 SSS 3 students registered for WAEC/WASSCE examination</p>
+                            <p className="text-sm text-gray-600 mb-2">All 72 SSS 3 learners registered for WAEC/WASSCE examination</p>
                             <p className="text-xs text-gray-500">Completed: Jan 15, 2026</p>
                           </div>
                         </div>
@@ -2860,7 +2860,7 @@ export default function SchoolAdminDashboard() {
                       </div>
                       <div>
                         <h3 className="text-lg font-semibold text-gray-900">Senior Secondary Departmental Cohorts</h3>
-                        <p className="text-xs text-gray-500">SSS 1, SSS 2, SSS 3 Student Distribution by Department</p>
+                        <p className="text-xs text-gray-500">SSS 1, SSS 2, SSS 3 Learner Distribution by Department</p>
                       </div>
                     </div>
                   </div>
@@ -2879,21 +2879,21 @@ export default function SchoolAdminDashboard() {
                         </div>
                         <div className="space-y-3">
                           <div className="flex items-center justify-between">
-                            <span className="text-sm text-gray-600">Total Students</span>
+                            <span className="text-sm text-gray-600">Total Learners</span>
                             <span className="text-2xl font-bold text-blue-600">73</span>
                           </div>
                           <div className="space-y-2">
                             <div className="flex items-center justify-between text-xs">
                               <span className="text-gray-600">Science Track</span>
-                              <span className="font-semibold text-gray-900">32 students</span>
+                              <span className="font-semibold text-gray-900">32 learners</span>
                             </div>
                             <div className="flex items-center justify-between text-xs">
                               <span className="text-gray-600">Arts Track</span>
-                              <span className="font-semibold text-gray-900">24 students</span>
+                              <span className="font-semibold text-gray-900">24 learners</span>
                             </div>
                             <div className="flex items-center justify-between text-xs">
                               <span className="text-gray-600">Commercial Track</span>
-                              <span className="font-semibold text-gray-900">17 students</span>
+                              <span className="font-semibold text-gray-900">17 learners</span>
                             </div>
                           </div>
                           <div className="pt-3 border-t border-blue-200">
@@ -2918,21 +2918,21 @@ export default function SchoolAdminDashboard() {
                         </div>
                         <div className="space-y-3">
                           <div className="flex items-center justify-between">
-                            <span className="text-sm text-gray-600">Total Students</span>
+                            <span className="text-sm text-gray-600">Total Learners</span>
                             <span className="text-2xl font-bold text-purple-600">70</span>
                           </div>
                           <div className="space-y-2">
                             <div className="flex items-center justify-between text-xs">
                               <span className="text-gray-600">Science Track</span>
-                              <span className="font-semibold text-gray-900">30 students</span>
+                              <span className="font-semibold text-gray-900">30 learners</span>
                             </div>
                             <div className="flex items-center justify-between text-xs">
                               <span className="text-gray-600">Arts Track</span>
-                              <span className="font-semibold text-gray-900">22 students</span>
+                              <span className="font-semibold text-gray-900">22 learners</span>
                             </div>
                             <div className="flex items-center justify-between text-xs">
                               <span className="text-gray-600">Commercial Track</span>
-                              <span className="font-semibold text-gray-900">18 students</span>
+                              <span className="font-semibold text-gray-900">18 learners</span>
                             </div>
                           </div>
                           <div className="pt-3 border-t border-purple-200">
@@ -2963,15 +2963,15 @@ export default function SchoolAdminDashboard() {
                           <div className="space-y-2">
                             <div className="flex items-center justify-between text-xs">
                               <span className="text-gray-600">Science Track</span>
-                              <span className="font-semibold text-gray-900">31 students</span>
+                              <span className="font-semibold text-gray-900">31 learners</span>
                             </div>
                             <div className="flex items-center justify-between text-xs">
                               <span className="text-gray-600">Arts Track</span>
-                              <span className="font-semibold text-gray-900">23 students</span>
+                              <span className="font-semibold text-gray-900">23 learners</span>
                             </div>
                             <div className="flex items-center justify-between text-xs">
                               <span className="text-gray-600">Commercial Track</span>
-                              <span className="font-semibold text-gray-900">18 students</span>
+                              <span className="font-semibold text-gray-900">18 learners</span>
                             </div>
                           </div>
                           <div className="pt-3 border-t border-orange-200">

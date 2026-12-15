@@ -80,6 +80,7 @@ import StudentProfilePage from '@/pages/student-profile'
 import EditStudentPage from '@/pages/edit-student'
 import AcademicRecordsGradesPage from '@/pages/academic-records-grades'
 import StudentAttendancePage from '@/pages/student-attendance'
+import AttendanceRegisterPage from '@/pages/attendance-register'
 import ClassesSectionsPage from '@/pages/classes-sections'
 import DocumentsIdsPage from '@/pages/documents-ids'
 import DisciplineBehaviorPage from '@/pages/discipline-behavior'
@@ -680,6 +681,14 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <StudentAttendancePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/student-attendance/register/:armId"
+        element={
+          <ProtectedRoute>
+            <AttendanceRegisterPage />
           </ProtectedRoute>
         }
       />

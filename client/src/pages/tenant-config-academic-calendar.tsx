@@ -1046,7 +1046,7 @@ function ArchivedSessionCard({
       {a && (
         <div className="bg-slate-50 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-6 flex-wrap">
-            <Snapshot label="Enrolled Batch" value={`${a.enrolled.toLocaleString()} Students`} />
+            <Snapshot label="Enrolled Batch" value={`${a.enrolled.toLocaleString()} Learners`} />
             <Snapshot
               label="Pass Rate"
               value={a.passRate ? `${a.passRate}% Promotion` : 'Pending'}

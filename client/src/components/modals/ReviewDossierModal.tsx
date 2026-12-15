@@ -175,7 +175,7 @@ export default function ReviewDossierModal({ isOpen, onClose, staffName, staffId
               <div className="p-4 rounded-xl bg-white shadow-sm border border-gray-200">
                 <p className="text-sm font-bold text-gray-900">Homeroom Teacher · Primary 3</p>
                 <p className="text-xs text-gray-600">Greenfield International School, Lagos · 2019 - 2024</p>
-                <p className="text-xs text-gray-700 mt-2">Managed homeroom class of 26 students, taught integrated curriculum</p>
+                <p className="text-xs text-gray-700 mt-2">Managed homeroom class of 26 learners, taught integrated curriculum</p>
               </div>
 
               <div className="p-4 rounded-xl bg-white shadow-sm border border-gray-200">

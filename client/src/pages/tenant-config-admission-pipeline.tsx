@@ -279,7 +279,7 @@ export default function TenantConfigAdmissionPipelinePage() {
                   </div>
                   <div>
                     <p className="font-semibold text-sm text-slate-900">Enrolled</p>
-                    <p className="text-xs text-slate-500">Final state. The student record and guardian portal account are created here.</p>
+                    <p className="text-xs text-slate-500">Final state. The learner record and guardian portal account are created here.</p>
                   </div>
                 </li>
               </ul>

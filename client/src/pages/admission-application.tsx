@@ -175,7 +175,7 @@ export default function AdmissionApplicationPage() {
           {a.status === 'ENROLLED' && a.studentId && (
             <button type="button" className={btn.primary} onClick={() => navigate(`/students/${a.studentId}`)}>
               <Icon name="badge" className="text-[18px]" />
-              Open student profile
+              Open learner profile
             </button>
           )}
         </>
@@ -657,8 +657,8 @@ function StageAction({
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div className="text-slate-700 max-w-xl">
             <p>
-              Ready to enrol. Confirming opens the Enroll Student form filled in from this application; there you choose the class arm and complete the remaining details.
-              Saving it creates the student record, admission number and the guardian's portal account.
+              Ready to enrol. Confirming opens the Enroll Learner form filled in from this application; there you choose the class arm and complete the remaining details.
+              Saving it creates the learner record, admission number and the guardian's portal account.
             </p>
             {!canConfirm && <p className="text-xs text-amber-700 mt-2">Only the School Admin can confirm enrolment.</p>}
           </div>

@@ -118,7 +118,7 @@ export default function AdmissionNewPage() {
   return (
     <AdmissionsShell
       title="Register applicant"
-      subtitle="A short application. No student record or guardian account is created yet; that happens only when the School Admin confirms enrolment."
+      subtitle="A short application. No learner record or guardian account is created yet; that happens only when the School Admin confirms enrolment."
       crumbs={[{ label: 'Admissions', to: '/admissions-enrollment' }, { label: 'Register applicant' }]}
     >
       {isLoading ? (

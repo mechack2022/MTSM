@@ -74,6 +74,7 @@ import QuestionBankPage from '@/pages/question-bank'
 import TenantConfigAdmissionPipelinePage from '@/pages/tenant-config-admission-pipeline'
 import ExamPortalPage from '@/pages/exam-portal'
 import AdmissionOfferPage from '@/pages/admission-offer'
+import { AdmissionLetterPrintPage, ExamSlipPrintPage, PaperSlipsPrintPage } from '@/pages/admission-print'
 import EnrollStudentPage from '@/pages/enroll-student'
 import StudentProfilePage from '@/pages/student-profile'
 import EditStudentPage from '@/pages/edit-student'
@@ -561,6 +562,30 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <AdmissionApplicationPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admissions/applications/:id/print/letter"
+        element={
+          <ProtectedRoute>
+            <AdmissionLetterPrintPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admissions/applications/:id/print/slip"
+        element={
+          <ProtectedRoute>
+            <ExamSlipPrintPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admissions/tests/:id/print/slips"
+        element={
+          <ProtectedRoute>
+            <PaperSlipsPrintPage />
           </ProtectedRoute>
         }
       />

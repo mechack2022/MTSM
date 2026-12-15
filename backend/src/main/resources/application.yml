@@ -215,6 +215,11 @@ springdoc:
 # APPLICATION-SPECIFIC CONFIGURATION
 # =============================================================================
 app:
+  admissions:
+    # Hourly: remind guardians 2 days before an offer runs out, and mark unanswered offers lapsed.
+    offer-job:
+      enabled: ${ADMISSIONS_OFFER_JOB_ENABLED:true}
+      cron: "0 5 * * * *"
   keycloak:
     # Delete Keycloak users missing from the database at startup. Never true in production.
     delete-orphans: ${KEYCLOAK_DELETE_ORPHANS:false}

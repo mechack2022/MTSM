@@ -65,6 +65,7 @@ import {
   type TestSection,
 } from '@/lib/admissions/meta'
 import { formatPersonName } from '@/lib/format-name'
+import { RescheduleDialog, type RescheduleMode } from '@/components/admissions/TestDialogs'
 
 type Tab = 'setup' | 'subjects' | 'candidates' | 'marking' | 'results'
 
@@ -299,7 +300,7 @@ export default function EntranceTestDetailPage() {
       {tab === 'subjects' && (
         <SubjectsTab paper={paper} input={draftInput} questions={questions} onChange={(sections) => setDraftInput({ ...draftInput, sections })} locked={locked} />
       )}
-      {tab === 'candidates' && <CandidatesTab paper={paper} candidates={candidates} canManage={perms.canManage} />}
+      {tab === 'candidates' && <CandidatesTab paper={paper} candidates={candidates} canManage={perms.canManage} canAdmin={perms.canPublishResults} />}
       {tab === 'marking' && <MarkingTab paper={paper} candidates={candidates} canMark={perms.canMark && paper.status === 'CLOSED'} />}
       {tab === 'results' && <ResultsTab paper={paper} candidates={candidates} unmarked={unmarked} onOpen={(appId) => navigate(`/admissions/applications/${appId}`)} />}
 
@@ -742,7 +743,7 @@ function PickQuestions({
 // Candidates
 // ----------------------------------------------------------------------------
 
-function CandidatesTab({ paper, candidates, canManage }: { paper: TestPaper; candidates: Candidate[]; canManage: boolean }) {
+function CandidatesTab({ paper, candidates, canManage, canAdmin }: { paper: TestPaper; candidates: Candidate[]; canManage: boolean; canAdmin: boolean }) {
   const navigate = useNavigate()
   const canAdd = canManage && paper.status === 'PUBLISHED'
   const { data: eligible = [] } = useEligible(paper.id, canAdd)
@@ -750,7 +751,10 @@ function CandidatesTab({ paper, candidates, canManage }: { paper: TestPaper; can
   const resend = useResendSlip(paper.id)
   const [adding, setAdding] = useState(false)
   const [reveal, setReveal] = useState<Record<string, boolean>>({})
+  const [moving, setMoving] = useState<{ c: Candidate; mode: RescheduleMode } | null>(null)
   const pager = usePagination(candidates, { pageSize: 20 })
+  const open = paper.status !== 'RESULTS_PUBLISHED'
+  const slips = candidates.some((c) => c.sitting.status === 'SCHEDULED' || c.sitting.status === 'IN_PROGRESS')
 
   const statusText = (c: Candidate) => {
     const s = c.sitting
@@ -772,12 +776,20 @@ function CandidatesTab({ paper, candidates, canManage }: { paper: TestPaper; can
         title="Candidates"
         subtitle={paper.status === 'DRAFT' ? 'Schedule the paper first, then add candidates.' : 'Each candidate gets a candidate number and one-time access code by email.'}
         right={
-          canAdd && (
-            <button type="button" className={btn.primary} onClick={() => setAdding(true)} disabled={eligible.length === 0}>
-              <Icon name="group_add" className="text-[18px]" />
-              Add candidates {eligible.length > 0 && `(${eligible.length} waiting)`}
-            </button>
-          )
+          <div className="flex items-center gap-2">
+            {slips && (
+              <button type="button" className={btn.ghost} title="Opens every candidate's exam slip, one per page" onClick={() => window.open(`/admissions/tests/${paper.id}/print/slips`, '_blank')}>
+                <Icon name="print" className="text-[18px]" />
+                Print slips
+              </button>
+            )}
+            {canAdd && (
+              <button type="button" className={btn.primary} onClick={() => setAdding(true)} disabled={eligible.length === 0}>
+                <Icon name="group_add" className="text-[18px]" />
+                Add candidates {eligible.length > 0 && `(${eligible.length} waiting)`}
+              </button>
+            )}
+          </div>
         }
       />
       {candidates.length === 0 ? (
@@ -806,7 +818,14 @@ function CandidatesTab({ paper, candidates, canManage }: { paper: TestPaper; can
                     <button type="button" className="font-semibold text-slate-900 hover:text-blue-700" onClick={() => navigate(`/admissions/applications/${c.applicationId}`)}>
                       {fullName(c)}
                     </button>
-                    <p className="text-xs text-slate-500">{c.ref}</p>
+                    <p className="text-xs text-slate-500">
+                      {c.ref}
+                      {c.sitting.previousAttempts.length > 0 && (
+                        <span className="ml-1.5 text-amber-700" title={c.sitting.previousAttempts.map((p) => `${p.paperName}: ${p.reason}`).join('\n')}>
+                          · {c.sitting.previousAttempts[c.sitting.previousAttempts.length - 1].kind === 'RESIT' ? 'resit' : 'new date'}
+                        </span>
+                      )}
+                    </p>
                   </td>
                   <td className="px-5 py-3 font-mono">{c.sitting.candidateNo}</td>
                   {paper.mode === 'CBT' && (
@@ -858,6 +877,16 @@ function CandidatesTab({ paper, candidates, canManage }: { paper: TestPaper; can
                         Mark absent
                       </button>
                     )}
+                    {canManage && open && (c.sitting.status === 'SCHEDULED' || c.sitting.status === 'ABSENT') && (
+                      <button type="button" className={btn.ghost} title="Move to another scheduled paper" onClick={() => setMoving({ c, mode: 'reschedule' })}>
+                        New date
+                      </button>
+                    )}
+                    {canAdmin && open && c.sitting.status === 'SUBMITTED' && (
+                      <button type="button" className={btn.ghost} title="School Admin: for a power or network failure" onClick={() => setMoving({ c, mode: 'resit' })}>
+                        Allow resit
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -867,6 +896,14 @@ function CandidatesTab({ paper, candidates, canManage }: { paper: TestPaper; can
       )}
       <TablePager pager={pager} noun="candidates" />
       {adding && <AddCandidates paper={paper} eligible={eligible} onClose={() => setAdding(false)} />}
+      {moving && (
+        <RescheduleDialog
+          a={{ id: moving.c.applicationId, firstName: moving.c.firstName, lastName: moving.c.lastName, intakeId: paper.intakeId, section: paper.section, level: paper.level }}
+          fromPaperId={paper.id}
+          mode={moving.mode}
+          onClose={() => setMoving(null)}
+        />
+      )}
     </Card>
   )
 }

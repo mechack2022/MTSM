@@ -34,7 +34,11 @@ public final class AdmissionRequests {
             @NotEmpty(message = "Pick at least one tier") List<SchoolSection> sections,
             @NotNull(message = "Opening date is required") LocalDate opensOn,
             @NotNull(message = "Closing date is required") LocalDate closesOn,
-            @NotNull(message = "Status is required") AdmissionIntake.Status status) {}
+            @NotNull(message = "Status is required") AdmissionIntake.Status status,
+            /** Seats per class, e.g. {"JSS 1": 120}. A class left out has no limit. */
+            java.util.Map<String, @Min(value = 0, message = "Seats cannot be negative") @Max(value = 5000, message = "Seats cannot be more than 5000") Integer> seats,
+            /** Offer freed seats to the top of the waiting list automatically. */
+            Boolean autoOffer) {}
 
     // ---- Question bank --------------------------------------------------------
 
@@ -75,6 +79,18 @@ public final class AdmissionRequests {
             @NotNull @Valid Guardian guardian,
             @NotNull Documents documents) {}
 
+    /** Correct an applicant's details after registering. The intake and the documents are not changed here. */
+    public record UpdateApplicant(
+            @NotNull(message = "Tier is required") SchoolSection section,
+            @NotBlank(message = "Class is required") @Size(max = 40) String level,
+            @NotBlank(message = "First name is required") @Size(max = 100) String firstName,
+            @NotBlank(message = "Last name is required") @Size(max = 100) String lastName,
+            @NotNull(message = "Date of birth is required") @Past(message = "Date of birth must be in the past") LocalDate dateOfBirth,
+            @NotBlank(message = "Gender is required") String gender,
+            @Size(max = 200) String priorSchool,
+            @NotBlank(message = "Admission type is required") String admissionType,
+            @NotNull @Valid Guardian guardian) {}
+
     public record Guardian(
             @NotBlank(message = "Guardian first name is required") @Size(max = 100) String firstName,
             @NotBlank(message = "Guardian last name is required") @Size(max = 100) String lastName,
@@ -100,6 +116,14 @@ public final class AdmissionRequests {
                                 @Size(max = 500) String reason) {}
 
     public record Payment(boolean paid, @Size(max = 300) String note) {}
+
+    /** School Admin: skip the entrance test. {@code kind}: TRANSFER, SIBLING, STAFF_CHILD or OTHER. */
+    public record Exempt(@NotBlank(message = "Pick why the applicant is exempt") String kind,
+                         @NotBlank(message = "Give the reason for the exemption") @Size(max = 500) String reason) {}
+
+    /** Move a candidate to another scheduled paper (new date, or a resit). */
+    public record Reschedule(@NotNull(message = "Pick the new test paper") UUID paperId,
+                             @NotBlank(message = "Give the reason for the new test date") @Size(max = 500) String reason) {}
 
     public record Reason(@NotBlank(message = "Give a reason") @Size(max = 500) String reason) {}
 

@@ -46,6 +46,7 @@ import java.util.UUID;
 public class TenantService {
 
     private final TenantRepository tenantRepository;
+    private final com.school.attendance.user.service.UserContactRules contactRules;
     private final SchoolRepository schoolRepository;
     private final KeycloakUserService keycloakUserService;
     private final EmailVerificationService emailVerificationService;
@@ -308,7 +309,9 @@ public class TenantService {
             userUpdated = true;
         }
         if (request.contactPhone() != null) {
-            contactUser.setPhone(PhoneNumberValidator.formatOptional(request.contactPhone()));
+            String phone = PhoneNumberValidator.formatOptional(request.contactPhone());
+            contactRules.requirePhoneFree(phone, contactUser.getId(), "The contact phone");
+            contactUser.setPhone(phone);
             userUpdated = true;
         }
 

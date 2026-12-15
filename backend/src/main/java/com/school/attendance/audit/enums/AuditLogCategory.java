@@ -47,6 +47,10 @@ public enum AuditLogCategory {
     STUDENT_TRANSFER("Student Transfer", "bg-yellow-100 text-yellow-700"),
     STUDENT_WITHDRAWAL("Student Withdrawal", "bg-red-100 text-red-700"),
 
+    // Admissions
+    ADMISSION_DECISION("Admission Decision", "bg-teal-100 text-teal-700"),
+    ENTRANCE_TEST("Entrance Test", "bg-indigo-100 text-indigo-700"),
+
     // System & Technical
     SYSTEM_UPDATE("System Update", "bg-gray-100 text-gray-700"),
     DATA_EXPORT("Data Export", "bg-blue-100 text-blue-700"),

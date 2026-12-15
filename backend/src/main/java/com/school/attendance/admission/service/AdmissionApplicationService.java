@@ -7,6 +7,8 @@ import com.school.attendance.admission.entity.AdmissionApplication.Status;
 import com.school.attendance.admission.entity.PipelineStage.Type;
 import com.school.attendance.admission.repository.AdmissionApplicationRepository;
 import com.school.attendance.admission.repository.AdmissionPipelineRepository;
+import com.school.attendance.admission.repository.CandidateSittingRepository;
+import com.school.attendance.audit.enums.AuditLogCategory;
 import com.school.attendance.codeset.service.CodeSetLookupService;
 import com.school.attendance.common.exception.BusinessException;
 import com.school.attendance.common.exception.DuplicateResourceException;
@@ -46,6 +48,10 @@ public class AdmissionApplicationService {
     private final AdmissionJournal journal;
     private final SchoolRepository schoolRepository;
     private final CodeSetLookupService codeSets;
+    private final AdmissionSeats seats;
+    private final AdmissionAudit audit;
+    private final CandidateSittingRepository sittingRepository;
+    private final com.school.attendance.user.service.UserContactRules contactRules;
 
     // ---- Reads -------------------------------------------------------------------
 
@@ -85,6 +91,8 @@ public class AdmissionApplicationService {
         codeSets.requireValidCode("ADMISSION_TYPE", r.admissionType(), schoolId, "Admission type");
         codeSets.requireValidCode("RELATIONSHIP", r.guardian().relationship(), schoolId, "Guardian relationship");
         String phone = PhoneNumberValidator.validateAndFormat(r.guardian().phone());
+        // The guardian gets a portal account at enrolment: catch a phone or email clash now, not at the end
+        contactRules.requireGuardianUsable(tenantId, r.guardian().email(), phone);
 
         String first = r.firstName().trim();
         String last = r.lastName().trim();
@@ -126,6 +134,81 @@ public class AdmissionApplicationService {
         journal.event(a, "person_add", "Application " + a.getRef() + " registered", actor);
         enterStage(a, firstStage);
         return a;
+    }
+
+    /**
+     * Correct the applicant's details. Allowed while the application is open (not closed or
+     * enrolled: an enrolled child is changed on the student record). The class can only change
+     * before a test, an exemption or an offer, because those are for one class. Every change is
+     * kept in the history and the audit log.
+     */
+    public AdmissionApplication updateDetails(UUID id, UUID schoolId, AdmissionRequests.UpdateApplicant r, Actor actor) {
+        AdmissionApplication a = get(id, schoolId);
+        if (a.getStatus() == Status.ENROLLED) throw new BusinessException("This applicant is enrolled. Change the details on the student record instead.");
+        if (a.isClosed()) throw new BusinessException("This application is closed, so its details can no longer be changed.");
+
+        String level = AdmissionLevels.canonical(r.section(), r.level());
+        boolean classChanged = r.section() != a.getSection() || !level.equalsIgnoreCase(a.getLevel());
+        if (classChanged) {
+            if (a.getResult() != null || a.isTestExempt() || a.getStatus() != Status.IN_PROGRESS
+                    || sittingRepository.findByApplicationId(a.getId()).isPresent()) {
+                throw new BusinessException("The class can only be changed before the applicant is scheduled for a test, exempted or offered a place. "
+                        + "Withdraw this application and register a new one for " + level + ".");
+            }
+            AdmissionIntake intake = intakeService.get(a.getIntakeId(), schoolId);
+            if (!intake.getSections().contains(r.section())) {
+                throw new BusinessException(intake.getName() + " does not admit into " + r.section().getDisplayName() + ".");
+            }
+        }
+        StudentAgePolicy.requireAllowed(r.section(), r.dateOfBirth());
+        codeSets.requireValidCode("GENDER", r.gender(), schoolId, "Gender");
+        codeSets.requireValidCode("ADMISSION_TYPE", r.admissionType(), schoolId, "Admission type");
+        codeSets.requireValidCode("RELATIONSHIP", r.guardian().relationship(), schoolId, "Guardian relationship");
+        String phone = PhoneNumberValidator.validateAndFormat(r.guardian().phone());
+        // The guardian gets a portal account at enrolment: catch a phone or email clash now, not at the end
+        contactRules.requireGuardianUsable(a.getTenantId(), r.guardian().email(), phone);
+        String first = r.firstName().trim();
+        String last = r.lastName().trim();
+        String email = r.guardian().email().trim().toLowerCase();
+        if (repository.existsOtherActiveDuplicate(a.getId(), a.getIntakeId(), first, last, r.dateOfBirth())) {
+            throw new DuplicateResourceException(first + " " + last + " with this date of birth already has an application in this intake.");
+        }
+
+        List<String> changed = new java.util.ArrayList<>();
+        if (classChanged) changed.add("class (" + a.getLevel() + " to " + level + ")");
+        if (!first.equals(a.getFirstName()) || !last.equals(a.getLastName())) changed.add("name");
+        if (!r.dateOfBirth().equals(a.getDateOfBirth())) changed.add("date of birth");
+        if (!r.gender().equals(a.getGender())) changed.add("gender");
+        if (!java.util.Objects.equals(blankToNull(r.priorSchool()), a.getPriorSchool())) changed.add("previous school");
+        if (!r.admissionType().equals(a.getAdmissionType())) changed.add("admission type");
+        if (!r.guardian().firstName().trim().equals(a.getGuardianFirstName()) || !r.guardian().lastName().trim().equals(a.getGuardianLastName())) changed.add("guardian name");
+        if (!r.guardian().relationship().equals(a.getGuardianRelationship())) changed.add("guardian relationship");
+        if (!phone.equals(a.getGuardianPhone())) changed.add("guardian phone");
+        boolean emailChanged = !email.equals(a.getGuardianEmail());
+        if (emailChanged) changed.add("guardian email");
+        if (changed.isEmpty()) return a;
+
+        a.setSection(r.section());
+        a.setLevel(level);
+        a.setFirstName(first);
+        a.setLastName(last);
+        a.setDateOfBirth(r.dateOfBirth());
+        a.setGender(r.gender());
+        a.setPriorSchool(blankToNull(r.priorSchool()));
+        a.setAdmissionType(r.admissionType());
+        a.setGuardianFirstName(r.guardian().firstName().trim());
+        a.setGuardianLastName(r.guardian().lastName().trim());
+        a.setGuardianRelationship(r.guardian().relationship());
+        a.setGuardianPhone(phone);
+        a.setGuardianEmail(email);
+
+        String what = String.join(", ", changed);
+        String text = "Details corrected: " + what;
+        if (emailChanged && a.getStatus() == Status.OFFERED) text += ". The offer link went to the old email: send a new link";
+        journal.event(a, "edit", text, actor);
+        audit.application(a, AuditLogCategory.ADMISSION_DECISION, "Applicant details changed",
+                "Changed " + what + " for " + a.getFirstName() + " " + a.getLastName() + " (" + a.getRef() + ").", AdmissionAudit.By.of(actor));
+        return repository.save(a);
     }
 
     // ---- Stage actions -------------------------------------------------------------
@@ -172,11 +255,23 @@ public class AdmissionApplicationService {
         AdmissionApplication a = open(id, schoolId);
         PipelineStage stage = requireStage(a, Type.OFFER, "Offers are issued at the admission offer stage.");
         if (a.getStatus() != Status.IN_PROGRESS) throw new BusinessException("An offer has already been issued.");
-        LocalDate by = respondByOrDefault(respondBy);
+        seats.requireFreeSeat(intakeService.get(a.getIntakeId(), schoolId), a);
+        return sendOffer(a, stage, respondByOrDefault(respondBy), actor, null);
+    }
+
+    /** Issues the offer; {@code autoNote} is set when the system offers a freed seat to the waiting list. */
+    private AdmissionApplication sendOffer(AdmissionApplication a, PipelineStage stage, LocalDate by, Actor actor, String autoNote) {
+        UUID schoolId = a.getSchoolId();
         a.setStatus(Status.OFFERED);
         a.setOfferIssuedAt(LocalDateTime.now());
+        a.setOfferReminderSentAt(null);
+        a.setOfferLapsedAt(null);
         String token = newOfferLink(a, by);
-        journal.event(a, "mark_email_read", "Admission offer issued. The guardian can answer online until " + LONG_DATE.format(by) + ".", actor);
+        journal.event(a, "mark_email_read", (autoNote == null ? "Admission offer issued" : autoNote)
+                + ". The guardian can answer online until " + LONG_DATE.format(by) + ".", actor);
+        audit.application(a, AuditLogCategory.ADMISSION_DECISION, autoNote == null ? "Admission offer issued" : "Admission offer issued automatically",
+                "Offer of admission into " + a.getLevel() + " for " + a.getRef() + ", answer by " + by
+                        + (autoNote == null ? "" : ". " + autoNote + "."), AdmissionAudit.By.of(actor));
         String school = schoolName(schoolId);
         String lead = stage.message() == null || stage.message().isBlank()
                 ? "We are pleased to offer " + a.getFirstName() + " admission into " + a.getLevel() + "."
@@ -190,10 +285,20 @@ public class AdmissionApplicationService {
         AdmissionApplication a = open(id, schoolId);
         requireStage(a, Type.OFFER, "The offer link is sent at the admission offer stage.");
         if (a.getStatus() != Status.OFFERED) throw new BusinessException("The guardian has already answered the offer.");
+        boolean lapsed = a.offerLapsed(LocalDate.now());
+        // A lapsed offer gave its seat up, so extending it needs a free seat again
+        if (lapsed) seats.requireFreeSeat(intakeService.get(a.getIntakeId(), schoolId), a);
         LocalDate by = respondBy == null && a.getOfferRespondBy() != null && !a.getOfferRespondBy().isBefore(LocalDate.now())
                 ? a.getOfferRespondBy() : respondByOrDefault(respondBy);
         String token = newOfferLink(a, by);
-        journal.event(a, "forward_to_inbox", "New offer link sent to the guardian (answer by " + LONG_DATE.format(by) + "). The old link no longer works.", actor);
+        a.setOfferReminderSentAt(null);
+        a.setOfferLapsedAt(null);
+        journal.event(a, "forward_to_inbox", (lapsed ? "Offer extended: new" : "New") + " offer link sent to the guardian (answer by "
+                + LONG_DATE.format(by) + "). The old link no longer works.", actor);
+        if (lapsed) {
+            audit.application(a, AuditLogCategory.ADMISSION_DECISION, "Lapsed admission offer extended",
+                    "Offer for " + a.getRef() + " (" + a.getLevel() + ") extended to " + by, AdmissionAudit.By.of(actor));
+        }
         journal.message(a, "Offer of admission (new link)",
                 "Here is a new link to answer the offer of admission for " + a.getFirstName() + " (" + a.getLevel() + "). Any earlier link no longer works.\n\n"
                         + howToAnswer(a, by), linkText(token, a, by), schoolName(schoolId), actor);
@@ -213,7 +318,11 @@ public class AdmissionApplicationService {
         answerOffer(a, accepted, AdmissionApplication.OfferChannel.STAFF, actor.name(), how);
         journal.event(a, accepted ? "thumb_up" : "thumb_down",
                 (accepted ? "Guardian accepted the offer" : "Guardian declined the offer") + ", recorded by staff: " + how, actor);
-        return repository.save(a);
+        audit.application(a, AuditLogCategory.ADMISSION_DECISION, accepted ? "Offer accepted (recorded by staff)" : "Offer declined (recorded by staff)",
+                "Guardian's answer for " + a.getRef() + " recorded by staff: " + how, AdmissionAudit.By.of(actor));
+        AdmissionApplication saved = repository.save(a);
+        if (!accepted) offerFreedSeats(a.getIntakeId(), a.getSchoolId(), a.getLevel());
+        return saved;
     }
 
     /** Applies the guardian's answer; the link stops working once it is used. */
@@ -271,15 +380,21 @@ public class AdmissionApplicationService {
             a.setPaymentNote(null);
         }
         journal.event(a, "payments", p.paid() ? "Payment marked as received" + (note == null ? "" : " (" + note + ")") : "Payment mark removed", actor);
+        audit.application(a, AuditLogCategory.ADMISSION_DECISION, p.paid() ? "Admission payment marked as received" : "Admission payment mark removed",
+                a.getRef() + (note == null ? "" : ": " + note), AdmissionAudit.By.of(actor));
         return repository.save(a);
     }
 
     public AdmissionApplication withdraw(UUID id, UUID schoolId, String reason, Actor actor) {
         AdmissionApplication a = open(id, schoolId);
+        boolean heldSeat = a.getStatus() == Status.ACCEPTED || (a.getStatus() == Status.OFFERED && !a.offerLapsed(LocalDate.now()));
         a.setStatus(Status.WITHDRAWN);
         a.setClosedReason(reason.trim());
         journal.event(a, "block", "Application withdrawn: " + reason.trim(), actor);
-        return repository.save(a);
+        audit.application(a, AuditLogCategory.ADMISSION_DECISION, "Application withdrawn", a.getRef() + ": " + reason.trim(), AdmissionAudit.By.of(actor));
+        AdmissionApplication saved = repository.save(a);
+        if (heldSeat) offerFreedSeats(a.getIntakeId(), schoolId, a.getLevel());
+        return saved;
     }
 
     public AdmissionMessage sendMessage(UUID id, UUID schoolId, AdmissionRequests.Message m, Actor actor) {
@@ -287,6 +402,119 @@ public class AdmissionApplicationService {
         AdmissionMessage msg = journal.message(a, m.subject().trim(), m.body().trim(), schoolName(schoolId), actor);
         journal.event(a, "mail", "Message sent to guardian: " + m.subject().trim(), actor);
         return msg;
+    }
+
+    // ---- Entrance test exemption ---------------------------------------------------
+
+    /**
+     * School Admin only: lets an applicant skip the entrance test (a transfer with previous results,
+     * a sibling, a staff child, ...). The reason is kept, the applicant moves to the next stage and
+     * is ranked after the scored applicants on the waiting list.
+     */
+    public AdmissionApplication exemptFromTest(UUID id, UUID schoolId, String kind, String reason, Actor actor) {
+        if (!actor.schoolAdmin()) throw new BusinessException("Only the School Admin can exempt an applicant from the entrance test.");
+        AdmissionApplication a = open(id, schoolId);
+        requireStage(a, Type.ENTRANCE_TEST, "Exemptions are given at the entrance test stage.");
+        if (a.getResult() != null) throw new BusinessException("The entrance test result is already published and final.");
+        TestExemption why = TestExemption.of(kind);
+        String note = reason == null ? "" : reason.trim();
+        if (note.isEmpty()) throw new BusinessException("Give the reason for the exemption.");
+        sittingRepository.findByApplicationId(a.getId()).ifPresent(s -> {
+            if (s.getStatus() != CandidateSitting.Status.ABSENT) {
+                throw new BusinessException(a.getFirstName() + " is scheduled for an entrance test. Mark them absent from that paper first, then exempt them.");
+            }
+        });
+        a.setTestExemptKind(why.name());
+        a.setTestExemptReason(note);
+        a.setTestExemptBy(actor.name());
+        a.setTestExemptAt(LocalDateTime.now());
+        journal.event(a, "verified_user", "Exempted from the entrance test (" + why.label() + "): " + note, actor);
+        audit.application(a, AuditLogCategory.ENTRANCE_TEST, "Exempted from the entrance test",
+                a.getRef() + " (" + a.getLevel() + "): " + why.label() + ". " + note, AdmissionAudit.By.of(actor));
+        AdmissionPipeline pipeline = pipelineOf(a);
+        PipelineRules.next(pipeline.getStages(), a.getStageId()).ifPresent(next -> {
+            a.setStageId(next.id());
+            journal.event(a, icon(next.type()), "Moved to " + next.name(), actor);
+            enterStage(a, next);
+        });
+        return repository.save(a);
+    }
+
+    // ---- Seats: offer freed seats to the waiting list ------------------------------
+
+    /**
+     * When the intake offers freed seats automatically, offers each free seat in the class to the
+     * top of its waiting list. Does nothing when the class has no seat limit or auto-offer is off.
+     */
+    public int offerFreedSeats(UUID intakeId, UUID schoolId, String level) {
+        AdmissionIntake intake = intakeService.get(intakeId, schoolId);
+        if (!intake.isAutoOffer() || intake.getStatus() == AdmissionIntake.Status.DRAFT) return 0;
+        int offered = 0;
+        Integer free = seats.free(intake, level);
+        while (free != null && free > 0) {
+            List<AdmissionApplication> waiting = seats.waitingList(intakeId, level);
+            if (waiting.isEmpty()) break;
+            AdmissionApplication next = waiting.get(0);
+            PipelineStage stage = stageOf(next);
+            sendOffer(next, stage, LocalDate.now().plusDays(DEFAULT_OFFER_DAYS), null,
+                    "A seat in " + level + " was freed and offered automatically to the top of the waiting list");
+            repository.saveAndFlush(next);
+            offered++;
+            free = seats.free(intake, level);
+        }
+        return offered;
+    }
+
+    // ---- Offer reminders and lapses (hourly job) -------------------------------------
+
+    /** Days before the respond-by date that the guardian is reminded. */
+    static final int REMIND_DAYS_BEFORE = 2;
+
+    /** What the job did to one offer. */
+    public enum OfferSweep { NONE, REMINDED, LAPSED }
+
+    /**
+     * One offer, checked by {@code AdmissionOfferJob}: emails a reminder {@value #REMIND_DAYS_BEFORE} days
+     * before the respond-by date, and when the date has passed marks the offer lapsed (the seat is free
+     * again; a new link extends it), tells the guardian and offers the seat to the waiting list.
+     */
+    public OfferSweep sweepOffer(UUID id, LocalDate today) {
+        AdmissionApplication a = repository.findById(id).orElse(null);
+        if (a == null || a.getStatus() != Status.OFFERED || a.getOfferRespondBy() == null) return OfferSweep.NONE;
+        LocalDate by = a.getOfferRespondBy();
+        String school = schoolName(a.getSchoolId());
+        if (a.offerLapsed(today)) {
+            if (a.getOfferLapsedAt() != null) return OfferSweep.NONE;
+            a.setOfferLapsedAt(LocalDateTime.now());
+            journal.systemEvent(a, "event_busy", "Offer lapsed: the guardian did not answer by " + LONG_DATE.format(by)
+                    + ". The seat is free again. Send a new link to extend the offer.");
+            journal.message(a, "Offer of admission lapsed", "The offer of admission for " + a.getFirstName() + " (" + a.getLevel()
+                    + ") was not answered by " + LONG_DATE.format(by) + ", so the place is no longer held. "
+                    + "If you are still interested, please contact the school as soon as possible.", school, null);
+            audit.application(a, AuditLogCategory.ADMISSION_DECISION, "Admission offer lapsed",
+                    a.getRef() + " (" + a.getLevel() + "): no answer by " + by + ". Seat released.", AdmissionAudit.By.SYSTEM);
+            repository.saveAndFlush(a);
+            offerFreedSeats(a.getIntakeId(), a.getSchoolId(), a.getLevel());
+            return OfferSweep.LAPSED;
+        }
+        boolean due = !by.isAfter(today.plusDays(REMIND_DAYS_BEFORE));
+        boolean issuedAWhileAgo = a.getOfferIssuedAt() == null || a.getOfferIssuedAt().isBefore(LocalDateTime.now().minusDays(1));
+        if (due && issuedAWhileAgo && a.getOfferReminderSentAt() == null) {
+            a.setOfferReminderSentAt(LocalDateTime.now());
+            journal.systemEvent(a, "notifications_active", "Reminder emailed: the guardian has until " + LONG_DATE.format(by) + " to answer.");
+            journal.message(a, "Reminder: please answer the offer of admission", "This is a reminder to accept or decline the offer of admission for "
+                    + a.getFirstName() + " (" + a.getLevel() + ") by " + LONG_DATE.format(by) + ", using the private link in the offer email"
+                    + (a.getOfferIssuedAt() == null ? "" : " sent on " + LONG_DATE.format(a.getOfferIssuedAt().toLocalDate()))
+                    + ". If you cannot find that email, please contact the school for a new link.", school, null);
+            repository.save(a);
+            return OfferSweep.REMINDED;
+        }
+        return OfferSweep.NONE;
+    }
+
+    @Transactional(readOnly = true)
+    public List<UUID> openOfferIds() {
+        return repository.findByStatusAndOfferRespondByNotNull(Status.OFFERED).stream().map(AdmissionApplication::getId).toList();
     }
 
     // ---- Enrolment (called by StudentService inside the enrolment transaction) ------
@@ -311,6 +539,8 @@ public class AdmissionApplicationService {
         a.setStatus(Status.ENROLLED);
         a.setStudentId(studentId);
         journal.event(a, "how_to_reg", "Enrolment confirmed as " + admissionNumber + ". Student record and guardian account created.", actor);
+        audit.application(a, AuditLogCategory.ADMISSION_DECISION, "Enrolment confirmed",
+                a.getRef() + " enrolled into " + a.getLevel() + " as " + admissionNumber, AdmissionAudit.By.of(actor));
         repository.save(a);
     }
 

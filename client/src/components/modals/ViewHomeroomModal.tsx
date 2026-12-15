@@ -1,5 +1,6 @@
 import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 import { TablePager, usePagination } from '@/components/table/TablePager'
+import { formatPersonName } from '@/lib/format-name'
 
 // ============================================================================
 // VIEW HOMEROOM MODAL
@@ -64,7 +65,7 @@ export default function ViewHomeroomModal({ isOpen, onClose, className, teacherN
                 <span className="px-2 py-0.5 rounded-full bg-green-100 text-green-700 text-xs font-bold">Homeroom Class</span>
               </div>
               <p className="text-sm text-[var(--md-sys-color-on-surface-variant,#44474e)] mt-0.5">
-                Lead Teacher: {teacherName} {assistant && `· Assistant: ${assistant}`}
+                Lead Teacher: {formatPersonName(teacherName)} {assistant && `· Assistant: ${assistant}`}
               </p>
             </div>
           </div>

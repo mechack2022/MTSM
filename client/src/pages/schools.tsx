@@ -19,6 +19,7 @@ import AnimatedBackground from '@/components/AnimatedBackground'
 import { PhoneInput } from '@/components/forms/PhoneInput'
 import { optionalPhoneSchema } from '@/lib/validations/phone-schema'
 import { TablePager, usePagination } from '@/components/table/TablePager'
+import { formatOrgName } from '@/lib/format-name'
 
 // ============================================================================
 // VALIDATION SCHEMA
@@ -295,13 +296,13 @@ export default function SchoolsPage() {
                         {school.logoUrl && (
                           <img
                             src={school.logoUrl}
-                            alt={school.name}
+                            alt={formatOrgName(school.name)}
                             className="w-10 h-10 rounded-full mr-3 object-cover"
                           />
                         )}
                         <div>
                           <div className="text-sm font-medium text-gray-900">
-                            {school.name}
+                            {formatOrgName(school.name)}
                           </div>
                           {school.address && (
                             <div className="text-xs text-gray-500">
@@ -394,7 +395,7 @@ export default function SchoolsPage() {
                       <option value="">Use My Tenant</option>
                       {tenants?.map((tenant) => (
                         <option key={tenant.id} value={tenant.id}>
-                          {tenant.name} ({tenant.code})
+                          {formatOrgName(tenant.name)} ({tenant.code})
                         </option>
                       ))}
                     </select>

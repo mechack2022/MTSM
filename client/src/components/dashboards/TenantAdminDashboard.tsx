@@ -1,6 +1,7 @@
 import { useTenant } from '@/hooks/use-tenants'
 import { useSchools, useSchoolStats } from '@/hooks/use-schools'
 import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
+import { formatOrgName } from '@/lib/format-name'
 
 export default function TenantAdminDashboard() {
   // TEMPORARY: Disabled useTenant() to fix infinite loop
@@ -23,7 +24,7 @@ export default function TenantAdminDashboard() {
           </h2>
           <p className="text-gray-600">{tenant?.roleTitle || 'Tenant Administrator'}</p>
           <p className="text-sm text-gray-500">
-            {tenant?.name || 'Loading organization...'} | {tenant?.stateName || 'Location'} | {tenant?.localGovernmentName || 'LG'}
+            {formatOrgName(tenant?.name) || 'Loading organization...'} | {formatOrgName(tenant?.stateName) || 'Location'} | {tenant?.localGovernmentName || 'LG'}
           </p>
         </div>
         <div className="flex items-center gap-3">

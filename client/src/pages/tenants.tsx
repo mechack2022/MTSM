@@ -11,6 +11,7 @@ import { useStates } from '@/hooks/use-locations'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
 import { TablePager, usePagination } from '@/components/table/TablePager'
+import { formatOrgName } from '@/lib/format-name'
 // ============================================================================
 // COMPONENT
 // ============================================================================
@@ -345,7 +346,7 @@ export default function TenantsPage() {
                               {tenant.name.charAt(0).toUpperCase()}
                             </div>
                             <div className="flex flex-col">
-                              <span className="text-sm font-semibold text-gray-900 leading-snug">{tenant.name}</span>
+                              <span className="text-sm font-semibold text-gray-900 leading-snug">{formatOrgName(tenant.name)}</span>
                               <span className="text-xs text-gray-500">Educational Organization</span>
                             </div>
                           </div>

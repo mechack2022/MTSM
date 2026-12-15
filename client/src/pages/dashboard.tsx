@@ -11,6 +11,7 @@ import HeadTeacherDashboard from '@/components/dashboards/HeadTeacherDashboard'
 import PrincipalDashboard from '@/components/dashboards/PrincipalDashboard'
 import TeacherDashboard from '@/components/dashboards/TeacherDashboard'
 import ClassTeacherDashboard from '@/components/dashboards/ClassTeacherDashboard'
+import { formatOrgName, formatPersonName } from '@/lib/format-name'
 
 export default function DashboardPage() {
   const location = useLocation()
@@ -80,7 +81,7 @@ export default function DashboardPage() {
               <div>
                 <h1 className="text-xl font-bold text-gray-900">ACE EDUManage</h1>
                 {selectedSchool && (
-                  <p className="text-xs text-gray-600">{selectedSchool.name}</p>
+                  <p className="text-xs text-gray-600">{formatOrgName(selectedSchool.name)}</p>
                 )}
               </div>
             </div>
@@ -107,7 +108,7 @@ export default function DashboardPage() {
             {/* User Profile */}
             <div className="flex items-center gap-3 pl-4 border-l border-gray-200">
               <div className="text-right">
-                <p className="text-sm font-medium text-gray-900">{user?.fullName}</p>
+                <p className="text-sm font-medium text-gray-900">{formatPersonName(user?.fullName)}</p>
                 <p className="text-xs text-gray-600">{user?.roleName || user?.username}</p>
               </div>
               <div className="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center">

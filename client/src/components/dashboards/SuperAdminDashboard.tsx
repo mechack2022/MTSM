@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { TablePager, usePagination } from '@/components/table/TablePager'
+import { formatOrgName } from '@/lib/format-name'
 
 export default function SuperAdminDashboard() {
   const [activeTab, setActiveTab] = useState('all')
@@ -463,7 +464,7 @@ export default function SuperAdminDashboard() {
                       </div>
                       <div>
                         <div className="flex items-center gap-2 mb-1">
-                          <h4 className="font-semibold text-gray-900">{tenant.name}</h4>
+                          <h4 className="font-semibold text-gray-900">{formatOrgName(tenant.name)}</h4>
                           <span className={`px-2 py-0.5 text-xs font-bold rounded ${
                             tenant.type === 'ENTERPRISE' ? 'bg-blue-100 text-blue-700' :
                             tenant.type === 'PRO MULTI' ? 'bg-purple-100 text-purple-700' :

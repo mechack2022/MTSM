@@ -7,6 +7,7 @@ import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
 import { TablePager, usePagination } from '@/components/table/TablePager'
+import { formatPersonName } from '@/lib/format-name'
 // ============================================================================
 // TYPE DEFINITIONS
 // ============================================================================
@@ -424,7 +425,7 @@ export default function DisciplineBehaviorPage() {
                             {record.studentInitials}
                           </div>
                           <div>
-                            <div className="text-sm font-semibold text-gray-900">{record.studentName}</div>
+                            <div className="text-sm font-semibold text-gray-900">{formatPersonName(record.studentName)}</div>
                             <div className="text-sm text-gray-600">{record.admissionNumber}</div>
                           </div>
                         </div>

@@ -14,6 +14,7 @@ import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
+import { formatOrgName, formatPersonName } from '@/lib/format-name'
 // ============================================================================
 // COMPONENT
 // ============================================================================
@@ -36,7 +37,7 @@ export default function TenantAdminDashboardPage() {
 
   const handleAddSchoolSubmit = (data: any) => {
     console.log('New school/campus data:', data)
-    toast.success(`Campus "${data.schoolName}" registered successfully!`)
+    toast.success(`Campus "${formatOrgName(data.schoolName)}" registered successfully!`)
     // TODO: Add API call to create school/campus
   }
 
@@ -60,7 +61,7 @@ export default function TenantAdminDashboardPage() {
                 <div>
                   <div className="flex items-center gap-3">
                     <h1 className="text-3xl font-bold text-gray-900 tracking-tight">
-                      Welcome back, {user?.fullName || 'Tenant Admin'}
+                      Welcome back, {formatPersonName(user?.fullName) || 'Tenant Admin'}
                     </h1>
                     <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-green-100 text-green-700 text-[11px] font-bold uppercase">
                       Proprietor View
@@ -121,7 +122,7 @@ export default function TenantAdminDashboardPage() {
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
                     </svg>
                     {/* TODO: Get actual locations from schools API */}
-                    <span className="text-xs text-gray-600 truncate">{tenant?.stateName || 'Multiple locations'}</span>
+                    <span className="text-xs text-gray-600 truncate">{formatOrgName(tenant?.stateName) || 'Multiple locations'}</span>
                   </div>
                 </div>
 
@@ -209,7 +210,7 @@ export default function TenantAdminDashboardPage() {
                   <div className="flex items-center justify-between">
                     <div>
                       <h2 className="text-2xl font-semibold text-gray-900 tracking-tight">My Schools & Campuses</h2>
-                      <p className="text-xs text-gray-600 mt-0.5">High-level status of the schools operating under {tenant?.name || 'your institution'}</p>
+                      <p className="text-xs text-gray-600 mt-0.5">High-level status of the schools operating under {formatOrgName(tenant?.name) || 'your institution'}</p>
                     </div>
                     <a className="text-sm font-medium text-blue-600 hover:text-blue-700 flex items-center gap-1 transition-all" href="#">
                       <span>View All ({activeCampuses})</span>
@@ -232,7 +233,7 @@ export default function TenantAdminDashboardPage() {
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2.5 flex-wrap">
-                            <h3 className="text-lg font-semibold text-gray-900 tracking-tight truncate">{school.name}</h3>
+                            <h3 className="text-lg font-semibold text-gray-900 tracking-tight truncate">{formatOrgName(school.name)}</h3>
                             <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold uppercase ${
                               school.status === 'ACTIVE' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'
                             }`}>
@@ -249,7 +250,7 @@ export default function TenantAdminDashboardPage() {
                                 <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                                 </svg>
-                                <span>Head: <strong className="text-gray-900 font-semibold">{school.schoolHeadName}</strong></span>
+                                <span>Head: <strong className="text-gray-900 font-semibold">{formatPersonName(school.schoolHeadName)}</strong></span>
                               </div>
                             )}
                             <div className="hidden sm:flex items-center gap-1.5">

@@ -12,6 +12,7 @@ import toast from 'react-hot-toast'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
 import { TablePager, usePagination } from '@/components/table/TablePager'
+import { formatOrgName } from '@/lib/format-name'
 interface School {
   id: string
   name: string
@@ -82,7 +83,7 @@ export default function MySchoolsCampusesPage() {
 
   const handleAddSchoolSubmit = (data: any) => {
     console.log('New school/campus data:', data)
-    toast.success(`Campus "${data.schoolName}" registered successfully!`)
+    toast.success(`Campus "${formatOrgName(data.schoolName)}" registered successfully!`)
   }
 
   // Filter schools
@@ -134,7 +135,7 @@ export default function MySchoolsCampusesPage() {
               </div>
               <div className="flex flex-col overflow-hidden">
                 <span className="text-xs font-semibold text-gray-900 truncate">{dashboard?.tenantCode || 'N/A'}</span>
-                <span className="text-[11px] text-gray-600 truncate">{dashboard?.tenantName || 'Loading...'}</span>
+                <span className="text-[11px] text-gray-600 truncate">{formatOrgName(dashboard?.tenantName) || 'Loading...'}</span>
               </div>
             </div>
           </div>
@@ -263,7 +264,7 @@ export default function MySchoolsCampusesPage() {
                     </span>
                   </div>
                   <p className="text-sm text-gray-600 max-w-2xl">
-                    View, add, update, and manage operational schools under {dashboard?.tenantName || 'your organization'}. Real-time offline-first sync enabled.
+                    View, add, update, and manage operational schools under {formatOrgName(dashboard?.tenantName) || 'your organization'}. Real-time offline-first sync enabled.
                   </p>
                 </div>
 
@@ -490,11 +491,11 @@ export default function MySchoolsCampusesPage() {
                           <td className="py-4 px-6">
                             <div className="flex items-center gap-4">
                               <div className="w-12 h-12 rounded-xl bg-gray-200 overflow-hidden flex-shrink-0">
-                                <img className="w-full h-full object-cover" src={school.image} alt={school.name} />
+                                <img className="w-full h-full object-cover" src={school.image} alt={formatOrgName(school.name)} />
                               </div>
                               <div className="flex flex-col min-w-0">
                                 <div className="flex items-center gap-2">
-                                  <span className="text-base font-semibold text-gray-900 truncate">{school.name}</span>
+                                  <span className="text-base font-semibold text-gray-900 truncate">{formatOrgName(school.name)}</span>
                                   {school.verified && (
                                     <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />

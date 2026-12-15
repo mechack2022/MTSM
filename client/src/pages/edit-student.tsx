@@ -25,6 +25,7 @@ import type { Student, UpdateStudentRequest } from '@/types/student'
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
+import { formatPersonName } from '@/lib/format-name'
 const SECTION_LABEL: Record<string, string> = {
   EARLY_YEARS: 'Early Years',
   PRIMARY: 'Primary',
@@ -105,7 +106,7 @@ export default function EditStudentPage() {
         <Sidebar />
         <div className="pl-72 p-10">
           <div className="bg-white rounded-xl shadow-sm p-8 text-center space-y-3">
-            <p className="text-gray-900 font-semibold">{student.fullName} is archived. Restore the learner before editing.</p>
+            <p className="text-gray-900 font-semibold">{formatPersonName(student.fullName)} is archived. Restore the learner before editing.</p>
             <button onClick={() => navigate(`/students/${student.id}`)} className="px-4 py-2 rounded-lg bg-blue-600 text-white font-medium">
               Back to profile
             </button>
@@ -212,7 +213,7 @@ function EditForm({ student }: { student: Student }) {
       },
       {
         onSuccess: (s) => {
-          toast.success(`${s.fullName}'s profile was updated`)
+          toast.success(`${formatPersonName(s.fullName)}'s profile was updated`)
           navigate(`/students/${s.id}`)
         },
         onError: (err: any) => toast.error(err?.message || 'Could not save changes'),
@@ -235,7 +236,7 @@ function EditForm({ student }: { student: Student }) {
               </button>
               <span>›</span>
               <button type="button" onClick={() => navigate(`/students/${student.id}`)} className="hover:text-blue-600">
-                {student.fullName}
+                {formatPersonName(student.fullName)}
               </button>
               <span>›</span>
               <span className="text-blue-600 font-semibold">Edit</span>
@@ -281,7 +282,7 @@ function EditForm({ student }: { student: Student }) {
                 <div className="flex flex-col items-center gap-2">
                   <div className="relative w-36 h-40 rounded-xl overflow-hidden bg-gray-100">
                     {photoPreview ? (
-                      <img src={photoPreview} alt={student.fullName} className="w-full h-full object-cover" />
+                      <img src={photoPreview} alt={formatPersonName(student.fullName)} className="w-full h-full object-cover" />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-gray-400 text-sm">No photo</div>
                     )}

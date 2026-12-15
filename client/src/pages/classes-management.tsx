@@ -7,6 +7,7 @@ import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
+import { formatOrgName } from '@/lib/format-name'
 export default function ClassesManagementPage() {
   const navigate = useNavigate()
   const { data: school, isLoading } = useCurrentSchool()
@@ -294,7 +295,7 @@ export default function ClassesManagementPage() {
           <div className="p-3 rounded-xl bg-gray-50 flex flex-col gap-1">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-teal-500 flex-shrink-0 animate-pulse"></span>
-              <span className="text-xs font-bold text-gray-900 truncate">Campus: {school.localGovernmentName || school.stateName}</span>
+              <span className="text-xs font-bold text-gray-900 truncate">Campus: {formatOrgName(school.localGovernmentName || school.stateName)}</span>
             </div>
             <div className="pl-4">
               <span className="text-xs text-gray-600"><CurrentSessionText format="{term} Active · {session}" /></span>

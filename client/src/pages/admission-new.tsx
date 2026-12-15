@@ -19,6 +19,7 @@ import { AdmissionsShell, Card, CardHeader, FieldError, Icon, Req, btn, inputCls
 import { CLASS_LEVELS, SECTION_LABEL, errorText } from '@/lib/admissions/meta'
 import { CodeSetSelect } from '@/components/code-sets/CodeSetField'
 import type { SchoolSection } from '@/types/class-arm'
+import { formatPersonName } from '@/lib/format-name'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -104,7 +105,7 @@ export default function AdmissionNewPage() {
       },
       {
         onSuccess: ({ application: a }) => {
-          toast.success(`${a.firstName} registered as ${a.ref}. The guardian is emailed a confirmation.`)
+          toast.success(`${formatPersonName(a.firstName)} registered as ${a.ref}. The guardian is emailed a confirmation.`)
           navigate(`/admissions/applications/${a.id}`)
         },
         onError: (e) => toast.error(errorText(e, 'Could not register the applicant')),

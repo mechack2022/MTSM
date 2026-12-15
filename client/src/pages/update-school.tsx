@@ -14,6 +14,7 @@ import { PhoneInput } from '@/components/forms/PhoneInput'
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
+import { formatOrgName, formatPersonName } from '@/lib/format-name'
 // ============================================================================
 // COMPONENT
 // ============================================================================
@@ -144,7 +145,7 @@ export default function UpdateSchoolPage() {
       // Call API to update school
       await api.put(`/schools/${schoolId}`, updateData)
 
-      toast.success(`${schoolName} updated successfully!`)
+      toast.success(`${formatOrgName(schoolName)} updated successfully!`)
 
       // Optionally navigate back to schools list after a delay
       setTimeout(() => {
@@ -198,7 +199,7 @@ export default function UpdateSchoolPage() {
               </div>
               <div className="flex flex-col overflow-hidden">
                 <span className="text-xs font-bold text-gray-900 truncate">{dashboard?.tenantCode || 'Loading...'}</span>
-                <span className="text-xs text-gray-600 truncate">{dashboard?.tenantName || 'Loading...'}</span>
+                <span className="text-xs text-gray-600 truncate">{formatOrgName(dashboard?.tenantName) || 'Loading...'}</span>
               </div>
             </div>
           </div>
@@ -307,7 +308,7 @@ export default function UpdateSchoolPage() {
                   <span>My Schools & Campuses</span>
                 </button>
                 <span className="text-gray-400">/</span>
-                <span className="text-gray-900 font-medium">{school?.name || 'Loading...'}</span>
+                <span className="text-gray-900 font-medium">{formatOrgName(school?.name) || 'Loading...'}</span>
                 <span className="text-gray-400">/</span>
                 <span className="text-blue-600 font-semibold">Update Details</span>
               </nav>
@@ -345,7 +346,7 @@ export default function UpdateSchoolPage() {
                     </span>
                   </div>
                   <h1 className="text-3xl font-bold text-gray-900 tracking-tight mt-1">
-                    Update School: <span className="text-blue-600">{school?.name || 'Loading...'}</span>
+                    Update School: <span className="text-blue-600">{formatOrgName(school?.name) || 'Loading...'}</span>
                   </h1>
                 </div>
 
@@ -616,14 +617,14 @@ export default function UpdateSchoolPage() {
                             <img
                               className="w-full h-full object-cover"
                               src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=100&h=100&fit=crop"
-                              alt={school.schoolHeadName}
+                              alt={formatPersonName(school.schoolHeadName)}
                             />
                           </div>
                           <span className="absolute bottom-0 right-0 w-4 h-4 rounded-full bg-green-600 ring-2 ring-white" title="Active Account"></span>
                         </div>
                         <div className="flex flex-col">
                           <div className="flex items-center gap-2">
-                            <span className="text-lg font-semibold text-gray-900">{school.schoolHeadName}</span>
+                            <span className="text-lg font-semibold text-gray-900">{formatPersonName(school.schoolHeadName)}</span>
                             <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
                             </svg>

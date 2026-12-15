@@ -1,4 +1,5 @@
 import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
+import { formatPersonName } from '@/lib/format-name'
 
 // ============================================================================
 // VIEW SCHEDULE MODAL
@@ -104,7 +105,7 @@ export default function ViewScheduleModal({ isOpen, onClose, teacherName, teache
                 <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-xs font-bold"><CurrentSessionText format="{session} {term}" /></span>
               </div>
               <p className="text-sm text-[var(--md-sys-color-on-surface-variant,#44474e)] mt-0.5">
-                {teacherName} · {teacherId}
+                {formatPersonName(teacherName)} · {teacherId}
               </p>
             </div>
           </div>

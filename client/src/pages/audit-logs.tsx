@@ -13,6 +13,7 @@ import { useAuditLogs, useAuditLogStatistics } from '@/hooks/use-audit-logs'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
 import { TablePager, useServerPagination } from '@/components/table/TablePager'
+import { formatPersonName } from '@/lib/format-name'
 export default function AuditLogsPage() {
   const navigate = useNavigate()
   const { user } = useAuth()
@@ -472,7 +473,7 @@ export default function AuditLogsPage() {
                                 </div>
                               )}
                               <div>
-                                <span className="text-xs font-bold text-gray-900 block leading-tight">{log.userName}</span>
+                                <span className="text-xs font-bold text-gray-900 block leading-tight">{formatPersonName(log.userName)}</span>
                                 <span className="text-gray-600 text-[11px] block leading-tight">{log.userRole}</span>
                               </div>
                             </div>

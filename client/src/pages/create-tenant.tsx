@@ -13,6 +13,7 @@ import { phoneFieldError, toNationalDigits } from '@/lib/validations/phone'
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
+import { formatOrgName } from '@/lib/format-name'
 // ============================================================================
 // ERROR MESSAGE COMPONENT
 // ============================================================================
@@ -124,7 +125,7 @@ export default function CreateTenantPage() {
 
     const message = `🎓 *EduManage Platform Access*
 
-🏫 *Organization:* ${createdTenantData.tenant.name}
+🏫 *Organization:* ${formatOrgName(createdTenantData.tenant.name)}
 🌐 *Portal URL:* ${createdTenantData.adminCredentials.portalUrl}
 
 👤 *Administrator:* ${createdTenantData.adminCredentials.adminName}
@@ -1109,7 +1110,7 @@ Powered by EduManage Nigeria`
                 <div className="grid grid-cols-2 gap-4">
                   <div className="flex flex-col gap-1">
                     <span className="text-xs font-semibold text-gray-500">Tenant Name</span>
-                    <span className="text-sm font-semibold text-gray-900">{createdTenantData.tenant.name}</span>
+                    <span className="text-sm font-semibold text-gray-900">{formatOrgName(createdTenantData.tenant.name)}</span>
                   </div>
 
                   <div className="flex flex-col gap-1">

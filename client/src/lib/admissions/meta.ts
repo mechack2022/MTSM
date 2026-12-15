@@ -7,6 +7,7 @@
 // ============================================================================
 
 import type { SchoolSection } from '@/types/class-arm'
+import { formatFullName } from '@/lib/format-name'
 
 // ----------------------------------------------------------------------------
 // Reference data
@@ -472,7 +473,8 @@ export function ageOn(dob: string, on = new Date()) {
   return years
 }
 
-export const fullName = (a: { firstName: string; lastName: string }) => `${a.firstName} ${a.lastName}`
+/** Display name, formatted consistently (display and search only, never for request bodies) */
+export const fullName = (a: { firstName: string; lastName: string }) => formatFullName(a.firstName, a.lastName)
 export const guardianName = (a: { guardian: Guardian }) => `${a.guardian.firstName} ${a.guardian.lastName}`
 
 export function errorText(err: unknown, fallback = 'Something went wrong') {

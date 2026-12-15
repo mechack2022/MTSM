@@ -10,6 +10,7 @@ import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
+import { formatOrgName, formatPersonName } from '@/lib/format-name'
 interface ClassArm {
   id: string
   name: string
@@ -937,7 +938,7 @@ export default function ClassStreamConfigurationPage() {
           <div className="p-3 rounded-xl bg-gray-50 flex flex-col gap-1">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-teal-500 flex-shrink-0 animate-pulse"></span>
-              <span className="text-xs font-bold text-gray-900 truncate">Campus: {school.localGovernmentName || school.stateName}</span>
+              <span className="text-xs font-bold text-gray-900 truncate">Campus: {formatOrgName(school.localGovernmentName || school.stateName)}</span>
             </div>
             <div className="pl-4">
               <span className="text-xs text-gray-600"><CurrentSessionText format="{term} Active · {session}" /></span>
@@ -1333,7 +1334,7 @@ export default function ClassStreamConfigurationPage() {
                         ) : eligibleStaff && eligibleStaff.length > 0 ? (
                           eligibleStaff.map((staff) => (
                             <option key={staff.id} value={staff.id}>
-                              {staff.fullName} ({staff.primaryRoleDisplay})
+                              {formatPersonName(staff.fullName)} ({staff.primaryRoleDisplay})
                             </option>
                           ))
                         ) : (

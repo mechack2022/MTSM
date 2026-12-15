@@ -1,4 +1,5 @@
 // ============================================================================
+import { formatPersonName } from '@/lib/format-name'
 // REVIEW DOSSIER MODAL
 // ============================================================================
 // Modal for reviewing staff qualifications, certifications, and documents
@@ -37,7 +38,7 @@ export default function ReviewDossierModal({ isOpen, onClose, staffName, staffId
                 <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-xs font-bold">Pending Verification</span>
               </div>
               <p className="text-sm text-[var(--md-sys-color-on-surface-variant,#44474e)] mt-0.5">
-                {staffName} · {staffId}
+                {formatPersonName(staffName)} · {staffId}
               </p>
             </div>
           </div>

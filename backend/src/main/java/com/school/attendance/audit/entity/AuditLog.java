@@ -3,6 +3,8 @@ package com.school.attendance.audit.entity;
 import com.school.attendance.audit.enums.AuditLogCategory;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -90,6 +92,7 @@ public class AuditLog {
     @Column(name = "is_system_generated", nullable = false)
     private Boolean isSystemGenerated = false;
 
+    @JdbcTypeCode(SqlTypes.JSON) // column is jsonb: send it as JSON, not varchar
     @Column(name = "metadata", columnDefinition = "JSONB")
     private String metadata;
 

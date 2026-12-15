@@ -64,6 +64,7 @@ import {
   type TestPaper,
   type TestSection,
 } from '@/lib/admissions/meta'
+import { formatPersonName } from '@/lib/format-name'
 
 type Tab = 'setup' | 'subjects' | 'candidates' | 'marking' | 'results'
 
@@ -849,7 +850,7 @@ function CandidatesTab({ paper, candidates, canManage }: { paper: TestPaper; can
                         disabled={markAbsent.isPending}
                         onClick={() =>
                           markAbsent.mutate(c.applicationId, {
-                            onSuccess: () => toast.success(`${c.firstName} marked absent`),
+                            onSuccess: () => toast.success(`${formatPersonName(c.firstName)} marked absent`),
                             onError: (e) => toast.error(errorText(e)),
                           })
                         }

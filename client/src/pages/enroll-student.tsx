@@ -18,6 +18,7 @@ import { ClassPlacementFields, EMPTY_PLACEMENT, type PlacementValue } from '@/co
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
+import { formatOrgName, formatPersonName } from '@/lib/format-name'
 type AcademicTier = 'earlyYears' | 'primary' | 'jss' | 'sss'
 
 /** Card tier -> school section / educational tier used by the backend. */
@@ -283,11 +284,11 @@ export default function EnrollStudentPage() {
       },
       {
         onSuccess: (student) => {
-          toast.success(`${student.fullName} enrolled into ${student.classArmName ?? 'class'} (${student.admissionNumber})`)
+          toast.success(`${formatPersonName(student.fullName)} enrolled into ${student.classArmName ?? 'class'} (${student.admissionNumber})`)
           if (student.guardian?.accountCreated) {
             toast.success(`Guardian account created. A verification email was sent to ${student.guardian.email}.`, { duration: 6000 })
           } else if (student.guardian) {
-            toast(`Linked to ${student.guardian.fullName}'s existing guardian account.`, { duration: 6000 })
+            toast(`Linked to ${formatPersonName(student.guardian.fullName)}'s existing guardian account.`, { duration: 6000 })
           }
           // The server marks the application enrolled in the same transaction
           if (application) navigate(`/admissions/applications/${application.id}`)
@@ -317,7 +318,7 @@ export default function EnrollStudentPage() {
             <div className="mb-4 flex items-start gap-3 px-4 py-3 rounded-xl bg-blue-50 ring-1 ring-blue-200 text-sm text-blue-900">
               <span className="material-symbols-outlined text-[20px]">how_to_reg</span>
               <span>
-                Confirming enrolment for application <span className="font-semibold">{application.ref}</span> ({application.firstName} {application.lastName}, applied for{' '}
+                Confirming enrolment for application <span className="font-semibold">{application.ref}</span> ({formatPersonName(application.firstName)} {formatPersonName(application.lastName)}, applied for{' '}
                 {application.level}). The tier, class, child's details and primary guardian come from the application and <b>cannot be changed here</b>: they are what
                 the guardian applied with and accepted. Choose the class arm and complete the rest.
                 {application.offer?.answeredAt && (
@@ -1319,7 +1320,7 @@ export default function EnrollStudentPage() {
             <div className="sticky bottom-4 bg-white/90 backdrop-blur-xl rounded-2xl shadow-xl p-4 flex flex-col md:flex-row items-center justify-between gap-4">
               <div className="flex items-center gap-2 text-gray-600">
                 <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
-                <span className="text-sm">Draft auto-saved 2 minutes ago (Local SQLite • {school?.name})</span>
+                <span className="text-sm">Draft auto-saved 2 minutes ago (Local SQLite • {formatOrgName(school?.name)})</span>
               </div>
 
               <div className="flex items-center gap-3 w-full md:w-auto justify-end">

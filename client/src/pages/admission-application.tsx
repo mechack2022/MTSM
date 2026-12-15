@@ -63,6 +63,7 @@ import {
   type Application,
   type PipelineStage,
 } from '@/lib/admissions/meta'
+import { formatPersonName } from '@/lib/format-name'
 
 /** Runs a mutation with the usual success / error toasts. */
 function useRun() {
@@ -416,7 +417,7 @@ function StageAction({
         )
         return (
           <div className="flex flex-col gap-3">
-            <p className="text-slate-700">Schedule {a.firstName} for an entrance test. The guardian is emailed an exam slip with the candidate number and access code.</p>
+            <p className="text-slate-700">Schedule {formatPersonName(a.firstName)} for an entrance test. The guardian is emailed an exam slip with the candidate number and access code.</p>
             {options.length === 0 ? (
               <p className="text-amber-800 bg-amber-50 rounded-lg p-3 text-xs">
                 There is no scheduled {a.level} test paper for this intake (drafts must be scheduled first).{' '}
@@ -588,7 +589,7 @@ function MessageDialog({ a, onClose }: { a: Application; onClose: () => void }) 
   const [tried, setTried] = useState(false)
   return (
     <Dialog
-      title={`Message ${a.guardian.firstName} ${a.guardian.lastName}`}
+      title={`Message ${formatPersonName(a.guardian.firstName)} ${formatPersonName(a.guardian.lastName)}`}
       icon="mail"
       onClose={onClose}
       footer={
@@ -718,8 +719,8 @@ function OfferStep({ a, canManage }: { a: Application; canManage: boolean }) {
     return (
       <div className="flex flex-col gap-3">
         <p className="text-slate-700">
-          {a.firstName} passed the entrance test. Issue the offer of admission: the guardian is emailed a private link to <b>accept or decline it
-          themselves</b>, confirming with {a.firstName}'s date of birth. No account is needed.
+          {formatPersonName(a.firstName)} passed the entrance test. Issue the offer of admission: the guardian is emailed a private link to <b>accept or decline it
+          themselves</b>, confirming with {formatPersonName(a.firstName)}'s date of birth. No account is needed.
         </p>
         <div className="flex items-end gap-3 flex-wrap">
           <div>
@@ -748,7 +749,7 @@ function OfferStep({ a, canManage }: { a: Application; canManage: boolean }) {
           {state === 'OPEN' && (
             <p>
               <Icon name="hourglass_top" className="text-[16px] align-[-3px] mr-1" />
-              <b>Waiting for the guardian.</b> {a.guardian.firstName} {a.guardian.lastName} was emailed a private link
+              <b>Waiting for the guardian.</b> {formatPersonName(a.guardian.firstName)} {formatPersonName(a.guardian.lastName)} was emailed a private link
               {o?.issuedAt ? ` on ${fmtDateTime(o.issuedAt)}` : ''} and can answer until <b>{fmtDate(o?.respondBy ?? '')}</b>. This page updates when they answer.
             </p>
           )}

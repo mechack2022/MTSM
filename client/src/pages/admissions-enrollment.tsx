@@ -27,6 +27,7 @@ import {
   type Application,
 } from '@/lib/admissions/meta'
 import type { SchoolSection } from '@/types/class-arm'
+import { formatPersonName } from '@/lib/format-name'
 
 type View = 'all' | 'closed' | 'enrolled' | string
 
@@ -200,7 +201,7 @@ export default function AdmissionsEnrollmentPage() {
 }
 
 function Row({ a, onOpen, stageName }: { a: Application; onOpen: () => void; stageName: string }) {
-  const initials = `${a.firstName[0]}${a.lastName[0]}`
+  const initials = `${a.firstName[0] ?? ""}${a.lastName[0] ?? ""}`.toUpperCase()
   const sit = a.sitting
   return (
     <tr className="hover:bg-slate-50 cursor-pointer" onClick={onOpen}>
@@ -221,7 +222,7 @@ function Row({ a, onOpen, stageName }: { a: Application; onOpen: () => void; sta
       </td>
       <td className="px-5 py-3">
         <p className="text-slate-900">
-          {a.guardian.firstName} {a.guardian.lastName}
+          {formatPersonName(a.guardian.firstName)} {formatPersonName(a.guardian.lastName)}
         </p>
         <p className="text-xs text-slate-500">{a.guardian.phone}</p>
       </td>

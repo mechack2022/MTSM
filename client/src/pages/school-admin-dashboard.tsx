@@ -9,14 +9,49 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { PageHeader, Sidebar } from '@/components/layout'
 import { useCurrentSchool } from '@/hooks/use-schools'
+import { EducationalTier } from '@/types/school'
+import { useAppStore } from '@/store'
 import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
+import { useStudents } from '@/hooks/use-students'
+import { useCalendarSummary } from '@/hooks/use-academic-calendar'
+import type { SchoolSection } from '@/types/class-arm'
 
 import { PageFooter } from '@/components/layout/PageFooter'
+import { formatOrgName, formatPersonName } from '@/lib/format-name'
 export default function SchoolAdminDashboard() {
   const navigate = useNavigate()
 
   // Fetch the current school admin's school
   const { data: school, isLoading: isLoadingSchool } = useCurrentSchool()
+  const user = useAppStore((state) => state.user)
+
+  // Real pupil counts: this school's active (non-archived) students, by section
+  const { data: students, isLoading: isLoadingStudents } = useStudents()
+  const sectionCounts = (students ?? []).reduce<Record<SchoolSection, number>>(
+    (acc, st) => { acc[st.schoolSection] = (acc[st.schoolSection] ?? 0) + 1; return acc },
+    { EARLY_YEARS: 0, PRIMARY: 0, JUNIOR_SECONDARY: 0, SENIOR_SECONDARY: 0 },
+  )
+  const countText = (n: number) => (isLoadingStudents ? '…' : n.toLocaleString())
+
+  // Current term week, e.g. "Week 6 of 13" (hidden when there is no active term)
+  const { data: calendar } = useCalendarSummary()
+  const weekText = calendar?.currentSession?.onBreak
+    ? 'On break'
+    : calendar?.currentTerm?.currentWeek
+      ? `Week ${calendar.currentTerm.currentWeek} of ${calendar.currentTerm.weeks}`
+      : null
+
+  // Greeting for the signed-in user, by the time of day on this device
+  const hour = new Date().getHours()
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
+  const firstName = formatPersonName(user?.fullName).split(' ')[0]
+
+  // Topology label from the school record (nothing shown until it is known)
+  const topologyLabel =
+    school?.topology === 'COMPOSITE' ? 'Composite (All-in-One Campus)'
+    : school?.topology === 'STANDALONE' ? 'Standalone School'
+    : school?.topology === 'SATELLITE' ? 'Satellite Campus'
+    : null
 
   // Map topology from backend to UI format
   const getTopologyType = () => {
@@ -38,10 +73,10 @@ export default function SchoolAdminDashboard() {
       }
     }
     return {
-      nursery: school.educationalTiers.includes('EARLY_YEARS'),
-      primary: school.educationalTiers.includes('PRIMARY'),
-      juniorSecondary: school.educationalTiers.includes('JUNIOR_SECONDARY'),
-      seniorSecondary: school.educationalTiers.includes('SENIOR_SECONDARY'),
+      nursery: school.educationalTiers.includes(EducationalTier.EARLY_YEARS),
+      primary: school.educationalTiers.includes(EducationalTier.PRIMARY),
+      juniorSecondary: school.educationalTiers.includes(EducationalTier.JUNIOR_SECONDARY),
+      seniorSecondary: school.educationalTiers.includes(EducationalTier.SENIOR_SECONDARY),
     }
   }
 
@@ -57,7 +92,7 @@ export default function SchoolAdminDashboard() {
 
   // Calculate totals based on real school data
   const getTotalPupils = () => {
-    return school?.currentStudents || 0
+    return students?.length ?? 0
   }
 
   const getTotalTeachers = () => {
@@ -110,16 +145,16 @@ export default function SchoolAdminDashboard() {
                   </div>
                   <div className="flex flex-col">
                     <div className="flex items-center gap-2">
-                      <span className="text-lg font-bold text-gray-900">{schoolTopology.schoolName}</span>
+                      <span className="text-lg font-bold text-gray-900">{formatOrgName(schoolTopology.schoolName)}</span>
                       <span className="px-2.5 py-0.5 rounded-full bg-green-100/50 text-green-800 text-xs font-bold">{schoolTopology.branch}</span>
                     </div>
                     <span className="text-sm text-gray-600 flex items-center gap-1.5 mt-0.5">
                       <svg className="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                       </svg>
-                      {schoolTopology.type === 'all-in-one' && 'Composite All-in-One K-12 Campus · Integrated Operations'}
-                      {schoolTopology.type === 'standalone' && `Standalone ${getEnabledSectionsCount()}-Tier Campus`}
-                      {schoolTopology.type === 'distributed' && 'Distributed Multi-Location Organization'}
+                      {topologyLabel
+                        ? `${topologyLabel} · ${getEnabledSectionsCount()} ${getEnabledSectionsCount() === 1 ? 'section' : 'sections'}`
+                        : '…'}
                     </span>
                   </div>
                 </div>
@@ -136,10 +171,12 @@ export default function SchoolAdminDashboard() {
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                     </svg>
                   </div>
-                  <div className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-gray-100 text-gray-900 text-xs font-semibold">
-                    <span className="w-2 h-2 rounded-full bg-green-600"></span>
-                    <span>Week 6 of 13</span>
-                  </div>
+                  {weekText && (
+                    <div className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-gray-100 text-gray-900 text-xs font-semibold">
+                      <span className="w-2 h-2 rounded-full bg-green-600"></span>
+                      <span>{weekText}</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -169,7 +206,7 @@ export default function SchoolAdminDashboard() {
                           ? 'bg-white/20 text-white'
                           : 'bg-gray-200 text-gray-700'
                       }`}>
-                        {getTotalPupils()} Pupils
+                        {countText(getTotalPupils())} Pupils
                       </span>
                     </button>
                   )}
@@ -193,7 +230,7 @@ export default function SchoolAdminDashboard() {
                           ? 'bg-white/20 text-white'
                           : 'bg-gray-200 text-gray-600'
                       }`}>
-                        140
+                        {countText(sectionCounts.EARLY_YEARS)}
                       </span>
                     </button>
                   )}
@@ -219,7 +256,7 @@ export default function SchoolAdminDashboard() {
                           ? 'bg-white/20 text-white'
                           : 'bg-gray-200 text-gray-600'
                       }`}>
-                        320
+                        {countText(sectionCounts.PRIMARY)}
                       </span>
                     </button>
                   )}
@@ -243,7 +280,7 @@ export default function SchoolAdminDashboard() {
                           ? 'bg-white/20 text-white'
                           : 'bg-gray-200 text-gray-600'
                       }`}>
-                        245
+                        {countText(sectionCounts.JUNIOR_SECONDARY)}
                       </span>
                     </button>
                   )}
@@ -267,7 +304,7 @@ export default function SchoolAdminDashboard() {
                           ? 'bg-white/20 text-white'
                           : 'bg-gray-200 text-gray-600'
                       }`}>
-                        215
+                        {countText(sectionCounts.SENIOR_SECONDARY)}
                       </span>
                     </button>
                   )}
@@ -279,36 +316,39 @@ export default function SchoolAdminDashboard() {
             <section className="bg-gradient-to-r from-blue-600 to-blue-700 rounded-xl p-6 text-white shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative overflow-hidden">
               <div className="absolute right-0 top-0 w-80 h-full bg-gradient-to-l from-white/10 to-transparent pointer-events-none"></div>
               <div className="flex flex-col space-y-1 relative z-10 max-w-2xl">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="px-2.5 py-0.5 rounded-full bg-white/15 text-white text-xs tracking-wider uppercase backdrop-blur-sm font-semibold">
-                    Topology: {schoolTopology.type === 'all-in-one' && 'Composite K-12 (All-in-One Compound)'}
-                    {schoolTopology.type === 'standalone' && 'Standalone School'}
-                    {schoolTopology.type === 'distributed' && 'Distributed Organization'}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-green-100 text-green-800 text-xs font-bold">
-                    <span className="w-1.5 h-1.5 rounded-full bg-green-600 animate-pulse"></span>
-                    Campus Gate Biometrics Active
-                  </span>
-                </div>
+                {topologyLabel && (
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="px-2.5 py-0.5 rounded-full bg-white/15 text-white text-xs tracking-wider uppercase backdrop-blur-sm font-semibold">
+                      Topology: {topologyLabel}
+                    </span>
+                  </div>
+                )}
                 <h1 className="text-3xl font-bold text-white mt-2">
-                  Good morning, Mrs. Balogun
+                  {greeting}{firstName ? `, ${firstName}` : ''}
                 </h1>
                 <p className="text-sm text-white/80">
-                  {getEnabledSectionsCount()} institutional wing{getEnabledSectionsCount() > 1 ? 's are' : ' is'} in active First Term operations.
-                  Turnstile attendance is running at 97.4% with 4 administrative sign-offs pending your review today.
+                  {(() => {
+                    const names = [
+                      schoolTopology.enabledSections.nursery && 'Nursery',
+                      schoolTopology.enabledSections.primary && 'Primary',
+                      schoolTopology.enabledSections.juniorSecondary && 'Junior Secondary',
+                      schoolTopology.enabledSections.seniorSecondary && 'Senior Secondary',
+                    ].filter(Boolean) as string[]
+                    if (names.length === 0) return 'No school sections are set up yet. '
+                    const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+                    return `${list} ${names.length === 1 ? 'section' : 'sections'} · `
+                  })()}
+                  <CurrentSessionText format="{term}, {session} session" fallback="No active academic session" />
                 </p>
               </div>
-              <div className="flex items-center gap-3 relative z-10 flex-shrink-0">
-                <div className="bg-white/10 backdrop-blur-md rounded-xl p-3 flex items-center gap-3">
-                  <svg className="w-7 h-7 text-green-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                  </svg>
-                  <div className="flex flex-col text-left">
-                    <span className="text-xs text-white/70 uppercase font-semibold">Lekki Node State</span>
-                    <span className="text-sm font-bold text-white">Local Server Synchronized</span>
+              {schoolTopology.campusCode && (
+                <div className="flex items-center gap-3 relative z-10 flex-shrink-0">
+                  <div className="bg-white/10 backdrop-blur-md rounded-xl p-3 flex flex-col text-left">
+                    <span className="text-xs text-white/70 uppercase font-semibold">Campus code</span>
+                    <span className="text-sm font-bold text-white">{schoolTopology.campusCode}</span>
                   </div>
                 </div>
-              </div>
+              )}
             </section>
 
             {/* WHOLE SCHOOL VIEW - Only show when 'all' is selected */}
@@ -1754,9 +1794,9 @@ export default function SchoolAdminDashboard() {
                       <span className="material-symbols-outlined text-2xl">admin_panel_settings</span>
                     </div>
                     <div>
-                      <h3 className="text-sm font-bold text-gray-900">{school?.name} Admin Desk</h3>
+                      <h3 className="text-sm font-bold text-gray-900">{formatOrgName(school?.name)} Admin Desk</h3>
                       <p className="text-xs text-gray-600">
-                        Managing registrar: {school?.schoolHeadName || 'School Admin'} · Shift logs archived to local core node.
+                        Managing registrar: {formatPersonName(school?.schoolHeadName) || 'School Admin'} · Shift logs archived to local core node.
                       </p>
                     </div>
                   </div>

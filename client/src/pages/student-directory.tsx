@@ -12,6 +12,7 @@ import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
+import { formatFullName, formatPersonName } from '@/lib/format-name'
 // ----------------------------------------------------------------------------
 // Real learners from /api/v1/students, shaped into the row model this page renders
 // ----------------------------------------------------------------------------
@@ -96,7 +97,7 @@ function toRow(s: Student, labels: LabelMaps, reference: ReferenceData | undefin
   const active = s.status === 'ACTIVE'
   return {
     id: s.id,
-    name: s.fullName || `${s.firstName} ${s.lastName}`,
+    name: formatPersonName(s.fullName) || formatFullName(s.firstName, s.lastName),
     admissionNo: s.admissionNumber,
     gender: label('GENDER', s.gender) || '—',
     classArm: s.classArmName ?? 'Unassigned',

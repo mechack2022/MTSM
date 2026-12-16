@@ -68,13 +68,13 @@ export default function StaffAttendancePage() {
 
   return (
     <AttendanceShell
-      title="Staff attendance"
+      title={perms.isSupervisor ? 'Staff attendance' : 'My attendance'}
       subtitle={
         perms.isSupervisor
           ? `Sign-in and the daily staff register${d?.term ? ` · ${d.term}${d.day.session ? `, ${d.day.session}` : ''}` : ''}`
           : 'Sign in when you arrive and sign out when you leave'
       }
-      crumbs={[{ label: 'Staff Management' }, { label: 'Staff attendance' }]}
+      crumbs={perms.isSupervisor ? [{ label: 'Staff Management' }, { label: 'Staff attendance' }] : [{ label: 'My Attendance' }]}
       actions={perms.isSupervisor ? <DateNav day={d?.day} onChange={setDate} source="staff" /> : undefined}
     >
       {me.data && (me.data.staffId || !perms.isSupervisor) && <MyDay me={me.data} />}
@@ -133,7 +133,7 @@ function useClock() {
   return now
 }
 
-function MyDay({ me }: { me: MyAttendance }) {
+export function MyDay({ me }: { me: MyAttendance }) {
   const now = useClock()
   const signIn = useSignIn()
   const signOut = useSignOut()

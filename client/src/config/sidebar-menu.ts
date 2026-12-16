@@ -4,7 +4,8 @@
 // Single source of truth for all sidebar menu items with role-based access
 // ============================================================================
 
-export type AccessScope = 'SYSTEM' | 'TENANT' | 'ASSIGNED_SCHOOLS' | 'OWN'
+// TEACHING: teachers (Teacher, Class Teacher, Subject Teacher) - their own work only
+export type AccessScope = 'SYSTEM' | 'TENANT' | 'ASSIGNED_SCHOOLS' | 'OWN' | 'TEACHING'
 
 // Icon type - stores the icon name which will be rendered by the component
 export type IconName =
@@ -51,11 +52,22 @@ export interface MenuItem {
   badge?: string | number // Optional badge (e.g., notification count)
 }
 
+/** The teacher menu section whose children are the teacher's own class arms. */
+export const TEACHER_CLASS_MENU = 'teacher-my-class'
+
 // ============================================================================
 // MENU CONFIGURATION
 // ============================================================================
 
 export const SIDEBAR_MENU: MenuItem[] = [
+  // ========== TEACHERS ==========
+  // One menu for every teacher. "My Class" is filled in by the sidebar from the
+  // class arms the teacher leads, and is hidden when they lead none.
+  { id: 'teacher-today', label: 'Today', icon: 'dashboard', path: '/teacher', accessScopes: ['TEACHING'] },
+  { id: TEACHER_CLASS_MENU, label: 'My Class', icon: 'classes', collapsible: true, accessScopes: ['TEACHING'], children: [] },
+  { id: 'teacher-attendance', label: 'My Attendance', icon: 'attendance', path: '/staff-attendance', accessScopes: ['TEACHING'] },
+  { id: 'teacher-profile', label: 'My Profile', icon: 'staff', path: '/teacher/profile', accessScopes: ['TEACHING'] },
+
   // ========== DASHBOARD ==========
   {
     id: 'dashboard',

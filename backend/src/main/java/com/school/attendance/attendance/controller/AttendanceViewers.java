@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.UUID;
 
 /** The signed-in person, for learner and staff attendance. */
-final class AttendanceViewers {
+public final class AttendanceViewers {
 
     /** Most senior first: the role shown in the audit log. */
     private static final List<String> ROLES = List.of("SCHOOL_ADMIN", "PRINCIPAL", "HEAD_TEACHER", "CLASS_TEACHER", "SUBJECT_TEACHER", "TEACHER");
@@ -18,7 +18,7 @@ final class AttendanceViewers {
 
     private AttendanceViewers() {}
 
-    static Viewer of(Jwt jwt) {
+    public static Viewer of(Jwt jwt) {
         String name = jwt.getClaimAsString("name");
         if (name == null || name.isBlank()) name = jwt.getClaimAsString("email");
         String role = ROLES.stream().filter(AttendanceViewers::hasRole).findFirst().orElse("STAFF");

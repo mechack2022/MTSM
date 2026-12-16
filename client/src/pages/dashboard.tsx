@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
+import { isTeacherRole } from '@/lib/teacher/types'
 import { useAuth, useCurrentContext } from '@/store'
 import { useLogout } from '@/hooks'
 
@@ -46,6 +47,11 @@ export default function DashboardPage() {
       default:
         return <SuperAdminDashboard /> // Default fallback to SuperAdmin for demo
     }
+  }
+
+  // Teachers have their own home
+  if (isTeacherRole(user?.roleName)) {
+    return <Navigate to="/teacher" replace />
   }
 
   // School admin has its own layout, render it directly

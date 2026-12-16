@@ -413,7 +413,7 @@ public class StudentAttendanceService {
         return settingsRepository.findById(v.schoolId()).orElse(AttendanceSettings.defaults(v.schoolId(), v.tenantId()));
     }
 
-    static DayInfo dayInfo(SchoolDays.Calendar cal, LocalDate date, LocalDate today) {
+    public static DayInfo dayInfo(SchoolDays.Calendar cal, LocalDate date, LocalDate today) {
         SchoolDays.Day d = cal.day(date);
         LocalDate prev = null, next = null;
         for (int i = 1; i <= 30 && prev == null; i++) if (cal.day(date.minusDays(i)).schoolDay()) prev = date.minusDays(i);

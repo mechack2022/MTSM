@@ -8,6 +8,7 @@
 
 import { useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
+import { Link } from 'react-router-dom'
 import { AdmissionsShell, Card, Dialog, EmptyState, Pill, Stat, btn, inputCls, labelCls } from '@/components/admissions/ui'
 import {
   ConfirmDialog,
@@ -165,11 +166,18 @@ export default function SchoolSubjectsPage() {
         ? 'The subjects your school offers. Most come from your group’s catalogue; you can stop offering some, change their periods, or add your own.'
         : 'The subjects your school offers. Only the School Admin can change them.'}
       crumbs={[{ label: 'School Settings' }, { label: 'Subjects' }]}
-      actions={canEdit && (
-        <button type="button" className={btn.primary} onClick={() => setEditing('new')} disabled={!options.data}>
-          <Icon name="add" className="text-[20px]" /> Add a school subject
-        </button>
-      )}
+      actions={
+        <>
+          <Link to="/class-subjects" className={btn.secondary + ' flex items-center gap-2'}>
+            <Icon name="table_view" className="text-[18px]" /> Subjects per class
+          </Link>
+          {canEdit && (
+            <button type="button" className={btn.primary} onClick={() => setEditing('new')} disabled={!options.data}>
+              <Icon name="add" className="text-[20px]" /> Add a school subject
+            </button>
+          )}
+        </>
+      }
     >
       {list.isError ? (
         <Card>

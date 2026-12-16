@@ -60,7 +60,7 @@ import SchoolAdminStaffDirectoryPage from '@/pages/school-admin-staff-directory'
 import AddStaffPage from '@/pages/add-staff'
 import EditStaffPage from '@/pages/edit-staff'
 import AddStaffSuccessPage from '@/pages/add-staff-success'
-import EmploymentAssignmentsPage from '@/pages/employment-assignments'
+import TeachingAssignmentsPage from '@/pages/teaching-assignments'
 import ClassesManagementPage from '@/pages/classes-management'
 import ClassStreamConfigurationPage from '@/pages/class-stream-configuration'
 import StudentDirectoryPage from '@/pages/student-directory'
@@ -86,6 +86,7 @@ import TeacherHomePage from '@/pages/teacher-home'
 import SchoolOverviewPage from '@/pages/school-overview'
 import TeacherClassPage from '@/pages/teacher-class'
 import TeacherProfilePage from '@/pages/teacher-profile'
+import TeacherTeachingPage from '@/pages/teacher-teaching'
 import ClassesSectionsPage from '@/pages/classes-sections'
 import DocumentsIdsPage from '@/pages/documents-ids'
 import DisciplineBehaviorPage from '@/pages/discipline-behavior'
@@ -99,6 +100,7 @@ import TenantConfigFeeTemplatesPage from '@/pages/tenant-config-fee-templates'
 import TenantConfigGeneralDefaultsPage from '@/pages/tenant-config-general-defaults'
 import SchoolSettingsPage from '@/pages/school-settings'
 import SchoolSubjectsPage from '@/pages/school-subjects'
+import ClassSubjectsPage from '@/pages/class-subjects'
 import { usePrefetchCodeSetBundle } from '@/hooks/use-application-code-sets'
 
 // ============================================================================
@@ -413,6 +415,14 @@ function AppRoutes() {
       />
       <Route path="/school-settings" element={<Navigate to="/school-settings/academic-calendar" replace />} />
       <Route
+        path="/class-subjects"
+        element={
+          <ProtectedRoute>
+            <ClassSubjectsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/school-settings/subjects"
         element={
           <ProtectedRoute>
@@ -524,11 +534,12 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       />
+      <Route path="/employment-assignments" element={<Navigate to="/teaching-assignments" replace />} />
       <Route
-        path="/employment-assignments"
+        path="/teaching-assignments"
         element={
           <ProtectedRoute>
-            <EmploymentAssignmentsPage />
+            <TeachingAssignmentsPage />
           </ProtectedRoute>
         }
       />
@@ -719,6 +730,14 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <TeacherClassPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/teacher/teaching"
+        element={
+          <ProtectedRoute>
+            <TeacherTeachingPage />
           </ProtectedRoute>
         }
       />

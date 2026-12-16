@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import api from '@/lib/api-client'
-import type { SchoolSubject, SubjectOptions, SubjectRequest, TenantSubject } from '@/lib/subjects/types'
+import type { ClassArmRef, ClassLevel, ClassSubjectsOverview, SchoolSubject, StreamCode, SubjectOptions, SubjectRequest, TenantSubject } from '@/lib/subjects/types'
 
 const fail = (error: any) => toast.error(error?.message || 'That did not work. Try again.')
 
@@ -59,6 +59,46 @@ export function useSchoolSubjectAction() {
       return (await api.put<SchoolSubject>(`/subjects/school/${a.id}/active`, { active: a.active })).data!
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['subjects'] }),
+    onError: fail,
+  })
+}
+
+// ---- Subjects per class level
+
+export function useClassSubjectsOverview() {
+  return useQuery({
+    queryKey: ['class-subjects'],
+    queryFn: async () => (await api.get<ClassSubjectsOverview>('/class-subjects')).data!,
+  })
+}
+
+export function useClassLevel(className: string | null) {
+  return useQuery({
+    queryKey: ['class-subjects', className],
+    queryFn: async () => (await api.get<ClassLevel>(`/class-subjects/${className}`)).data!,
+    enabled: !!className,
+  })
+}
+
+export function useSaveClassLevel() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (a: { className: string; entries: { subjectId: string; stream: StreamCode; compulsory: boolean }[] }) =>
+      (await api.put<ClassLevel>(`/class-subjects/${a.className}`, { entries: a.entries })).data!,
+    onSuccess: (data) => {
+      qc.setQueryData(['class-subjects', data.className], data)
+      qc.invalidateQueries({ queryKey: ['class-subjects'], exact: true })
+    },
+    onError: fail,
+  })
+}
+
+export function useSetArmStream() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (a: { armId: string; stream: StreamCode | null }) =>
+      (await api.put<ClassArmRef>(`/class-subjects/arms/${a.armId}/stream`, { stream: a.stream })).data!,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['class-subjects'] }),
     onError: fail,
   })
 }

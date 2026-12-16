@@ -80,3 +80,69 @@ export const SUBJECT_ICONS = [
   'palette', 'theater_comedy', 'music_note', 'sports_soccer', 'agriculture', 'construction', 'architecture',
   'church', 'mosque', 'restaurant', 'smart_toy', 'draw', 'record_voice_over', 'child_care', 'devices',
 ]
+
+// ---- Subjects per class level (see backend ClassSubjectController)
+
+export type StreamCode = 'ALL' | 'SCIENCE' | 'ARTS' | 'COMMERCIAL'
+export type CellValue = 'COMPULSORY' | 'ELECTIVE'
+
+export interface ClassArmRef {
+  id: string
+  name: string
+  stream: StreamCode | null
+  streamLabel: string | null
+}
+
+export interface StreamLoad {
+  stream: StreamCode
+  label: string
+  compulsory: number
+  elective: number
+  compulsoryPeriods: number
+  arms: number
+}
+
+export interface LevelSummary {
+  className: string
+  label: string
+  section: Section
+  sectionLabel: string
+  arms: ClassArmRef[]
+  streams: StreamLoad[]
+  armsWithoutStream: number
+}
+
+export interface ClassSubjectsOverview {
+  session: { id: string; name: string }
+  levels: LevelSummary[]
+  maxPeriods: number
+}
+
+export interface SubjectLine {
+  subjectId: string
+  code: string
+  name: string
+  icon: string | null
+  type: SubjectTypeCode
+  typeLabel: string
+  track: TrackCode
+  trackLabel: string
+  periodsPerWeek: number
+  /** false: the school no longer offers it; saving removes it */
+  offered: boolean
+  /** true: retired (by your group, or the school's own); saving removes it */
+  retired: boolean
+  cells: Partial<Record<StreamCode, CellValue>>
+}
+
+export interface ClassLevel {
+  session: { id: string; name: string }
+  className: string
+  label: string
+  section: Section
+  sectionLabel: string
+  streams: { code: StreamCode; label: string }[]
+  arms: ClassArmRef[]
+  subjects: SubjectLine[]
+  maxPeriods: number
+}

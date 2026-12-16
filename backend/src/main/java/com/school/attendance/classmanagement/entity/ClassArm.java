@@ -58,6 +58,10 @@ public class ClassArm {
     @Column(name = "current_enrollment", nullable = false)
     private Integer currentEnrollment = 0;
 
+    /** Senior Secondary only: SCIENCE, ARTS or COMMERCIAL ({@link com.school.attendance.subject.entity.ClassStream}); null = not set. */
+    @Column(name = "stream", length = 20)
+    private String stream;
+
     @Column(name = "lead_caregiver_id")
     private UUID leadCaregiverId; // FK to Staff
 

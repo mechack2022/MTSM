@@ -59,19 +59,28 @@ public class SubjectService {
                 Arrays.stream(SubjectTrack.values()).map(t -> new Option(t.name(), t.label())).toList());
     }
 
-    /** A new tenant starts from the standard list, once. */
+    /**
+     * A new tenant starts from the standard list. Standard subjects added to the list later are added
+     * to tenants that never had them; codes are never reused, so a retired one is not brought back.
+     */
     @Transactional
     public void ensureSeeded(UUID tenantId) {
-        if (subjects.countTenantSubjects(tenantId) > 0) return;
-        int order = 0;
+        List<Subject> existing = subjects.findTenantSubjects(tenantId);
+        Set<String> have = existing.stream().map(Subject::getCode).collect(Collectors.toSet());
+        if (have.size() >= DefaultSubjects.ALL.size()
+                && DefaultSubjects.ALL.stream().allMatch(d -> have.contains(d.code()))) return;
+        int order = existing.size();
+        int added = 0;
         for (DefaultSubjects.Default d : DefaultSubjects.ALL) {
+            if (have.contains(d.code()) || subjects.existsByTenantIdAndCode(tenantId, d.code())) continue;
             subjects.save(Subject.builder()
                     .tenantId(tenantId).code(d.code()).name(d.name()).description(d.description()).icon(d.icon())
                     .section(d.section()).subjectType(d.type()).track(d.track()).periodsPerWeek(d.periods())
                     .practical(d.practical()).locked(SubjectType.CORE.name().equals(d.type()))
                     .active(true).sortOrder(order++).createdBy("system").build());
+            added++;
         }
-        log.info("Seeded {} standard subjects for tenant {}", order, tenantId);
+        if (added > 0) log.info("Added {} standard subjects for tenant {}", added, tenantId);
     }
 
     // ------------------------------------------------------------------ tenant
@@ -160,6 +169,20 @@ public class SubjectService {
             rows.add(schoolRow(s, "SCHOOL", s.getActive(), s.getPeriodsPerWeek(), null, s.getActive()));
         }
         return rows;
+    }
+
+    /**
+     * Subjects of this tenant the school's list leaves out because the tenant retired them,
+     * so pages that still refer to one can name it. Not offered, not active.
+     */
+    @Transactional(readOnly = true)
+    public List<SchoolSubject> retiredTenantSubjects(Collection<UUID> ids) {
+        if (ids.isEmpty()) return List.of();
+        UUID tenant = tenantId();
+        return subjects.findAllById(ids).stream()
+                .filter(s -> tenant.equals(s.getTenantId()) && s.isTenantSubject() && !s.getActive())
+                .map(s -> schoolRow(s, "RETIRED", false, s.getPeriodsPerWeek(), s.getPeriodsPerWeek(), false))
+                .toList();
     }
 
     /** Offer or stop offering a tenant subject, or give it this school's periods. */

@@ -242,14 +242,13 @@ export function TermCard({ t }: { t: TermInfo }) {
 /** Honest about what is not built yet. */
 function ComingNext() {
   const items = [
-    { icon: 'menu_book', title: 'My subjects & classes', body: 'Once the school sets subjects and who teaches what.' },
     { icon: 'grading', title: 'Score entry & results', body: 'Continuous assessment and exam scores per subject.' },
     { icon: 'edit_note', title: 'Lesson notes', body: "Weekly notes from the school's template and scheme of work." },
   ]
   return (
     <Card>
       <CardHeader icon="upcoming" title="Coming to your page" subtitle="These open as the school sets them up" />
-      <ul className="grid sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-100">
+      <ul className="grid sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-100">
         {items.map((x) => (
           <li key={x.title} className="p-5">
             <Icon name={x.icon} className="text-[22px] text-slate-400" />

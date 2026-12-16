@@ -68,6 +68,7 @@ export const SIDEBAR_MENU: MenuItem[] = [
   { id: 'teacher-today', label: 'Today', icon: 'dashboard', path: '/teacher', accessScopes: ['TEACHING'] },
   { id: 'leader-overview', label: 'School Overview', icon: 'dashboard', path: '/school-overview', accessScopes: ['LEADERSHIP'] },
   { id: TEACHER_CLASS_MENU, label: 'My Class', icon: 'classes', collapsible: true, accessScopes: ['TEACHING', 'LEADERSHIP'], children: [] },
+  { id: 'teacher-teaching', label: 'My Teaching', icon: 'book', path: '/teacher/teaching', accessScopes: ['TEACHING', 'LEADERSHIP'] },
   { id: 'teacher-attendance', label: 'My Attendance', icon: 'attendance', path: '/staff-attendance', accessScopes: ['TEACHING', 'REGISTRY', 'OWN'] },
 
   // ========== DASHBOARD ==========
@@ -126,11 +127,10 @@ export const SIDEBAR_MENU: MenuItem[] = [
         path: '/staff-onboarding',
       },
       {
-        id: 'employment-assignments',
-        accessScopes: ['ASSIGNED_SCHOOLS'],
-        label: 'Employment & Assignments',
+        id: 'teaching-assignments',
+        label: 'Teaching Assignments',
         icon: 'userGroup',
-        path: '/employment-assignments',
+        path: '/teaching-assignments',
       },
       {
         id: 'staff-attendance',
@@ -164,8 +164,12 @@ export const SIDEBAR_MENU: MenuItem[] = [
     id: 'school-subjects',
     label: 'Subjects',
     icon: 'book',
-    path: '/school-settings/subjects',
+    collapsible: true,
     accessScopes: ['ASSIGNED_SCHOOLS', 'LEADERSHIP'],
+    children: [
+      { id: 'school-subjects-offered', label: 'Subjects Offered', icon: 'book', path: '/school-settings/subjects' },
+      { id: 'school-subjects-classes', label: 'Subjects per Class', icon: 'classes', path: '/class-subjects' },
+    ],
   },
 
   // ========== STUDENT MANAGEMENT ==========

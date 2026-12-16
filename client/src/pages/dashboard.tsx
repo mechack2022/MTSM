@@ -49,6 +49,18 @@ export default function DashboardPage() {
     }
   }
 
+  // Head Teachers and Principals have the school overview
+  if (['HEAD_TEACHER', 'PRINCIPAL'].includes(user?.roleName?.toUpperCase() ?? '')) {
+    return <Navigate to="/school-overview" replace />
+  }
+
+  if (user?.roleName?.toUpperCase() === 'REGISTRAR') {
+    return <Navigate to="/admissions-enrollment" replace />
+  }
+  if (user?.roleName?.toUpperCase() === 'STAFF') {
+    return <Navigate to="/staff-attendance" replace />
+  }
+
   // Teachers have their own home
   if (isTeacherRole(user?.roleName)) {
     return <Navigate to="/teacher" replace />

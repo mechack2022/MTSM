@@ -16,6 +16,7 @@ import toast from 'react-hot-toast'
 import { CodeSetLabel, CodeSetSelect } from '@/components/code-sets/CodeSetField'
 import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 import { PhoneInput } from '@/components/forms/PhoneInput'
+import { StaffAccessCard } from '@/components/staff/StaffAccessCard'
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
@@ -522,6 +523,8 @@ export default function EditStaffPage() {
 
               {/* Column 3: Credentials & Administrative Actions (3 cols) */}
               <div className="lg:col-span-3 space-y-6">
+                <StaffAccessCard staffId={staffData.id} section={staffData.schoolSection ?? null} email={staffData.email} />
+
                 {/* Statutory Vetting & Credentials */}
                 <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
                   <h3 className="text-sm font-bold text-[var(--md-sys-color-on-surface,#1a1c1e)] uppercase tracking-wide mb-4">

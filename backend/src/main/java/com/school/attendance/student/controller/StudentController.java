@@ -40,7 +40,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class StudentController {
 
-    private static final String VIEW = "hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER', 'TEACHER', 'CLASS_TEACHER', 'SUBJECT_TEACHER')";
+    // The whole school's learners. Teachers see their own class's learners through /api/v1/teacher.
+    private static final String VIEW = "hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER')";
     private static final String MANAGE = "hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER')";
     private static final String GUARDIANS = "hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL')";
     private static final String ADMIN = "hasRole('SCHOOL_ADMIN')";

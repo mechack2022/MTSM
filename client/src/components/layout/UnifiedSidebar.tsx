@@ -155,6 +155,9 @@ export function UnifiedSidebar() {
       'TEACHER': 'TEACHING',
       'CLASS_TEACHER': 'TEACHING',
       'SUBJECT_TEACHER': 'TEACHING',
+      'HEAD_TEACHER': 'LEADERSHIP',
+      'PRINCIPAL': 'LEADERSHIP',
+      'REGISTRAR': 'REGISTRY',
       'STAFF': 'OWN',
     }
 
@@ -163,7 +166,8 @@ export function UnifiedSidebar() {
 
   const effectiveAccessScope = getUserAccessScope()
   const isTeacher = effectiveAccessScope === 'TEACHING'
-  const teacherHome = useTeacherHome(isTeacher)
+  const isLeader = effectiveAccessScope === 'LEADERSHIP'
+  const teacherHome = useTeacherHome(isTeacher || isLeader)
 
   // A teacher's "My Class": each class arm they lead (learners, register)
   const myClassChildren = (): MenuItem[] => {
@@ -290,7 +294,7 @@ export function UnifiedSidebar() {
             <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider truncate">
               {isTenantAdmin
                 ? `Tenant Admin · ${tenant?.code || 'N/A'}`
-                : `${isTeacher ? 'Teacher' : 'School Admin'} · ${selectedSchool?.code || 'CAMPUS'}`}
+                : `${isTeacher ? 'Teacher' : isLeader ? (user?.roleName?.toUpperCase() === 'PRINCIPAL' ? 'Principal' : 'Head Teacher') : effectiveAccessScope === 'REGISTRY' ? 'Registrar' : effectiveAccessScope === 'OWN' ? 'Staff' : 'School Admin'} · ${selectedSchool?.code || 'CAMPUS'}`}
             </span>
           </div>
         </div>

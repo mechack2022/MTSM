@@ -92,7 +92,7 @@ public class TenantController {
     }
 
     @GetMapping("/me")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'SCHOOL_ADMIN', 'TEACHER')")
+    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'SCHOOL_ADMIN', 'REGISTRAR', 'PRINCIPAL', 'HEAD_TEACHER', 'TEACHER', 'CLASS_TEACHER', 'SUBJECT_TEACHER', 'STAFF')")
     public ResponseEntity<TenantResponse> getMyTenant(@org.springframework.security.core.annotation.AuthenticationPrincipal org.springframework.security.oauth2.jwt.Jwt jwt) {
         String tenantIdStr = jwt.getClaimAsString("tenant_id");
         if (tenantIdStr == null || tenantIdStr.isBlank()) {

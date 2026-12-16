@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import api from '@/lib/api-client'
 import type { Staff, CreateStaffRequest, UpdateStaffRequest, StaffRole, SchoolSection } from '@/types'
+import type { RoleOptions, StaffLoginStatus, AccessRoleCode } from '@/types/staff'
 
 export function useStaff(params?: {
   section?: SchoolSection
@@ -70,6 +71,16 @@ export function usePendingActivationStaff() {
       return response.data!
     },
     staleTime: 2 * 60 * 1000,
+  })
+}
+
+/** Job titles for a section (with the suggested app access) and the access levels. */
+export function useRoleOptions(section: SchoolSection | null) {
+  return useQuery({
+    queryKey: ['staff', 'role-options', section],
+    queryFn: async () => (await api.get<RoleOptions>(`/staff/role-options?section=${section}`)).data!,
+    enabled: !!section,
+    staleTime: 30 * 60 * 1000,
   })
 }
 
@@ -190,6 +201,35 @@ export function useActivateStaffAccount() {
 
     onError: (error: any) => {
       console.error('Failed to activate staff account:', error)
+    },
+  })
+}
+
+export function useStaffLogin(staffId: string | null) {
+  return useQuery({
+    queryKey: ['staff', staffId, 'login'],
+    queryFn: async () => (await api.get<StaffLoginStatus>(`/staff/${staffId}/login`)).data!,
+    enabled: !!staffId,
+  })
+}
+
+/** Create a login, resend its email, or change the app access */
+export function useStaffLoginAction(staffId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (a: { kind: 'create' | 'resend' | 'access'; accessRole?: AccessRoleCode }) => {
+      const url = a.kind === 'access' ? `/staff/${staffId}/access` : a.kind === 'resend' ? `/staff/${staffId}/login/resend` : `/staff/${staffId}/login`
+      const res = a.kind === 'access'
+        ? await api.put<StaffLoginStatus>(url, { accessRole: a.accessRole })
+        : await api.post<StaffLoginStatus>(url, { accessRole: a.accessRole })
+      return res.data!
+    },
+    onSuccess: (data) => {
+      queryClient.setQueryData(['staff', staffId, 'login'], data)
+      queryClient.invalidateQueries({ queryKey: ['staff'] })
+    },
+    onError: (error: any) => {
+      toast.error(error?.message || 'That did not work. Try again.')
     },
   })
 }

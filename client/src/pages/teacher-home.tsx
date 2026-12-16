@@ -203,7 +203,7 @@ function ClassRow(p: {
   )
 }
 
-function TermCard({ t }: { t: TermInfo }) {
+export function TermCard({ t }: { t: TermInfo }) {
   const start = new Date(t.start).getTime()
   const end = new Date(t.end).getTime()
   const pct = Math.min(100, Math.max(0, Math.round(((Date.now() - start) / (end - start)) * 100)))

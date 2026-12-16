@@ -79,6 +79,8 @@ export function KeycloakProvider({ children }: KeycloakProviderProps) {
           else if (roles.includes('class_teacher')) role = 'CLASS_TEACHER'
           else if (roles.includes('subject_teacher')) role = 'SUBJECT_TEACHER'
           else if (roles.includes('teacher')) role = 'TEACHER'
+          else if (roles.includes('registrar')) role = 'REGISTRAR'
+          else if (roles.includes('staff')) role = 'STAFF'
 
           const user = {
             id: tokenParsed.sub || '',
@@ -196,6 +198,8 @@ function getRoleName(tokenParsed: any): string {
   if (roles.includes('class_teacher')) return 'CLASS_TEACHER'
   if (roles.includes('subject_teacher')) return 'SUBJECT_TEACHER'
   if (roles.includes('teacher')) return 'TEACHER'
+  if (roles.includes('registrar')) return 'REGISTRAR'
+  if (roles.includes('staff')) return 'STAFF'
   if (roles.includes('student')) return 'STUDENT'
   if (roles.includes('guardian')) return 'GUARDIAN'
 

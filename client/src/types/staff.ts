@@ -121,6 +121,8 @@ export interface CreateStaffRequest {
   phone?: string
   schoolSection: SchoolSection
   primaryRole: StaffRole
+  /** What the login can do; empty = suggested from the job title */
+  accessRole?: AccessRoleCode
   /** STAFF_DEPARTMENT code set code */
   department?: string
   /** QUALIFICATION code set code */
@@ -173,3 +175,42 @@ export const EMPLOYMENT_STATUS_LABELS = {
   ON_LEAVE: 'On Leave',
 }
 
+
+// ---- Job titles and app access (GET /staff/role-options?section=) -------------------------
+
+export type AccessRoleCode = 'SCHOOL_ADMIN' | 'PRINCIPAL' | 'HEAD_TEACHER' | 'REGISTRAR' | 'TEACHER' | 'STAFF'
+
+export interface JobOption {
+  code: StaffRole
+  label: string
+  category: string
+  suggestedAccess: AccessRoleCode
+}
+
+export interface AccessOption {
+  code: AccessRoleCode
+  label: string
+  description: string
+  /** false: only the School Admin can give it */
+  allowed: boolean
+}
+
+export interface RoleOptions {
+  jobs: JobOption[]
+  access: AccessOption[]
+}
+
+/** A staff member's login, as the School Admin sees it */
+export interface StaffLoginStatus {
+  /** NONE: never had a login; BROKEN: linked to a login that no longer exists */
+  state: 'NONE' | 'BROKEN' | 'ACTIVE' | 'DISABLED'
+  accessRole: AccessRoleCode | null
+  accessRoleDisplay: string | null
+  suggestedAccess: AccessRoleCode
+  /** the recorded access and the login's roles disagree */
+  recordMismatch: boolean
+  invitationSentAt?: string | null
+  accountActivatedAt?: string | null
+  /** set after create/resend: whether the email went out */
+  invitationSent?: boolean | null
+}

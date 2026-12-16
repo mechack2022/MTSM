@@ -32,6 +32,9 @@ public class StaffResponse {
 
     private StaffRole primaryRole;
     private String primaryRoleDisplay;
+    /** AccessRole name, null if not recorded */
+    private String accessRole;
+    private String accessRoleDisplay;
 
     private String department;
 

@@ -5,7 +5,9 @@
 // ============================================================================
 
 // TEACHING: teachers (Teacher, Class Teacher, Subject Teacher) - their own work only
-export type AccessScope = 'SYSTEM' | 'TENANT' | 'ASSIGNED_SCHOOLS' | 'OWN' | 'TEACHING'
+// LEADERSHIP: Head Teacher, Principal - the school's day, staff, learners, admissions (no settings, no audit)
+// REGISTRY: Registrar - admissions, own sign-in and profile. OWN: non-teaching staff - own sign-in and profile
+export type AccessScope = 'SYSTEM' | 'TENANT' | 'ASSIGNED_SCHOOLS' | 'OWN' | 'TEACHING' | 'LEADERSHIP' | 'REGISTRY'
 
 // Icon type - stores the icon name which will be rendered by the component
 export type IconName =
@@ -64,9 +66,9 @@ export const SIDEBAR_MENU: MenuItem[] = [
   // One menu for every teacher. "My Class" is filled in by the sidebar from the
   // class arms the teacher leads, and is hidden when they lead none.
   { id: 'teacher-today', label: 'Today', icon: 'dashboard', path: '/teacher', accessScopes: ['TEACHING'] },
-  { id: TEACHER_CLASS_MENU, label: 'My Class', icon: 'classes', collapsible: true, accessScopes: ['TEACHING'], children: [] },
-  { id: 'teacher-attendance', label: 'My Attendance', icon: 'attendance', path: '/staff-attendance', accessScopes: ['TEACHING'] },
-  { id: 'teacher-profile', label: 'My Profile', icon: 'staff', path: '/teacher/profile', accessScopes: ['TEACHING'] },
+  { id: 'leader-overview', label: 'School Overview', icon: 'dashboard', path: '/school-overview', accessScopes: ['LEADERSHIP'] },
+  { id: TEACHER_CLASS_MENU, label: 'My Class', icon: 'classes', collapsible: true, accessScopes: ['TEACHING', 'LEADERSHIP'], children: [] },
+  { id: 'teacher-attendance', label: 'My Attendance', icon: 'attendance', path: '/staff-attendance', accessScopes: ['TEACHING', 'REGISTRY', 'OWN'] },
 
   // ========== DASHBOARD ==========
   {
@@ -101,7 +103,7 @@ export const SIDEBAR_MENU: MenuItem[] = [
     label: 'Staff Management',
     icon: 'staff',
     collapsible: true,
-    accessScopes: ['ASSIGNED_SCHOOLS'],
+    accessScopes: ['ASSIGNED_SCHOOLS', 'LEADERSHIP'],
     children: [
       {
         id: 'staff-directory',
@@ -111,18 +113,21 @@ export const SIDEBAR_MENU: MenuItem[] = [
       },
       {
         id: 'add-staff',
+        accessScopes: ['ASSIGNED_SCHOOLS'],
         label: 'Add Staff',
         icon: 'userAdd',
         path: '/add-staff',
       },
       {
         id: 'staff-onboarding',
+        accessScopes: ['ASSIGNED_SCHOOLS'],
         label: 'Staff Onboarding',
         icon: 'checkCircle',
         path: '/staff-onboarding',
       },
       {
         id: 'employment-assignments',
+        accessScopes: ['ASSIGNED_SCHOOLS'],
         label: 'Employment & Assignments',
         icon: 'userGroup',
         path: '/employment-assignments',
@@ -151,7 +156,16 @@ export const SIDEBAR_MENU: MenuItem[] = [
     label: 'Classes, Streams & Arms',
     icon: 'classes',
     path: '/classes-management',
-    accessScopes: ['ASSIGNED_SCHOOLS'],
+    accessScopes: ['ASSIGNED_SCHOOLS', 'LEADERSHIP'],
+  },
+
+  // ========== SUBJECTS (School Admin changes; leaders view) ==========
+  {
+    id: 'school-subjects',
+    label: 'Subjects',
+    icon: 'book',
+    path: '/school-settings/subjects',
+    accessScopes: ['ASSIGNED_SCHOOLS', 'LEADERSHIP'],
   },
 
   // ========== STUDENT MANAGEMENT ==========
@@ -160,7 +174,7 @@ export const SIDEBAR_MENU: MenuItem[] = [
     label: 'Learner Management',
     icon: 'students',
     collapsible: true,
-    accessScopes: ['ASSIGNED_SCHOOLS'],
+    accessScopes: ['ASSIGNED_SCHOOLS', 'LEADERSHIP'],
     children: [
       {
         id: 'student-directory',
@@ -176,30 +190,35 @@ export const SIDEBAR_MENU: MenuItem[] = [
       },
       {
         id: 'classes-sections',
+        accessScopes: ['ASSIGNED_SCHOOLS'],
         label: 'Classes & Sections',
         icon: 'classes',
         path: '/classes-sections',
       },
       {
         id: 'academic-records-grades',
+        accessScopes: ['ASSIGNED_SCHOOLS'],
         label: 'Academic Records / Grades',
         icon: 'academicRecords',
         path: '/academic-records-grades',
       },
       {
         id: 'discipline-behavior',
+        accessScopes: ['ASSIGNED_SCHOOLS'],
         label: 'Discipline & Behavior',
         icon: 'warning',
         path: '/discipline-behavior',
       },
       {
         id: 'documents-ids',
+        accessScopes: ['ASSIGNED_SCHOOLS'],
         label: 'Documents & IDs',
         icon: 'document',
         path: '/documents-ids',
       },
       {
         id: 'import-export',
+        accessScopes: ['ASSIGNED_SCHOOLS'],
         label: 'Import / Export',
         icon: 'upload',
         path: '/import-export',
@@ -222,10 +241,10 @@ export const SIDEBAR_MENU: MenuItem[] = [
     label: 'Admissions',
     icon: 'userAdd',
     collapsible: true,
-    accessScopes: ['ASSIGNED_SCHOOLS'],
+    accessScopes: ['ASSIGNED_SCHOOLS', 'LEADERSHIP', 'REGISTRY'],
     children: [
       { id: 'admissions-enrollment', label: 'Applicant Pipeline', icon: 'userGroup', path: '/admissions-enrollment' },
-      { id: 'admissions-new', label: 'Register Applicant', icon: 'userAdd', path: '/admissions/new' },
+      { id: 'admissions-new', accessScopes: ['ASSIGNED_SCHOOLS', 'REGISTRY'], label: 'Register Applicant', icon: 'userAdd', path: '/admissions/new' },
       { id: 'admissions-intakes', label: 'Intakes', icon: 'calendar', path: '/admissions/intakes' },
       { id: 'admissions-tests', label: 'Entrance Tests', icon: 'clipboard', path: '/admissions/tests' },
       { id: 'admissions-question-bank', label: 'Question Bank', icon: 'book', path: '/admissions/question-bank' },
@@ -310,7 +329,6 @@ export const SIDEBAR_MENU: MenuItem[] = [
     children: [
       { id: 'school-academic-calendar', label: 'Academic Calendar', icon: 'calendar', path: '/school-settings/academic-calendar' },
       { id: 'school-code-sets', label: 'Code Sets', icon: 'database', path: '/school-settings/code-sets' },
-      { id: 'school-subjects', label: 'Subjects Catalogue', icon: 'book', path: '/school-settings/subjects' },
       { id: 'school-sports-houses', label: 'Sports Houses', icon: 'house', path: '/school-settings/sports-houses' },
       { id: 'school-fee-templates', label: 'Fee Templates', icon: 'money', path: '/school-settings/fee-templates' },
       { id: 'school-general-defaults', label: 'General Defaults', icon: 'settings', path: '/school-settings/general-defaults' },
@@ -351,4 +369,5 @@ export const SIDEBAR_MENU: MenuItem[] = [
     path: '/tenant-admin/audit-logs',
     accessScopes: ['TENANT'],
   },
+  { id: 'teacher-profile', label: 'My Profile', icon: 'staff', path: '/teacher/profile', accessScopes: ['TEACHING', 'LEADERSHIP', 'REGISTRY', 'OWN'] },
 ]

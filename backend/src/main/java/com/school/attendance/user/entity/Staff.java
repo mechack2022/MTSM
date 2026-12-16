@@ -63,6 +63,10 @@ public class Staff {
     @Column(name = "primary_role", nullable = false, length = 100)
     private StaffRole primaryRole;
 
+    /** {@link AccessRole} name: what the login can do. Null for staff added before it was recorded. */
+    @Column(name = "access_role", length = 20)
+    private String accessRole;
+
     /** Code from the tenant's STAFF_DEPARTMENT code set. */
     @Column(name = "department", length = 100)
     private String department;

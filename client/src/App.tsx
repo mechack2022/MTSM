@@ -83,6 +83,7 @@ import StudentAttendancePage from '@/pages/student-attendance'
 import AttendanceRegisterPage from '@/pages/attendance-register'
 import StaffAttendancePage from '@/pages/staff-attendance'
 import TeacherHomePage from '@/pages/teacher-home'
+import SchoolOverviewPage from '@/pages/school-overview'
 import TeacherClassPage from '@/pages/teacher-class'
 import TeacherProfilePage from '@/pages/teacher-profile'
 import ClassesSectionsPage from '@/pages/classes-sections'
@@ -97,6 +98,7 @@ import TenantConfigSportsHousesPage from '@/pages/tenant-config-sports-houses'
 import TenantConfigFeeTemplatesPage from '@/pages/tenant-config-fee-templates'
 import TenantConfigGeneralDefaultsPage from '@/pages/tenant-config-general-defaults'
 import SchoolSettingsPage from '@/pages/school-settings'
+import SchoolSubjectsPage from '@/pages/school-subjects'
 import { usePrefetchCodeSetBundle } from '@/hooks/use-application-code-sets'
 
 // ============================================================================
@@ -411,6 +413,14 @@ function AppRoutes() {
       />
       <Route path="/school-settings" element={<Navigate to="/school-settings/academic-calendar" replace />} />
       <Route
+        path="/school-settings/subjects"
+        element={
+          <ProtectedRoute>
+            <SchoolSubjectsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/school-settings/:module"
         element={
           <ProtectedRoute>
@@ -685,6 +695,14 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <StudentAttendancePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/school-overview"
+        element={
+          <ProtectedRoute>
+            <SchoolOverviewPage />
           </ProtectedRoute>
         }
       />

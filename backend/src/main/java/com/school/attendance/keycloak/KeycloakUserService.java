@@ -7,6 +7,7 @@ import org.keycloak.admin.client.Keycloak;
 import org.keycloak.admin.client.resource.RealmResource;
 import org.keycloak.admin.client.resource.UserResource;
 import org.keycloak.representations.idm.CredentialRepresentation;
+import org.keycloak.representations.idm.RoleRepresentation;
 import org.keycloak.representations.idm.UserRepresentation;
 import org.springframework.stereotype.Service;
 
@@ -125,6 +126,48 @@ public class KeycloakUserService {
             log.warn("Could not assign role {} to user {}: {}. Role may not exist or user may already have it.",
                     roleName, userId, e.getMessage());
         }
+    }
+
+    /** Creates the realm role if missing, puts it on the user, and fails loudly if it cannot. */
+    public void assignRealmRoleStrict(String userId, String roleName) {
+        RealmResource realm = keycloak.realm(config.getRealm());
+        RoleRepresentation role;
+        try {
+            role = realm.roles().get(roleName).toRepresentation();
+        } catch (jakarta.ws.rs.NotFoundException missing) {
+            RoleRepresentation created = new RoleRepresentation();
+            created.setName(roleName);
+            realm.roles().create(created);
+            role = realm.roles().get(roleName).toRepresentation();
+            log.info("Created missing realm role {}", roleName);
+        }
+        realm.users().get(userId).roles().realmLevel().add(List.of(role));
+    }
+
+    /** Whether a login with this id exists in the realm. */
+    public boolean userExists(String userId) {
+        try {
+            keycloak.realm(config.getRealm()).users().get(userId).toRepresentation();
+            return true;
+        } catch (jakarta.ws.rs.NotFoundException e) {
+            return false;
+        }
+    }
+
+    /** The login's realm role names. */
+    public java.util.Set<String> realmRoleNames(String userId) {
+        return keycloak.realm(config.getRealm()).users().get(userId).roles().realmLevel().listAll().stream()
+                .map(RoleRepresentation::getName).collect(java.util.stream.Collectors.toSet());
+    }
+
+    /** Gives the login {@code roleName} and takes away every other role in {@code family}. Adds before it removes. */
+    public void replaceRealmRole(String userId, String roleName, java.util.Set<String> family) {
+        assignRealmRoleStrict(userId, roleName);
+        RealmResource realm = keycloak.realm(config.getRealm());
+        List<RoleRepresentation> drop = realm.users().get(userId).roles().realmLevel().listAll().stream()
+                .filter(r -> family.contains(r.getName()) && !r.getName().equals(roleName))
+                .toList();
+        if (!drop.isEmpty()) realm.users().get(userId).roles().realmLevel().remove(drop);
     }
 
     public void removeRoleFromUser(String userId, String roleName) {

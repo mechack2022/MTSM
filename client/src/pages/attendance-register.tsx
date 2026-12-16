@@ -16,8 +16,7 @@ import { useRegister, useSaveRegister } from '@/hooks/use-attendance'
 import { SECTION_LABEL, errorText, fmtDateTime } from '@/lib/admissions/meta'
 import { STATUSES, STATUS_META, isoDate, rateTone, type AttendanceStatus, type Register, type RegisterRow } from '@/lib/attendance/meta'
 import { formatPersonName } from '@/lib/format-name'
-import { AttendanceShell, Card, ClosedDay, CountUp, DateNav, Icon, Rise, StatusBar, StudentRecordDialog, btn } from '@/components/attendance/ui'
-import { Initials } from '@/pages/student-attendance'
+import { AttendanceShell, Card, ClosedDay, CountUp, DateNav, Icon, Initials, Rise, StatusBar, StatusToggle, StudentRecordDialog, btn } from '@/components/attendance/ui'
 
 type Mark = { status: AttendanceStatus; reason: string }
 
@@ -358,34 +357,6 @@ export default function AttendanceRegisterPage() {
   )
 }
 
-/** Four big choices; the chosen one fills with its colour and pops. */
-function StatusToggle({ value, disabled, onChange }: { value: AttendanceStatus; disabled: boolean; onChange: (s: AttendanceStatus) => void }) {
-  return (
-    <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100" role="radiogroup" aria-label="Attendance">
-      {STATUSES.map((s) => {
-        const m = STATUS_META[s]
-        const on = value === s
-        return (
-          <button
-            key={s}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            disabled={disabled}
-            onClick={() => onChange(s)}
-            title={`${m.label} (${m.short})`}
-            className={`h-9 px-2.5 sm:px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all duration-150 disabled:cursor-not-allowed ${
-              on ? `${m.solid} ${s === 'LATE' ? 'text-slate-900' : 'text-white'} shadow-sm att-pop` : 'text-slate-500 hover:bg-white hover:text-slate-800 disabled:hover:bg-transparent'
-            } ${disabled && !on ? 'opacity-40' : ''}`}
-          >
-            <Icon name={m.icon} className="text-[16px]" />
-            <span className="hidden md:inline">{m.label}</span>
-          </button>
-        )
-      })}
-    </div>
-  )
-}
 
 function Kbd({ children }: { children: string }) {
   return <kbd className="px-1.5 py-0.5 rounded bg-slate-100 ring-1 ring-slate-200 text-[10px] font-bold text-slate-600">{children}</kbd>

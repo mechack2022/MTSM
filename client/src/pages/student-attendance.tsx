@@ -25,6 +25,7 @@ import {
   DateNav,
   EmptyState,
   Icon,
+  Initials,
   RateRing,
   Rise,
   StatusBar,
@@ -430,11 +431,6 @@ function SettingsCard() {
   )
 }
 
-export function Initials({ name, className = 'w-9 h-9 text-xs' }: { name: string; className?: string }) {
-  const parts = name.trim().split(/\s+/)
-  const text = ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase()
-  return <span className={`rounded-full bg-slate-100 text-slate-700 font-bold flex items-center justify-center shrink-0 ${className}`}>{text}</span>
-}
 
 function Skeleton() {
   return (

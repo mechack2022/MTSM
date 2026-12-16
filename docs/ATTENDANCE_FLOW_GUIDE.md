@@ -7,7 +7,7 @@ Each part covers one person: what they do, where in the app, and what happens ne
 The app says **learner** throughout, because a school has both pupils (primary)
 and students (secondary). Code and API names still say `student`.
 
-Staff attendance will follow, on the same calendar and statuses.
+Staff attendance uses the same calendar and marks: see [STAFF_ATTENDANCE_FLOW_GUIDE.md](STAFF_ATTENDANCE_FLOW_GUIDE.md).
 
 | # | Who | Does what |
 |---|---|---|
@@ -253,7 +253,6 @@ Tests: `StudentAttendanceIT` (run with `-Dtest=StudentAttendanceIT`).
 
 ## Not built yet
 
-- Staff attendance
 - Attendance reports and export (by class, by month, per learner)
 - Real attendance figures on the dashboards
 - Absence follow-up (e.g. flag a learner absent 3 days in a row)

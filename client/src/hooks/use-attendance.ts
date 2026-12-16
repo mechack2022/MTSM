@@ -17,7 +17,7 @@ export const attendanceKeys = {
   register: (armId: string, date: string) => ['attendance', 'register', armId, date] as const,
   student: (id: string) => ['attendance', 'student', id] as const,
   settings: ['attendance', 'settings'] as const,
-  month: (month: string) => ['attendance', 'month', month] as const,
+  month: (month: string, source: 'learners' | 'staff' = 'learners') => ['attendance', 'month', source, month] as const,
 }
 
 const get = async <T,>(url: string) => (await api.get<T>(url)).data as T
@@ -27,8 +27,13 @@ export const useAttendanceOverview = (date: string) =>
   useQuery({ queryKey: attendanceKeys.overview(date), queryFn: () => get<Overview>(`${base}/overview?date=${date}`), placeholderData: (prev) => prev })
 
 /** The date picker's month (YYYY-MM): open and closed days, and days with a register taken. */
-export const useAttendanceMonth = (month: string, enabled: boolean) =>
-  useQuery({ queryKey: attendanceKeys.month(month), queryFn: () => get<CalendarDay[]>(`${base}/calendar?month=${month}`), enabled, staleTime: 60_000 })
+export const useAttendanceMonth = (month: string, enabled: boolean, source: 'learners' | 'staff' = 'learners') =>
+  useQuery({
+    queryKey: attendanceKeys.month(month, source),
+    queryFn: () => get<CalendarDay[]>(`/attendance/${source === 'staff' ? 'staff' : 'students'}/calendar?month=${month}`),
+    enabled,
+    staleTime: 60_000,
+  })
 
 export const useRegister = (armId: string | undefined, date: string) =>
   useQuery({

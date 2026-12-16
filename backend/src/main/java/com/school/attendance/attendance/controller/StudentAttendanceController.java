@@ -8,9 +8,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
@@ -29,9 +27,6 @@ import java.util.UUID;
 public class StudentAttendanceController {
 
     private static final String STAFF = "hasAnyRole('SCHOOL_ADMIN', 'HEAD_TEACHER', 'PRINCIPAL', 'CLASS_TEACHER', 'TEACHER', 'SUBJECT_TEACHER')";
-    /** Most senior first: the role shown in the audit log. */
-    private static final List<String> ROLES = List.of("SCHOOL_ADMIN", "PRINCIPAL", "HEAD_TEACHER", "CLASS_TEACHER", "SUBJECT_TEACHER", "TEACHER");
-    private static final List<String> SUPERVISORS = List.of("SCHOOL_ADMIN", "PRINCIPAL", "HEAD_TEACHER");
 
     private final StudentAttendanceService service;
 
@@ -91,21 +86,6 @@ public class StudentAttendanceController {
     }
 
     private static Viewer viewer(Jwt jwt) {
-        String name = jwt.getClaimAsString("name");
-        if (name == null || name.isBlank()) name = jwt.getClaimAsString("email");
-        String role = ROLES.stream().filter(StudentAttendanceController::hasRole).findFirst().orElse("STAFF");
-        return new Viewer(claim(jwt, "tenant_id"), claim(jwt, "school_id"), UUID.fromString(jwt.getSubject()), name, role,
-                SUPERVISORS.stream().anyMatch(StudentAttendanceController::hasRole));
-    }
-
-    private static boolean hasRole(String role) {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        return auth != null && auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_" + role));
-    }
-
-    private static UUID claim(Jwt jwt, String name) {
-        String value = jwt.getClaimAsString(name);
-        if (value == null || value.isBlank()) throw new BusinessException("Sign in with a school account to use attendance.");
-        return UUID.fromString(value);
+        return AttendanceViewers.of(jwt);
     }
 }

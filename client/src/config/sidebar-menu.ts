@@ -116,10 +116,10 @@ export const SIDEBAR_MENU: MenuItem[] = [
         path: '/employment-assignments',
       },
       {
-        id: 'staff-attendance-leave',
-        label: 'Staff Attendance & Leave',
+        id: 'staff-attendance',
+        label: 'Staff Attendance',
         icon: 'calendar',
-        path: '/staff-attendance-leave',
+        path: '/staff-attendance',
       },
     ],
   },

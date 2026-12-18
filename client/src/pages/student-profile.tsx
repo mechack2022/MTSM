@@ -24,6 +24,7 @@ import type { Student, StudentFieldChange, StudentGuardianSummary, StudentHistor
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
 import { formatPersonName } from '@/lib/format-name'
+import { OutsideResultsCard } from '@/components/results/OutsideResults'
 type ModalState =
   | null
   | { kind: 'class' | 'archive' | 'restore' | 'delete' | 'addGuardian' }
@@ -488,6 +489,8 @@ export default function StudentProfilePage() {
                     </div>
                   )}
                 </Card>
+
+                {perms.canManage && student && <OutsideResultsCard studentId={student.id} />}
 
                 <Card title="Record History">
                   <ol className="relative border-l-2 border-gray-100 ml-1.5 space-y-5">

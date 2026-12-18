@@ -66,6 +66,7 @@ public class StudentService {
     private final StudentGuardianService guardianService;
     private final GuardianAccessService guardianAccessService;
     private final StudentHistoryRecorder history;
+    private final LearnerPlacements placements;
     private final StudentHistoryRepository historyRepository;
     private final ObjectProvider<StudentDependencyCheck> dependencyChecks;
     private final AdmissionApplicationService admissionApplications;
@@ -256,6 +257,7 @@ public class StudentService {
         school.setCurrentStudents((school.getCurrentStudents() == null ? 0 : school.getCurrentStudents()) + 1);
         schoolRepository.save(school);
 
+        placements.enrolled(student, term.getStartDate(), actor.userId());
         guardianService.linkOnEnroll(student, guardian.user(), request.getGuardian().getRelationship(), actor);
         history.record(student, StudentHistory.Action.ENROLLED,
                 "Enrolled into " + arm.getFullName() + " (" + session.getName() + ", " + term.getName() + ")",
@@ -473,6 +475,7 @@ public class StudentService {
         s.setClassArmId(to.getId());
         s.setUpdatedBy(actor.userId());
         studentRepository.save(s);
+        placements.moveToday(s, com.school.attendance.student.entity.LearnerPlacement.Reason.CLASS_CHANGED, actor.userId());
 
         String fromName = from == null ? null : from.getFullName();
         history.record(s, StudentHistory.Action.CLASS_CHANGED,
@@ -503,6 +506,7 @@ public class StudentService {
         s.setArchivedBy(actor.userId());
         s.setUpdatedBy(actor.userId());
         studentRepository.save(s);
+        placements.leaveToday(s.getId());
 
         history.record(s, StudentHistory.Action.ARCHIVED, "Archived",
                 new Changes().add("status", "Status", Student.STATUS_ACTIVE, Student.STATUS_ARCHIVED)
@@ -537,6 +541,7 @@ public class StudentService {
         s.setArchivedBy(null);
         s.setUpdatedBy(actor.userId());
         studentRepository.save(s);
+        placements.moveToday(s, com.school.attendance.student.entity.LearnerPlacement.Reason.RESTORED, actor.userId());
 
         history.record(s, StudentHistory.Action.RESTORED, "Restored into " + arm.getFullName(),
                 new Changes().add("status", "Status", Student.STATUS_ARCHIVED, Student.STATUS_ACTIVE)
@@ -578,6 +583,7 @@ public class StudentService {
         s.setDeleteReason(r.getReason().trim());
         s.setUpdatedBy(actor.userId());
         studentRepository.save(s);
+        placements.leaveToday(s.getId());
 
         history.record(s, StudentHistory.Action.DELETED, "Deleted learner record " + s.getAdmissionNumber(),
                 List.of(), r.getReason().trim(), actor);

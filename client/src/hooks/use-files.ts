@@ -9,7 +9,7 @@
 import { useMutation } from '@tanstack/react-query'
 import api from '@/lib/api-client'
 
-export type ImageCategory = 'STUDENT_PHOTO' | 'STAFF_PHOTO' | 'GUARDIAN_PHOTO' | 'SCHOOL_LOGO'
+export type ImageCategory = 'STUDENT_PHOTO' | 'STAFF_PHOTO' | 'GUARDIAN_PHOTO' | 'SCHOOL_LOGO' | 'RESULT_SCAN'
 
 export interface StoredFile {
   key: string

@@ -61,6 +61,13 @@ import AddStaffPage from '@/pages/add-staff'
 import EditStaffPage from '@/pages/edit-staff'
 import AddStaffSuccessPage from '@/pages/add-staff-success'
 import TeachingAssignmentsPage from '@/pages/teaching-assignments'
+import TenantConfigAssessmentPage from '@/pages/tenant-config-assessment'
+import SchoolAssessmentPage from '@/pages/school-assessment'
+import ScoreSheetPage from '@/pages/score-sheet'
+import ScoreEntryPage from '@/pages/score-entry'
+import ResultsPage from '@/pages/results'
+import ClassResultsPage from '@/pages/class-results'
+import ImportPastResultsPage from '@/pages/import-past-results'
 import ClassesManagementPage from '@/pages/classes-management'
 import ClassStreamConfigurationPage from '@/pages/class-stream-configuration'
 import StudentDirectoryPage from '@/pages/student-directory'
@@ -427,6 +434,62 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <SchoolSubjectsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/scores/:termId/:armId/:subjectId"
+        element={
+          <ProtectedRoute>
+            <ScoreSheetPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/results"
+        element={
+          <ProtectedRoute>
+            <ResultsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/results/import"
+        element={
+          <ProtectedRoute>
+            <ImportPastResultsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/results/:armId"
+        element={
+          <ProtectedRoute>
+            <ClassResultsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/score-entry"
+        element={
+          <ProtectedRoute>
+            <ScoreEntryPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/assessment-setup"
+        element={
+          <ProtectedRoute>
+            <SchoolAssessmentPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/tenant-config/assessment"
+        element={
+          <ProtectedRoute>
+            <TenantConfigAssessmentPage />
           </ProtectedRoute>
         }
       />

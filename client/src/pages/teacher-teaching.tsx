@@ -6,10 +6,13 @@
 // ============================================================================
 
 import { useMemo } from 'react'
+import { Link } from 'react-router-dom'
 import { AttendanceShell, Card, CardHeader, EmptyState, Icon, Pill } from '@/components/attendance/ui'
 import { CodeChip, periodsText } from '@/components/subjects/ui'
 import { TablePager, usePagination } from '@/components/table/TablePager'
 import { useMyTeaching } from '@/hooks/use-teaching'
+import { useMySheets } from '@/hooks/use-scores'
+import { SHEET_STATUS, sheetPath, type SheetSummary } from '@/lib/score/types'
 import { errorText } from '@/lib/admissions/meta'
 import { longDate } from '@/lib/attendance/meta'
 import { TERM_STATUS_LABEL, type MyLine } from '@/lib/teaching/types'
@@ -17,6 +20,8 @@ import { TERM_STATUS_LABEL, type MyLine } from '@/lib/teaching/types'
 export default function TeacherTeachingPage() {
   const q = useMyTeaching()
   const m = q.data
+  const sheets = useMySheets(m?.term?.id ?? null)
+  const sheetOf = (armId: string, subjectId: string) => sheets.data?.sheets.find((s) => s.armId === armId && s.subjectId === subjectId)
   const classes = useMemo(() => {
     const byArm = new Map<string, { armId: string; armName: string; levelLabel: string; learners: number; lines: MyLine[] }>()
     for (const l of m?.lines ?? []) {
@@ -70,6 +75,7 @@ export default function TeacherTeachingPage() {
                         <p className="text-sm font-semibold text-slate-900">{l.subjectName}</p>
                         <p className="text-xs text-slate-500">{periodsText(l.periodsPerWeek)}{l.compulsory ? '' : ' · elective'}</p>
                       </div>
+                      {m.term && <ScoreLink termId={m.term.id} armId={l.armId} subjectId={l.subjectId} s={sheetOf(l.armId, l.subjectId)} upcoming={m.term.status === 'UPCOMING'} />}
                     </li>
                   ))}
                 </ul>
@@ -87,7 +93,8 @@ export default function TeacherTeachingPage() {
                     <th className="px-5 py-2.5">Class</th>
                     <th className="px-3 py-2.5">Subject</th>
                     <th className="px-3 py-2.5">Load</th>
-                    <th className="px-5 py-2.5 text-right">Learners</th>
+                    <th className="px-3 py-2.5 text-right">Learners</th>
+                    <th className="px-5 py-2.5">Scores</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -99,7 +106,10 @@ export default function TeacherTeachingPage() {
                           {!l.compulsory && <Pill cls="bg-slate-100 text-slate-600">Elective</Pill>}</span>
                       </td>
                       <td className="px-3 py-2.5 text-xs text-slate-700 whitespace-nowrap">{periodsText(l.periodsPerWeek)}</td>
-                      <td className="px-5 py-2.5 text-right">{l.learners}</td>
+                      <td className="px-3 py-2.5 text-right">{l.learners}</td>
+                      <td className="px-5 py-2.5">
+                        {(() => { const s = sheetOf(l.armId, l.subjectId); return s ? <Pill cls={SHEET_STATUS[s.status].cls}>{SHEET_STATUS[s.status].label} · {s.complete}/{s.learners}</Pill> : null })()}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -129,5 +139,19 @@ function Figure({ icon, label, value, note }: { icon: string; label: string; val
         {note && <p className="text-xs text-amber-700 mt-0.5">{note}</p>}
       </div>
     </Card>
+  )
+}
+
+function ScoreLink({ termId, armId, subjectId, s, upcoming }: { termId: string; armId: string; subjectId: string; s?: SheetSummary; upcoming: boolean }) {
+  if (upcoming) return <span className="text-xs text-slate-400">Opens when the term starts</span>
+  const st = s ? SHEET_STATUS[s.status] : SHEET_STATUS.NOT_STARTED
+  const label = !s || s.status === 'NOT_STARTED' ? 'Enter scores' : s.status === 'SUBMITTED' ? 'View scores' : 'Continue'
+  return (
+    <div className="flex flex-col items-end gap-1 shrink-0">
+      <Link to={sheetPath(termId, armId, subjectId)} className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 flex items-center gap-1">
+        <Icon name="edit_note" className="text-[16px]" /> {label}
+      </Link>
+      {s && s.status !== 'NOT_STARTED' && <span className={`text-[11px] font-semibold px-1.5 rounded ${st.cls}`}>{st.label} · {s.complete}/{s.learners}</span>}
+    </div>
   )
 }

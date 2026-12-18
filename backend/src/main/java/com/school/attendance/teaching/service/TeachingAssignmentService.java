@@ -95,6 +95,56 @@ public class TeachingAssignmentService {
         return new MyTeaching(true, plan.term, lines, lines.stream().mapToInt(MyLine::periodsPerWeek).sum(), MAX_TEACHER_PERIODS);
     }
 
+    /** One subject of one arm in a term, with its teacher: for score entry. */
+    public record SlotRef(TermRef term, ArmPlan arm, Slot slot) {}
+
+    /** Looks up a subject an arm takes in a term of the current session; refuses anything else. */
+    @Transactional
+    public SlotRef slot(UUID termId, UUID armId, UUID subjectId) {
+        Plan plan = plan(termId);
+        ArmPlan arm = plan.arms.stream().filter(a -> a.armId().equals(armId)).findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Class not found"));
+        Slot slot = arm.slots().stream().filter(s -> s.subjectId().equals(subjectId)).findFirst()
+                .orElseThrow(() -> new BusinessException(arm.name() + " doesn't take that subject this session."));
+        return new SlotRef(plan.term, arm, slot);
+    }
+
+    /** Every subject of every arm in a term (default term when null): for score-entry progress. */
+    @Transactional
+    public List<SlotRef> slots(UUID termId) {
+        Plan plan = plan(termId);
+        List<SlotRef> out = new ArrayList<>();
+        for (ArmPlan a : plan.arms) for (Slot s : a.slots()) out.add(new SlotRef(plan.term, a, s));
+        return out;
+    }
+
+    /** One arm in a term, with every subject it takes and who teaches it. */
+    public record ArmRef(TermRef term, ArmPlan arm) {}
+
+    /** Every active arm in a term (default term when null). */
+    @Transactional
+    public List<ArmRef> arms(UUID termId) {
+        Plan plan = plan(termId);
+        return plan.arms.stream().map(a -> new ArmRef(plan.term, a)).toList();
+    }
+
+    /** The current session's terms, and the default one. */
+    @Transactional
+    public List<TermRef> terms() {
+        return plan(null).terms;
+    }
+
+    /** The caller's school, from the token. */
+    public UUID schoolOfCaller() {
+        return schoolId();
+    }
+
+    /** The staff record of a login at the caller's school. */
+    public Optional<Staff> staffOf(UUID userId) {
+        UUID school = schoolId();
+        return staffRepository.findByUserIdAndDeletedAtIsNull(userId).filter(p -> school.equals(p.getSchoolId()));
+    }
+
     // ------------------------------------------------------------------ write
 
     /** Gives one arm's subject a teacher for the term, or (staffId null) takes it away. */

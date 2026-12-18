@@ -172,6 +172,21 @@ export const SIDEBAR_MENU: MenuItem[] = [
     ],
   },
 
+  // ========== ASSESSMENTS & RESULTS (set-up: School Admin changes; leaders view) ==========
+  {
+    id: 'assessments-results',
+    label: 'Assessments & Results',
+    icon: 'academicRecords',
+    collapsible: true,
+    accessScopes: ['ASSIGNED_SCHOOLS', 'LEADERSHIP'],
+    children: [
+      { id: 'assessment-setup', label: 'Assessment Set-up', icon: 'settings', path: '/assessment-setup' },
+      { id: 'score-entry', label: 'Score Entry', icon: 'clipboard', path: '/score-entry' },
+      { id: 'results', label: 'Results', icon: 'academicRecords', path: '/results' },
+      { id: 'import-past-results', label: 'Import Past Results', icon: 'upload', path: '/results/import', accessScopes: ['ASSIGNED_SCHOOLS'] },
+    ],
+  },
+
   // ========== STUDENT MANAGEMENT ==========
   {
     id: 'student-management',
@@ -295,6 +310,12 @@ export const SIDEBAR_MENU: MenuItem[] = [
         label: 'Subjects Catalogue',
         icon: 'book',
         path: '/tenant-config/subjects',
+      },
+      {
+        id: 'assessment-grading',
+        label: 'Assessment & Grading',
+        icon: 'academicRecords',
+        path: '/tenant-config/assessment',
       },
       {
         id: 'sports-houses',

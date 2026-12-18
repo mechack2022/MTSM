@@ -41,6 +41,12 @@ public class AttendanceEvents {
 
     public void audit(UUID tenantId, UUID schoolId, UUID entityId, String entity, String entityType, String title, String description,
                       UUID userId, String userName, String role) {
+        audit(tenantId, schoolId, entityId, entity, entityType, title, description, userId, userName, role, AuditLogCategory.ATTENDANCE);
+    }
+
+    /** The same, under another audit category (an existing one: the column has a check constraint). */
+    public void audit(UUID tenantId, UUID schoolId, UUID entityId, String entity, String entityType, String title, String description,
+                      UUID userId, String userName, String role, AuditLogCategory category) {
         CreateAuditLogRequest request = CreateAuditLogRequest.builder()
                 .tenantId(tenantId)
                 .schoolId(schoolId)
@@ -50,7 +56,7 @@ public class AttendanceEvents {
                 .userId(userId)
                 .userName(userName)
                 .userRole(role)
-                .category(AuditLogCategory.ATTENDANCE)
+                .category(category)
                 .eventTitle(title)
                 .eventDescription(description)
                 .severity("INFO")

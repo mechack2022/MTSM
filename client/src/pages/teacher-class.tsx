@@ -72,10 +72,15 @@ export default function TeacherClassPage() {
       crumbs={[{ label: 'My Class' }, { label: c?.arm ?? 'Learners' }]}
       actions={
         armId && (
+          <>
+          <button type="button" className={btn.secondary + ' flex items-center gap-2'} onClick={() => navigate(`/results/${armId}`)}>
+            <Icon name="assignment" className="text-[18px]" /> Term results
+          </button>
           <button type="button" className={btn.primary} onClick={() => navigate(`/student-attendance/register/${armId}`)}>
             <Icon name="fact_check" className="text-[18px]" />
             {c?.registerTaken ? "Open today's register" : "Take today's register"}
           </button>
+          </>
         )
       }
     >

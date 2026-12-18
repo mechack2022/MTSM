@@ -5,7 +5,9 @@ public enum ImageCategory {
     STUDENT_PHOTO("student-photos"),
     STAFF_PHOTO("staff-photos"),
     GUARDIAN_PHOTO("guardian-photos"),
-    SCHOOL_LOGO("school-logos");
+    SCHOOL_LOGO("school-logos"),
+    /** A photo or scan of a report card from another school or a previous system. */
+    RESULT_SCAN("result-scans");
 
     private final String folder;
 

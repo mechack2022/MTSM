@@ -790,8 +790,8 @@ export default function RebalanceQuotasModal({ isOpen, onClose, tenantName = "Oa
                   <div className="p-2 rounded bg-gray-100 text-gray-600 text-xs flex items-start gap-1.5">
                     <span className="material-symbols-outlined text-[16px] text-gray-500 shrink-0 mt-0.5">info</span>
                     <span>
-                      Allocations reflect statutory student headcounts governed by UBEC circular LAG/2026/ED-44.
-                      Reductions cannot fall below enrolled students without council dispensation.
+                      Allocations reflect statutory learner headcounts governed by UBEC circular LAG/2026/ED-44.
+                      Reductions cannot fall below enrolled learners without council dispensation.
                     </span>
                   </div>
                 </div>
@@ -803,7 +803,7 @@ export default function RebalanceQuotasModal({ isOpen, onClose, tenantName = "Oa
                   <div className="relative w-full h-32 rounded-lg overflow-hidden group">
                     <img
                       src="https://images.unsplash.com/photo-1580582932707-520aed937b7b?w=800&h=400&fit=crop"
-                      alt="Modern private academy campus courtyard with students"
+                      alt="Modern private academy campus courtyard with learners"
                       className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-gray-900/80 via-transparent to-transparent flex items-end p-2.5">

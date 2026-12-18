@@ -5,6 +5,7 @@ import com.school.attendance.admission.entity.AdmissionIntake;
 import com.school.attendance.admission.repository.AdmissionIntakeRepository;
 import com.school.attendance.common.exception.BusinessException;
 import com.school.attendance.common.exception.ResourceNotFoundException;
+import com.school.attendance.student.service.Actor;
 import com.school.attendance.school.entity.School;
 import com.school.attendance.school.enums.EducationalTier;
 import com.school.attendance.school.repository.SchoolRepository;
@@ -23,6 +24,7 @@ public class AdmissionIntakeService {
 
     private final AdmissionIntakeRepository repository;
     private final SchoolRepository schoolRepository;
+    private final AdmissionAudit audit;
 
     @Transactional(readOnly = true)
     public List<AdmissionIntake> list(UUID schoolId) {
@@ -34,16 +36,33 @@ public class AdmissionIntakeService {
         return repository.findByIdAndSchoolId(id, schoolId).orElseThrow(() -> new ResourceNotFoundException("Intake not found"));
     }
 
-    public AdmissionIntake create(UUID tenantId, UUID schoolId, AdmissionRequests.SaveIntake r) {
+    public AdmissionIntake create(UUID tenantId, UUID schoolId, AdmissionRequests.SaveIntake r, Actor actor) {
         AdmissionIntake intake = AdmissionIntake.builder().tenantId(tenantId).schoolId(schoolId).build();
         apply(intake, r);
-        return repository.save(intake);
+        AdmissionIntake saved = repository.save(intake);
+        if (!saved.getSeats().isEmpty()) {
+            audit.intake(tenantId, schoolId, saved.getId(), saved.getName(), "Admission seats set", seatText(saved), AdmissionAudit.By.of(actor));
+        }
+        return saved;
     }
 
-    public AdmissionIntake update(UUID id, UUID schoolId, AdmissionRequests.SaveIntake r) {
+    public AdmissionIntake update(UUID id, UUID schoolId, AdmissionRequests.SaveIntake r, Actor actor) {
         AdmissionIntake intake = get(id, schoolId);
+        String before = seatText(intake);
         apply(intake, r);
-        return repository.save(intake);
+        AdmissionIntake saved = repository.save(intake);
+        String after = seatText(saved);
+        if (!before.equals(after)) {
+            audit.intake(saved.getTenantId(), schoolId, saved.getId(), saved.getName(), "Admission seats changed",
+                    "Was: " + before + ". Now: " + after, AdmissionAudit.By.of(actor));
+        }
+        return saved;
+    }
+
+    private static String seatText(AdmissionIntake i) {
+        String seats = i.getSeats() == null || i.getSeats().isEmpty() ? "no seat limits"
+                : new java.util.TreeMap<>(i.getSeats()).entrySet().stream().map(e -> e.getKey() + " " + e.getValue()).collect(java.util.stream.Collectors.joining(", "));
+        return seats + (i.isAutoOffer() ? "; freed seats offered automatically" : "");
     }
 
     private void apply(AdmissionIntake intake, AdmissionRequests.SaveIntake r) {
@@ -64,5 +83,19 @@ public class AdmissionIntakeService {
         intake.setOpensOn(r.opensOn());
         intake.setClosesOn(r.closesOn());
         intake.setStatus(r.status());
+        java.util.Map<String, Integer> seats = new java.util.HashMap<>();
+        if (r.seats() != null) {
+            r.seats().forEach((level, n) -> {
+                if (n == null) return;
+                String canonical = AdmissionLevels.canonical(null, level);
+                SchoolSection section = AdmissionLevels.sectionOf(canonical);
+                if (section == null || !intake.getSections().contains(section)) {
+                    throw new BusinessException(canonical + " is not in a tier this intake accepts.");
+                }
+                seats.put(canonical, n);
+            });
+        }
+        intake.setSeats(seats);
+        intake.setAutoOffer(Boolean.TRUE.equals(r.autoOffer()));
     }
 }

@@ -11,6 +11,7 @@ import { useStates } from '@/hooks/use-locations'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
 import { TablePager, usePagination } from '@/components/table/TablePager'
+import { formatOrgName } from '@/lib/format-name'
 // ============================================================================
 // COMPONENT
 // ============================================================================
@@ -221,7 +222,7 @@ export default function TenantsPage() {
 
             <div className="rounded-xl bg-white border border-gray-200 p-4 shadow-sm flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Active Students</span>
+                <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Active Learners</span>
                 <div className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center text-blue-600">
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
@@ -250,7 +251,7 @@ export default function TenantsPage() {
                 <span className="text-3xl font-bold text-gray-900">18,450</span>
                 <span className="text-sm text-gray-500">active</span>
               </div>
-              <span className="text-sm text-gray-500 mt-1">1:18 Teacher-Student ratio</span>
+              <span className="text-sm text-gray-500 mt-1">1:18 Teacher-Learner ratio</span>
             </div>
 
             <div className="rounded-xl bg-white border border-gray-200 p-4 shadow-sm flex flex-col justify-between">
@@ -345,7 +346,7 @@ export default function TenantsPage() {
                               {tenant.name.charAt(0).toUpperCase()}
                             </div>
                             <div className="flex flex-col">
-                              <span className="text-sm font-semibold text-gray-900 leading-snug">{tenant.name}</span>
+                              <span className="text-sm font-semibold text-gray-900 leading-snug">{formatOrgName(tenant.name)}</span>
                               <span className="text-xs text-gray-500">Educational Organization</span>
                             </div>
                           </div>

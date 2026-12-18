@@ -13,6 +13,7 @@ import { useAuditLogs, useAuditLogStatistics } from '@/hooks/use-audit-logs'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
 import { TablePager, useServerPagination } from '@/components/table/TablePager'
+import { formatPersonName } from '@/lib/format-name'
 export default function AuditLogsPage() {
   const navigate = useNavigate()
   const { user } = useAuth()
@@ -114,7 +115,7 @@ export default function AuditLogsPage() {
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
               </svg>
-              <span>Student Directory</span>
+              <span>Learner Directory</span>
             </a>
             <a href="#" className="flex items-center gap-3 px-4 py-2.5 rounded-xl text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition-all text-sm font-medium">
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -472,7 +473,7 @@ export default function AuditLogsPage() {
                                 </div>
                               )}
                               <div>
-                                <span className="text-xs font-bold text-gray-900 block leading-tight">{log.userName}</span>
+                                <span className="text-xs font-bold text-gray-900 block leading-tight">{formatPersonName(log.userName)}</span>
                                 <span className="text-gray-600 text-[11px] block leading-tight">{log.userRole}</span>
                               </div>
                             </div>
@@ -528,7 +529,7 @@ export default function AuditLogsPage() {
                 <div>
                   <span className="text-sm font-bold text-gray-900 block">Immutable Ledger Archival Guarantee</span>
                   <span className="text-xs text-gray-600 block">
-                    All changes to fee accounts, staff appointments, and student marks are cryptographically hashed and mirrored across EduManage GovCloud. Retention period: 7 Years.
+                    All changes to fee accounts, staff appointments, and learner marks are cryptographically hashed and mirrored across EduManage GovCloud. Retention period: 7 Years.
                   </span>
                 </div>
               </div>

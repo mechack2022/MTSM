@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { useAuth } from '@/store'
 import { useLogout } from '@/hooks'
+import { formatOrgName } from '@/lib/format-name'
 
 export default function TenantObserverPage() {
   const location = useLocation()
@@ -94,7 +95,7 @@ export default function TenantObserverPage() {
             </div>
             <div className="h-6 w-px bg-white/30"></div>
             <div>
-              <h2 className="text-lg font-bold">{tenantData.name} Enclave</h2>
+              <h2 className="text-lg font-bold">{formatOrgName(tenantData.name)} Enclave</h2>
               <div className="flex items-center gap-3 text-sm">
                 <span>{tenantData.rcNumber}</span>
                 <span>•</span>

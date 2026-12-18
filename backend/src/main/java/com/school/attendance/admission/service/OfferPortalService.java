@@ -6,6 +6,7 @@ import com.school.attendance.admission.entity.AdmissionApplication;
 import com.school.attendance.admission.entity.AdmissionApplication.Status;
 import com.school.attendance.admission.repository.AdmissionApplicationRepository;
 import com.school.attendance.admission.repository.AdmissionIntakeRepository;
+import com.school.attendance.audit.enums.AuditLogCategory;
 import com.school.attendance.common.exception.BusinessException;
 import com.school.attendance.school.repository.SchoolRepository;
 import lombok.RequiredArgsConstructor;
@@ -33,14 +34,16 @@ public class OfferPortalService {
     private final AdmissionIntakeRepository intakeRepository;
     private final SchoolRepository schoolRepository;
     private final AdmissionJournal journal;
+    private final AdmissionAudit audit;
+    private final AdmissionApplicationService applications;
 
     @Transactional(readOnly = true)
     public AdmissionResponses.OfferView view(String token) {
-        return toView(byToken(token));
+        return toView(byToken(token, false));
     }
 
     public AdmissionResponses.OfferView respond(String token, AdmissionRequests.OfferResponse r) {
-        AdmissionApplication a = byToken(token);
+        AdmissionApplication a = byToken(token, true);
         OfferState state = state(a);
         if (state != OfferState.OPEN) throw new BusinessException(closedMessage(state));
         if (!a.getDateOfBirth().equals(r.dateOfBirth())) {
@@ -69,7 +72,12 @@ public class OfferPortalService {
                     "We have recorded that you declined the offer of admission for " + a.getFirstName()
                             + ". If this was a mistake, please contact the school.", school, null);
         }
-        return toView(repository.save(a));
+        audit.application(a, AuditLogCategory.ADMISSION_DECISION, r.accept() ? "Offer accepted by the guardian" : "Offer declined by the guardian",
+                a.getRef() + " (" + a.getLevel() + "), answered online through the private link"
+                        + (a.getOfferAnswerNote() == null ? "" : ": " + a.getOfferAnswerNote()), AdmissionAudit.By.guardian(guardian));
+        AdmissionApplication saved = repository.saveAndFlush(a);
+        if (!r.accept()) applications.offerFreedSeats(a.getIntakeId(), a.getSchoolId(), a.getLevel());
+        return toView(saved);
     }
 
     enum OfferState { OPEN, ACCEPTED, DECLINED, EXPIRED, LOCKED, CLOSED }
@@ -94,9 +102,11 @@ public class OfferPortalService {
         };
     }
 
-    private AdmissionApplication byToken(String token) {
+    /** {@code lock}: answering locks the row so two answers cannot race; showing the offer (read-only) must not lock. */
+    private AdmissionApplication byToken(String token, boolean lock) {
         if (token == null || token.isBlank() || token.length() > 100) throw new BusinessException(NOT_FOUND);
-        return repository.findByOfferTokenHash(ExamPortalService.sha256(token.trim())).orElseThrow(() -> new BusinessException(NOT_FOUND));
+        String hash = ExamPortalService.sha256(token.trim());
+        return (lock ? repository.findByOfferTokenHash(hash) : repository.readByOfferTokenHash(hash)).orElseThrow(() -> new BusinessException(NOT_FOUND));
     }
 
     private String schoolName(AdmissionApplication a) {

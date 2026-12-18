@@ -5,6 +5,7 @@
 // Shows dispatch status, credentials, and appointee details
 
 import { useState } from 'react'
+import { formatPersonName } from '@/lib/format-name'
 
 interface AppointeeDetails {
   fullName: string
@@ -109,7 +110,7 @@ export default function AppointmentSuccessModal({ isOpen, onClose, appointee }: 
                 </h2>
                 <p className="text-sm text-gray-600 mt-1 leading-relaxed">
                   Official invitation, executive access credentials, and the Crown Jewel Trust board mandate have been dispatched to{' '}
-                  <span className="font-semibold text-gray-900">{appointee.fullName}</span>.
+                  <span className="font-semibold text-gray-900">{formatPersonName(appointee.fullName)}</span>.
                 </p>
               </div>
             </div>
@@ -122,7 +123,7 @@ export default function AppointmentSuccessModal({ isOpen, onClose, appointee }: 
                     {getInitials()}
                   </div>
                   <div className="flex flex-col">
-                    <span className="text-base font-bold text-gray-900">{appointee.fullName}</span>
+                    <span className="text-base font-bold text-gray-900">{formatPersonName(appointee.fullName)}</span>
                     <span className="text-xs font-semibold text-blue-700">{appointee.designation}</span>
                   </div>
                 </div>

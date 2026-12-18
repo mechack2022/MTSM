@@ -19,6 +19,7 @@ import { PhoneInput } from '@/components/forms/PhoneInput'
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
+import { formatPersonName } from '@/lib/format-name'
 export default function EditStaffPage() {
   const navigate = useNavigate()
   const { staffId } = useParams<{ staffId: string }>()
@@ -201,7 +202,7 @@ export default function EditStaffPage() {
                 <div>
                   <div className="flex items-center gap-3 mb-2">
                     <h1 className="text-2xl font-bold text-[var(--md-sys-color-on-surface,#1a1c1e)]">
-                      Staff Dossier: {staffData.fullName}
+                      Staff Dossier: {formatPersonName(staffData.fullName)}
                     </h1>
                     <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${
                       staffData.employmentStatus === 'ACTIVE' ? 'bg-green-50 text-green-700' :
@@ -248,7 +249,7 @@ export default function EditStaffPage() {
                   <div className="flex flex-col items-center gap-4">
                     <img
                       src={`https://ui-avatars.com/api/?name=${encodeURIComponent(staffData.fullName)}&background=1976d2&color=fff&size=256`}
-                      alt={staffData.fullName}
+                      alt={formatPersonName(staffData.fullName)}
                       className="w-32 h-32 rounded-full object-cover border-4 border-blue-100"
                     />
                     <button className="flex items-center gap-2 px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-medium transition-all">
@@ -277,7 +278,7 @@ export default function EditStaffPage() {
                           className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                         />
                       ) : (
-                        <p className="text-sm font-medium text-gray-900">{staffData.fullName}</p>
+                        <p className="text-sm font-medium text-gray-900">{formatPersonName(staffData.fullName)}</p>
                       )}
                     </div>
 

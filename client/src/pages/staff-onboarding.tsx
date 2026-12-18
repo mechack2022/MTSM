@@ -530,7 +530,7 @@ export default function StaffOnboarding() {
                   <div className="flex flex-col gap-1.5">
                     <div className="flex items-center justify-between">
                       <label className="text-xs font-bold text-gray-900">Assigned Class Arms</label>
-                      <span className="text-xs text-gray-600">{assignedClasses.length} classes currently mapped ({totalStudents} students)</span>
+                      <span className="text-xs text-gray-600">{assignedClasses.length} classes currently mapped ({totalStudents} learners)</span>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 p-2.5 bg-gray-50 rounded-lg min-h-[50px]">
                       {assignedClasses.map((cls) => (

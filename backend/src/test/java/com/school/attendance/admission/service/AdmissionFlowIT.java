@@ -43,7 +43,9 @@ import static org.mockito.Mockito.when;
 @ActiveProfiles("test")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({AdmissionPipelineService.class, AdmissionIntakeService.class, QuestionBankService.class, AdmissionApplicationService.class,
-        EntranceTestService.class, ExamPortalService.class, OfferPortalService.class, AdmissionJournal.class, AdmissionViews.class})
+        EntranceTestService.class, ExamPortalService.class, OfferPortalService.class, AdmissionJournal.class, AdmissionViews.class,
+        AdmissionSeats.class, AdmissionAudit.class, com.school.attendance.audit.service.AuditLogService.class,
+        com.school.attendance.audit.mapper.AuditLogMapper.class, com.school.attendance.user.service.UserContactRules.class})
 class AdmissionFlowIT {
 
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
@@ -77,6 +79,9 @@ class AdmissionFlowIT {
     @Autowired AdmissionQuestionRepository questionRepo;
     @Autowired OfferPortalService offers;
     @Autowired com.school.attendance.admission.repository.AdmissionApplicationRepository applicationRepo;
+    @Autowired com.school.attendance.audit.repository.AuditLogRepository auditLogs;
+    @Autowired AdmissionSeats seatsService;
+    @Autowired com.school.attendance.user.repository.UserRepository users;
 
     final UUID tenantId = UUID.randomUUID();
     final UUID schoolId = UUID.randomUUID();
@@ -110,7 +115,8 @@ class AdmissionFlowIT {
 
         // ---- School: intake and applicant
         AdmissionIntake intake = intakes.create(tenantId, schoolId, new AdmissionRequests.SaveIntake("2027/2028 First Intake", "2027/2028",
-                List.of(SchoolSection.JUNIOR_SECONDARY), LocalDate.now().minusDays(5), LocalDate.now().plusDays(30), AdmissionIntake.Status.OPEN));
+                List.of(SchoolSection.JUNIOR_SECONDARY), LocalDate.now().minusDays(5), LocalDate.now().plusDays(30), AdmissionIntake.Status.OPEN,
+                null, null), admin);
         AdmissionApplication app = applications.register(tenantId, schoolId, register(intake.getId(), "Chidera"), registrar);
         assertThat(app.getRef()).isEqualTo("ADM-2027-0001");
         assertThat(app.getGuardianPhone()).startsWith("+234");
@@ -279,6 +285,309 @@ class AdmissionFlowIT {
         List<PipelineStage> broken = new ArrayList<>(stages);
         broken.remove(broken.size() - 1);
         assertThatThrownBy(() -> pipelines.publish(tenantId, broken, null, admin)).hasMessageContaining("Placement & enrolment must stay on.");
+    }
+
+
+    // ---- Seats, waiting list and offers that run out --------------------------------
+
+    @Test
+    void seatsWaitingListAndAutoOfferOfFreedSeats() {
+        AdmissionIntake intake = intake(Map.of("jss1", 1), true);
+        assertThat(intake.getSeats()).containsEntry("JSS 1", 1);
+        assertThatThrownBy(() -> intakes.update(intake.getId(), schoolId, intakeRequest(Map.of("Primary 3", 10), true), admin))
+                .hasMessage("Primary 3 is not in a tier this intake accepts.");
+
+        AdmissionApplication ada = atOffer(intake, "Ada", 80);
+        AdmissionApplication bayo = atOffer(intake, "Bayo", 90);
+        AdmissionApplication chi = atOffer(intake, "Chi", null);
+        exempt(chi);
+
+        // Ranked by score, best first; exempt (no score) after the scored applicants
+        assertThat(seatsService.waitingList(intake.getId(), "JSS 1")).extracting(AdmissionApplication::getFirstName).containsExactly("Bayo", "Ada", "Chi");
+        assertThat(seatsService.positions(applicationRepo.findByIntakeId(intake.getId()))).containsEntry(bayo.getId(), 1).containsEntry(chi.getId(), 3);
+
+        applications.issueOffer(bayo.getId(), schoolId, null, registrar);
+        assertThatThrownBy(() -> applications.issueOffer(ada.getId(), schoolId, null, registrar))
+                .hasMessageContaining("All 1 seats for JSS 1").hasMessageContaining("waiting list");
+        AdmissionSeats.ClassSeats jss1 = seat(intake);
+        assertThat(jss1.taken()).isEqualTo(1);
+        assertThat(jss1.free()).isZero();
+        assertThat(jss1.waiting()).isEqualTo(2);
+
+        // Bayo declines: the seat goes to the top of the waiting list (Ada) automatically
+        applications.recordOfferAnswer(bayo.getId(), schoolId, false, "Phoned the office: chose another school", registrar);
+        assertThat(applications.get(ada.getId(), schoolId).getStatus()).isEqualTo(AdmissionApplication.Status.OFFERED);
+        assertThat(applications.get(chi.getId(), schoolId).getStatus()).isEqualTo(AdmissionApplication.Status.IN_PROGRESS);
+
+        // Ada is withdrawn while holding the seat: Chi (exempt) is next
+        applications.withdraw(ada.getId(), schoolId, "Family relocated", registrar);
+        AdmissionApplication chiOffered = applications.get(chi.getId(), schoolId);
+        assertThat(chiOffered.getStatus()).isEqualTo(AdmissionApplication.Status.OFFERED);
+
+        // Chi's guardian never answers: the offer lapses, the seat is free, nobody is left waiting
+        chiOffered.setOfferRespondBy(LocalDate.now().minusDays(1));
+        applicationRepo.saveAndFlush(chiOffered);
+        assertThat(applications.sweepOffer(chi.getId(), LocalDate.now())).isEqualTo(AdmissionApplicationService.OfferSweep.LAPSED);
+        assertThat(applications.sweepOffer(chi.getId(), LocalDate.now())).isEqualTo(AdmissionApplicationService.OfferSweep.NONE);
+        AdmissionApplication lapsed = applications.get(chi.getId(), schoolId);
+        assertThat(lapsed.getOfferLapsedAt()).isNotNull();
+        assertThat(seat(intake).free()).isEqualTo(1);
+        assertThat(messages.findByApplicationIdOrderByCreatedAtAsc(chi.getId())).extracting(AdmissionMessage::getSubject).contains("Offer of admission lapsed");
+
+        // The school extends the offer with a new link: it holds the seat again
+        applications.resendOfferLink(chi.getId(), schoolId, LocalDate.now().plusDays(7), registrar);
+        AdmissionApplication extended = applications.get(chi.getId(), schoolId);
+        assertThat(extended.getOfferLapsedAt()).isNull();
+        assertThat(extended.getOfferRespondBy()).isEqualTo(LocalDate.now().plusDays(7));
+        assertThat(seat(intake).free()).isZero();
+    }
+
+    @Test
+    void guardianIsRemindedOnceBeforeTheOfferRunsOut() {
+        AdmissionIntake intake = intake(Map.of(), false);
+        AdmissionApplication a = atOffer(intake, "Dayo", 70);
+        applications.issueOffer(a.getId(), schoolId, LocalDate.now().plusDays(1), registrar);
+        AdmissionApplication offered = applications.get(a.getId(), schoolId);
+        // Issued today: no reminder straight away
+        assertThat(applications.sweepOffer(a.getId(), LocalDate.now())).isEqualTo(AdmissionApplicationService.OfferSweep.NONE);
+        offered.setOfferIssuedAt(java.time.LocalDateTime.now().minusDays(5));
+        applicationRepo.saveAndFlush(offered);
+        assertThat(applications.sweepOffer(a.getId(), LocalDate.now())).isEqualTo(AdmissionApplicationService.OfferSweep.REMINDED);
+        assertThat(applications.sweepOffer(a.getId(), LocalDate.now())).isEqualTo(AdmissionApplicationService.OfferSweep.NONE);
+        assertThat(messages.findByApplicationIdOrderByCreatedAtAsc(a.getId())).extracting(AdmissionMessage::getSubject)
+                .containsOnlyOnce("Reminder: please answer the offer of admission");
+        assertThat(applications.openOfferIds()).contains(a.getId());
+    }
+
+    // ---- Exemption, new test dates and resits -----------------------------------------
+
+    @Test
+    void schoolAdminCanExemptATransferFromTheTest() {
+        AdmissionIntake intake = intake(Map.of(), false);
+        AdmissionApplication a = atTest(intake, "Efe");
+        assertThatThrownBy(() -> applications.exemptFromTest(a.getId(), schoolId, "TRANSFER", "Report card from FGC Enugu", registrar))
+                .hasMessage("Only the School Admin can exempt an applicant from the entrance test.");
+        assertThatThrownBy(() -> applications.exemptFromTest(a.getId(), schoolId, "CHEAT", "x", admin)).hasMessageContaining("Pick why");
+        assertThatThrownBy(() -> applications.exemptFromTest(a.getId(), schoolId, "TRANSFER", "  ", admin)).hasMessage("Give the reason for the exemption.");
+
+        applications.exemptFromTest(a.getId(), schoolId, "transfer", "Report card from FGC Enugu, JSS 1 first term", admin);
+        AdmissionApplication exempt = applications.get(a.getId(), schoolId);
+        assertThat(exempt.isTestExempt()).isTrue();
+        assertThat(exempt.getTestExemptKind()).isEqualTo("TRANSFER");
+        assertThat(applications.stageOf(exempt).type()).isEqualTo(PipelineStage.Type.OFFER);
+        AdmissionResponses.ApplicationDetail detail = views.detail(exempt, false);
+        assertThat(detail.application().exemption().label()).isEqualTo("Transfer with previous school results");
+        assertThat(detail.application().waitlistPosition()).isEqualTo(1);
+        applications.issueOffer(a.getId(), schoolId, null, registrar);
+        assertThat(applications.get(a.getId(), schoolId).getStatus()).isEqualTo(AdmissionApplication.Status.OFFERED);
+    }
+
+    @Test
+    void candidatesCanBeMovedToANewDateOrAllowedAResitWithTheirHistoryKept() {
+        AdmissionIntake intake = intake(Map.of(), false);
+        EntranceTestPaper first = paperTest(intake, "Saturday sitting");
+        EntranceTestPaper second = paperTest(intake, "Mop-up sitting");
+        EntranceTestPaper third = paperTest(intake, "Final sitting");
+        AdmissionApplication moved = atTest(intake, "Femi");
+        AdmissionApplication noShow = atTest(intake, "Gbenga");
+        tests.schedule(first.getId(), schoolId, List.of(moved.getId(), noShow.getId()), registrar);
+
+        // Absent: a registrar can give a new date, with a reason
+        tests.markAbsent(first.getId(), schoolId, moved.getId(), registrar);
+        assertThatThrownBy(() -> tests.reschedule(first.getId(), schoolId, moved.getId(), second.getId(), " ", registrar))
+                .hasMessage("Give the reason for the new test date.");
+        assertThatThrownBy(() -> tests.reschedule(first.getId(), schoolId, moved.getId(), first.getId(), "Sick", registrar))
+                .hasMessage("Pick a different test paper (another date).");
+        tests.reschedule(first.getId(), schoolId, moved.getId(), second.getId(), "Malaria on the test day (hospital note)", registrar);
+        CandidateSitting s = sittings.findByApplicationId(moved.getId()).orElseThrow();
+        assertThat(s.getPaperId()).isEqualTo(second.getId());
+        assertThat(s.getStatus()).isEqualTo(CandidateSitting.Status.SCHEDULED);
+        assertThat(s.attempts()).singleElement().satisfies(p -> {
+            assertThat(p.kind()).isEqualTo("RESCHEDULE");
+            assertThat(p.status()).isEqualTo(CandidateSitting.Status.ABSENT);
+            assertThat(p.paperName()).isEqualTo("Saturday sitting");
+        });
+        assertThat(messages.findByApplicationIdOrderByCreatedAtAsc(moved.getId())).extracting(AdmissionMessage::getSubject)
+                .contains("Entrance test: new date and exam slip");
+
+        // The no-show is closed as "not admitted" when the first paper's results are published...
+        tests.markAbsent(first.getId(), schoolId, noShow.getId(), registrar);
+        tests.setStatus(first.getId(), schoolId, EntranceTestPaper.Status.CLOSED, admin);
+        tests.publishResults(first.getId(), schoolId, "PUBLISH", admin);
+        assertThat(applications.get(noShow.getId(), schoolId).getStatus()).isEqualTo(AdmissionApplication.Status.NOT_ADMITTED);
+        // ...and only the School Admin can reopen it for a new date
+        assertThatThrownBy(() -> tests.reschedule(first.getId(), schoolId, noShow.getId(), third.getId(), "Flood on the road", registrar))
+                .hasMessage("Only the School Admin can reopen an application closed for absence.");
+        tests.reschedule(first.getId(), schoolId, noShow.getId(), third.getId(), "Flood on the road", admin);
+        assertThat(applications.get(noShow.getId(), schoolId).getStatus()).isEqualTo(AdmissionApplication.Status.IN_PROGRESS);
+
+        // Femi writes the second paper, then the power fails: a resit needs the School Admin; earlier scores are kept
+        tests.setStatus(second.getId(), schoolId, EntranceTestPaper.Status.CLOSED, admin);
+        tests.setPaperScore(second.getId(), schoolId, moved.getId(), new AdmissionRequests.PaperScore("sec-eng", 12));
+        assertThat(sittings.findByApplicationId(moved.getId()).orElseThrow().getStatus()).isEqualTo(CandidateSitting.Status.SUBMITTED);
+        assertThatThrownBy(() -> tests.reschedule(second.getId(), schoolId, moved.getId(), third.getId(), "Power failure", registrar))
+                .hasMessage("Only the School Admin can allow a resit.");
+        tests.reschedule(second.getId(), schoolId, moved.getId(), third.getId(), "Power failure during the test", admin);
+        CandidateSitting resit = sittings.findByApplicationId(moved.getId()).orElseThrow();
+        assertThat(resit.getPaperId()).isEqualTo(third.getId());
+        assertThat(resit.getPaperScores()).isEmpty();
+        assertThat(resit.attempts()).extracting(CandidateSitting.PreviousAttempt::kind).containsExactly("RESCHEDULE", "RESIT");
+        assertThat(resit.attempts().get(1).paperScores()).containsEntry("sec-eng", 12);
+        assertThat(views.detail(applications.get(moved.getId(), schoolId), false).application().sitting().previousAttempts()).hasSize(2);
+
+        // An exempt applicant is never pulled back into the test
+        AdmissionApplication exempted = atTest(intake, "Hauwa");
+        exempt(exempted);
+        assertThat(tests.eligible(third.getId(), schoolId)).extracting(AdmissionApplication::getId).doesNotContain(exempted.getId());
+    }
+
+    // ---- Correcting an applicant's details ---------------------------------------------
+
+    @Test
+    void staffCanCorrectDetailsButTheClassOnlyBeforeATest() {
+        AdmissionIntake intake = intake(Map.of(), false);
+        AdmissionApplication a = applications.register(tenantId, schoolId, register(intake.getId(), "Jide"), registrar);
+        AdmissionApplication other = applications.register(tenantId, schoolId, register(intake.getId(), "Kemi"), registrar);
+
+        // Name, guardian email and class corrected before any test
+        AdmissionApplication fixed = applications.updateDetails(a.getId(), schoolId, update(a, "Babajide", "JSS 2", "new@example.com"), registrar);
+        assertThat(fixed.getFirstName()).isEqualTo("Babajide");
+        assertThat(fixed.getLevel()).isEqualTo("JSS 2");
+        assertThat(fixed.getGuardianEmail()).isEqualTo("new@example.com");
+        assertThat(views.detail(fixed, false).events()).extracting(AdmissionResponses.Event::text)
+                .anyMatch(t -> t.startsWith("Details corrected: class (JSS 1 to JSS 2), name, guardian email"));
+        // Nothing changed: no new history entry
+        int events = views.detail(fixed, false).events().size();
+        applications.updateDetails(a.getId(), schoolId, update(fixed, "Babajide", "JSS 2", "new@example.com"), registrar);
+        assertThat(views.detail(applications.get(a.getId(), schoolId), false).events()).hasSize(events);
+
+        // Cannot become a copy of another applicant in the intake
+        assertThatThrownBy(() -> applications.updateDetails(a.getId(), schoolId, update(fixed, "Kemi", "JSS 1", "new@example.com"), registrar))
+                .hasMessageContaining("already has an application in this intake");
+
+        // Once scheduled for a test, the class is fixed but other details can still be corrected
+        applications.setDocuments(other.getId(), schoolId, new AdmissionRequests.Documents(true, true, true), registrar);
+        applications.advance(other.getId(), schoolId, registrar);
+        EntranceTestPaper paper = paperTest(intake, "Saturday sitting");
+        tests.schedule(paper.getId(), schoolId, List.of(other.getId()), registrar);
+        assertThatThrownBy(() -> applications.updateDetails(other.getId(), schoolId, update(other, "Kemi", "JSS 2", "emeka@example.com"), registrar))
+                .hasMessageContaining("The class can only be changed before");
+        applications.updateDetails(other.getId(), schoolId, update(other, "Oluwakemi", "JSS 1", "emeka@example.com"), registrar);
+        assertThat(applications.get(other.getId(), schoolId).getFirstName()).isEqualTo("Oluwakemi");
+
+        // Closed applications are not edited
+        applications.withdraw(a.getId(), schoolId, "Duplicate entry", registrar);
+        assertThatThrownBy(() -> applications.updateDetails(a.getId(), schoolId, update(fixed, "Jide", "JSS 2", "new@example.com"), registrar))
+                .hasMessageContaining("closed");
+    }
+
+    @Test
+    void guardianPhoneAndEmailAreCheckedWhenRegisteringNotOnlyAtEnrolment() {
+        AdmissionIntake intake = intake(Map.of(), false);
+        // A staff member already has the phone the form uses (+2348031234567)
+        users.saveAndFlush(com.school.attendance.user.entity.User.builder().email("teacher@school.ng").firstName("Tola").lastName("Ade")
+                .phone("+2348031234567").keycloakId(UUID.randomUUID().toString()).tenantId(tenantId).isPlatformAdmin(false).build());
+        assertThatThrownBy(() -> applications.register(tenantId, schoolId, register(intake.getId(), "Lola"), registrar))
+                .isInstanceOf(com.school.attendance.common.exception.DuplicateResourceException.class)
+                .hasMessageContaining("+2348031234567 is already used by another account");
+
+        // The guardian of an enrolled sibling (same email, this tenant) is linked, so the shared phone is fine
+        users.saveAndFlush(com.school.attendance.user.entity.User.builder().email("emeka@example.com").firstName("Emeka").lastName("Okafor")
+                .phone("+2348039999999").keycloakId(UUID.randomUUID().toString()).tenantId(tenantId).isPlatformAdmin(false).build());
+        AdmissionApplication sibling = applications.register(tenantId, schoolId, register(intake.getId(), "Lola"), registrar);
+        assertThat(views.detail(sibling, false).guardianAccountProblem()).isNull();
+
+        // An existing application whose phone was taken later is flagged before enrolment
+        AdmissionApplication flagged = applications.get(sibling.getId(), schoolId);
+        flagged.setGuardianEmail("new.parent@example.com");
+        applicationRepo.saveAndFlush(flagged);
+        assertThat(views.detail(flagged, false).guardianAccountProblem()).contains("already used by another account");
+        // Correcting the details requires a free number
+        assertThatThrownBy(() -> applications.updateDetails(flagged.getId(), schoolId, update(flagged, "Lola", "JSS 1", "new.parent@example.com"), registrar))
+                .hasMessageContaining("already used by another account");
+
+        // An email that belongs to another organisation is refused
+        users.saveAndFlush(com.school.attendance.user.entity.User.builder().email("other@org.ng").firstName("A").lastName("B")
+                .phone("+2348030000001").keycloakId(UUID.randomUUID().toString()).tenantId(UUID.randomUUID()).isPlatformAdmin(false).build());
+        assertThatThrownBy(() -> applications.updateDetails(flagged.getId(), schoolId, update(flagged, "Lola", "JSS 1", "other@org.ng"), registrar))
+                .hasMessageContaining("registered to another organisation");
+    }
+
+    private static AdmissionRequests.UpdateApplicant update(AdmissionApplication a, String firstName, String level, String email) {
+        return new AdmissionRequests.UpdateApplicant(SchoolSection.JUNIOR_SECONDARY, level, firstName, a.getLastName(), a.getDateOfBirth(), a.getGender(),
+                a.getPriorSchool(), a.getAdmissionType(), new AdmissionRequests.Guardian(a.getGuardianFirstName(), a.getGuardianLastName(),
+                a.getGuardianRelationship(), a.getGuardianPhone(), email));
+    }
+
+    // ---- Audit log --------------------------------------------------------------------
+
+    @Test
+    void admissionDecisionsAreWrittenToTheAuditLogAfterTheyAreSaved() {
+        AdmissionIntake intake = intake(Map.of(), false);
+        AdmissionApplication a = atOffer(intake, "Ifeoma", 75);
+        applications.issueOffer(a.getId(), schoolId, null, registrar);
+        applications.withdraw(a.getId(), schoolId, "Guardian chose a boarding school", admin);
+        // Nothing is written until the action is committed
+        assertThat(auditLogs.findAll()).noneMatch(l -> a.getId().equals(l.getAffectedEntityId()));
+        org.springframework.test.context.transaction.TestTransaction.flagForCommit();
+        org.springframework.test.context.transaction.TestTransaction.end();
+
+        List<com.school.attendance.audit.entity.AuditLog> logs = auditLogs.findAll().stream().filter(l -> a.getId().equals(l.getAffectedEntityId())).toList();
+        assertThat(logs).extracting(com.school.attendance.audit.entity.AuditLog::getEventTitle)
+                .containsExactlyInAnyOrder("Admission offer issued", "Application withdrawn");
+        assertThat(logs).allSatisfy(l -> {
+            assertThat(l.getTenantId()).isEqualTo(tenantId);
+            assertThat(l.getSchoolId()).isEqualTo(schoolId);
+            assertThat(l.getCategory()).isEqualTo(com.school.attendance.audit.enums.AuditLogCategory.ADMISSION_DECISION);
+        });
+        assertThat(logs).filteredOn(l -> l.getEventTitle().equals("Application withdrawn")).singleElement()
+                .satisfies(l -> {
+                    assertThat(l.getUserName()).isEqualTo("Mr. Admin");
+                    assertThat(l.getUserRole()).isEqualTo("SCHOOL_ADMIN");
+                    assertThat(l.getEventDescription()).contains("Guardian chose a boarding school");
+                });
+    }
+
+    private AdmissionIntake intake(Map<String, Integer> seats, boolean autoOffer) {
+        return intakes.create(tenantId, schoolId, intakeRequest(seats, autoOffer), admin);
+    }
+
+    private static AdmissionRequests.SaveIntake intakeRequest(Map<String, Integer> seats, boolean autoOffer) {
+        return new AdmissionRequests.SaveIntake("2027/2028 Intake", "2027/2028", List.of(SchoolSection.JUNIOR_SECONDARY),
+                LocalDate.now().minusDays(5), LocalDate.now().plusDays(30), AdmissionIntake.Status.OPEN, seats, autoOffer);
+    }
+
+    private AdmissionSeats.ClassSeats seat(AdmissionIntake intake) {
+        applicationRepo.flush();
+        return seatsService.summary(intakes.get(intake.getId(), schoolId)).stream().filter(c -> c.level().equals("JSS 1")).findFirst().orElseThrow();
+    }
+
+    /** Registered, documents done, at the entrance test stage. */
+    private AdmissionApplication atTest(AdmissionIntake intake, String name) {
+        AdmissionApplication a = applications.register(tenantId, schoolId, register(intake.getId(), name), registrar);
+        applications.setDocuments(a.getId(), schoolId, new AdmissionRequests.Documents(true, true, true), registrar);
+        return applications.advance(a.getId(), schoolId, registrar);
+    }
+
+    /** At the admission offer stage with a published result of {@code pct}% (null: no result yet). */
+    private AdmissionApplication atOffer(AdmissionIntake intake, String name, Integer pct) {
+        AdmissionApplication a = atTest(intake, name);
+        if (pct == null) return a;
+        a.setResult(new TestResult(UUID.randomUUID(), pct, 100, pct, 50, true, List.of(), java.time.LocalDateTime.now(), "Mr. Admin"));
+        a.setStageId("stg-offer");
+        return applicationRepo.saveAndFlush(a);
+    }
+
+    private void exempt(AdmissionApplication a) {
+        applications.exemptFromTest(a.getId(), schoolId, "SIBLING", "Brother is in JSS 3", admin);
+    }
+
+    /** A scheduled (published) written paper test for JSS 1 in the intake. */
+    private EntranceTestPaper paperTest(AdmissionIntake intake, String name) {
+        EntranceTestPaper p = tests.create(tenantId, schoolId, new AdmissionRequests.SavePaper(intake.getId(), name, SchoolSection.JUNIOR_SECONDARY,
+                "JSS 1", EntranceTestPaper.Mode.PAPER, EntranceTestPaper.Venue.SCHOOL, LocalDate.now().plusDays(3), LocalTime.of(9, 0), 60,
+                null, 50, false, List.of(new TestSection("sec-eng", "ENG", TestSection.Selection.FIXED, List.of(), 0, 0, 40))));
+        return tests.setStatus(p.getId(), schoolId, EntranceTestPaper.Status.PUBLISHED, admin);
     }
 
     // ---- helpers

@@ -13,6 +13,7 @@ import { phoneFieldError, toNationalDigits } from '@/lib/validations/phone'
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
+import { formatOrgName } from '@/lib/format-name'
 // ============================================================================
 // ERROR MESSAGE COMPONENT
 // ============================================================================
@@ -124,7 +125,7 @@ export default function CreateTenantPage() {
 
     const message = `🎓 *EduManage Platform Access*
 
-🏫 *Organization:* ${createdTenantData.tenant.name}
+🏫 *Organization:* ${formatOrgName(createdTenantData.tenant.name)}
 🌐 *Portal URL:* ${createdTenantData.adminCredentials.portalUrl}
 
 👤 *Administrator:* ${createdTenantData.adminCredentials.adminName}
@@ -204,7 +205,7 @@ Powered by EduManage Nigeria`
 
     // Student Quota
     if (studentQuota < 50) {
-      newErrors.studentQuota = 'Minimum student quota is 50'
+      newErrors.studentQuota = 'Minimum learner quota is 50'
     }
 
     setErrors(newErrors)
@@ -427,7 +428,7 @@ Powered by EduManage Nigeria`
                         {errors.shortCode ? (
                           <ErrorMessage message={errors.shortCode} />
                         ) : (
-                          <span className="text-xs text-gray-500">2-6 letters used in student IDs & voucher stamps.</span>
+                          <span className="text-xs text-gray-500">2-6 letters used in learner IDs & voucher stamps.</span>
                         )}
                       </div>
 
@@ -759,7 +760,7 @@ Powered by EduManage Nigeria`
                         <div className="flex flex-col gap-1 mb-4">
                           <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">Cap Limit</span>
                           <span className="text-2xl font-bold text-gray-900 leading-none">500</span>
-                          <span className="text-xs text-gray-500">Enrolled students cap</span>
+                          <span className="text-xs text-gray-500">Enrolled learners cap</span>
                         </div>
                         <div className="pt-3 flex items-center gap-1.5 text-gray-600 text-xs">
                           <svg className="w-4 h-4 text-green-600" fill="currentColor" viewBox="0 0 20 20">
@@ -795,7 +796,7 @@ Powered by EduManage Nigeria`
                         <div className="flex flex-col gap-1 mb-4">
                           <span className="text-[10px] font-bold text-blue-600 uppercase tracking-wider">Cap Limit</span>
                           <span className="text-2xl font-bold text-blue-600 leading-none">2,000</span>
-                          <span className="text-xs text-gray-500">Enrolled students cap</span>
+                          <span className="text-xs text-gray-500">Enrolled learners cap</span>
                         </div>
                         <div className="pt-3 flex items-center gap-1.5 text-gray-600 text-xs">
                           <svg className="w-4 h-4 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
@@ -844,7 +845,7 @@ Powered by EduManage Nigeria`
                       {/* Student Quota */}
                       <div className="flex flex-col gap-1.5">
                         <label className="text-xs font-semibold text-gray-700" htmlFor="studentQuota">
-                          Student Seat Quota Allocation <span className="text-red-600">*</span>
+                          Learner Seat Quota Allocation <span className="text-red-600">*</span>
                         </label>
                         <div className="relative">
                           <input
@@ -1109,7 +1110,7 @@ Powered by EduManage Nigeria`
                 <div className="grid grid-cols-2 gap-4">
                   <div className="flex flex-col gap-1">
                     <span className="text-xs font-semibold text-gray-500">Tenant Name</span>
-                    <span className="text-sm font-semibold text-gray-900">{createdTenantData.tenant.name}</span>
+                    <span className="text-sm font-semibold text-gray-900">{formatOrgName(createdTenantData.tenant.name)}</span>
                   </div>
 
                   <div className="flex flex-col gap-1">

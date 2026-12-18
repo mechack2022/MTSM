@@ -70,7 +70,7 @@ public final class PipelineRules {
         if (stage == null) return "Unknown stage.";
         return switch (stage.type()) {
             case DOCUMENT_REVIEW -> a.documentsComplete() ? null : "Tick all required documents first.";
-            case ENTRANCE_TEST -> a.getResult() == null ? "The entrance test result has not been published yet."
+            case ENTRANCE_TEST -> a.isTestExempt() ? null : a.getResult() == null ? "The entrance test result has not been published yet."
                     : a.getResult().passed() ? null : "The applicant did not reach the pass mark.";
             case OFFER -> a.getStatus() == Status.ACCEPTED ? null
                     : a.getStatus() == Status.OFFERED ? "Waiting for the guardian to accept the offer." : "Issue the admission offer first.";

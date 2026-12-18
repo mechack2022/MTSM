@@ -15,6 +15,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '@/components/config-inheritance/ConfigInheritance'
 import { examApi } from '@/hooks/use-admissions'
 import { QUESTION_TYPE_META, subjectName, type ExamSession } from '@/lib/admissions/meta'
+import { formatPersonName } from '@/lib/format-name'
 
 const SESSION_KEY = 'mtsms.exam.session'
 const field =
@@ -74,7 +75,7 @@ export default function ExamPortalPage() {
       </div>
     )
   } else if (session.status === 'SUBMITTED' || session.status === 'ABSENT') {
-    content = <Done name={session.firstName} absent={session.status === 'ABSENT'} onExit={() => signOut()} />
+    content = <Done name={formatPersonName(session.firstName)} absent={session.status === 'ABSENT'} onExit={() => signOut()} />
   } else if (session.status === 'SCHEDULED') {
     content = <Instructions session={session} token={token} onStarted={accept} onCancel={() => signOut()} />
   } else {
@@ -90,7 +91,7 @@ export default function ExamPortalPage() {
         </div>
         {session && (
           <span className="text-sm text-slate-600">
-            {session.firstName} · <span className="font-mono">{session.candidateNo}</span>
+            {formatPersonName(session.firstName)} · <span className="font-mono">{session.candidateNo}</span>
           </span>
         )}
       </header>
@@ -173,7 +174,7 @@ function Instructions({ session, token, onStarted, onCancel }: { session: ExamSe
     <div className="flex-1 flex items-center justify-center p-6">
       <div className="w-full max-w-2xl bg-white rounded-2xl shadow-xl p-8 flex flex-col gap-6">
         <div>
-          <p className="text-sm font-semibold text-blue-700">Welcome, {session.firstName}</p>
+          <p className="text-sm font-semibold text-blue-700">Welcome, {formatPersonName(session.firstName)}</p>
           <h1 className="text-2xl font-bold text-slate-900 mt-1">{session.paperName}</h1>
         </div>
         <div className="grid grid-cols-3 gap-3 text-center">

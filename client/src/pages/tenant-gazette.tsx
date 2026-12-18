@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '@/store'
 import { useLogout } from '@/hooks'
+import { formatOrgName } from '@/lib/format-name'
 
 export default function TenantGazettePage() {
   const { tenantId } = useParams()
@@ -308,7 +309,7 @@ export default function TenantGazettePage() {
                     <div key={index} className="flex items-center justify-between p-3 bg-blue-50 rounded border border-blue-200">
                       <div className="flex items-center gap-4">
                         <span className="font-mono font-bold text-blue-900">{campus.nodeId}</span>
-                        <span className="font-semibold text-gray-900">{campus.name}</span>
+                        <span className="font-semibold text-gray-900">{formatOrgName(campus.name)}</span>
                       </div>
                       <div className="flex items-center gap-3">
                         <span className="text-sm text-gray-600">{campus.capacity}</span>

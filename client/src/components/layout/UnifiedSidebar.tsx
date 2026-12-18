@@ -8,7 +8,8 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth, useCurrentContext } from '@/store'
 import { useLogout } from '@/hooks/use-auth'
-import { SIDEBAR_MENU, type MenuItem, type IconName } from '@/config/sidebar-menu'
+import { SIDEBAR_MENU, TEACHER_CLASS_MENU, type MenuItem, type IconName, type AccessScope } from '@/config/sidebar-menu'
+import { useTeacherHome } from '@/hooks/use-teacher'
 import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
 // Icon rendering function
@@ -151,7 +152,9 @@ export function UnifiedSidebar() {
       'SCHOOL_ADMIN': 'ASSIGNED_SCHOOLS',
       'TENANT_ADMIN': 'TENANT',
       'PLATFORM_ADMIN': 'SYSTEM',
-      'TEACHER': 'ASSIGNED_SCHOOLS',
+      'TEACHER': 'TEACHING',
+      'CLASS_TEACHER': 'TEACHING',
+      'SUBJECT_TEACHER': 'TEACHING',
       'STAFF': 'OWN',
     }
 
@@ -159,6 +162,18 @@ export function UnifiedSidebar() {
   }
 
   const effectiveAccessScope = getUserAccessScope()
+  const isTeacher = effectiveAccessScope === 'TEACHING'
+  const teacherHome = useTeacherHome(isTeacher)
+
+  // A teacher's "My Class": each class arm they lead (learners, register)
+  const myClassChildren = (): MenuItem[] => {
+    const classes = teacherHome.data?.classes ?? []
+    const many = classes.length > 1
+    return classes.flatMap((c) => [
+      { id: `class-${c.armId}`, label: many ? `${c.name} · Learners` : 'Learners', icon: 'userGroup' as IconName, path: `/teacher/classes/${c.armId}` },
+      { id: `register-${c.armId}`, label: many ? `${c.name} · Register` : 'Register', icon: 'clipboard' as IconName, path: `/student-attendance/register/${c.armId}` },
+    ])
+  }
 
   // Track which collapsible sections are open
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({})
@@ -191,8 +206,9 @@ export function UnifiedSidebar() {
   }
 
   // Filter menu items based on user permissions
-  const filteredMenu = SIDEBAR_MENU.map((item) => {
-    if (!hasAccess(item)) return null
+  const filteredMenu = SIDEBAR_MENU.map((source) => {
+    if (!hasAccess(source)) return null
+    const item = source.id === TEACHER_CLASS_MENU ? { ...source, children: myClassChildren() } : source
 
     // If item has children, filter them too (create new object to avoid mutation)
     if (item.children) {
@@ -227,13 +243,14 @@ export function UnifiedSidebar() {
     const newOpenSections: Record<string, boolean> = {}
 
     filteredMenu.forEach((item) => {
-      if (item.collapsible && isInSection(item)) {
+      if (item.collapsible && (isInSection(item) || item.id === TEACHER_CLASS_MENU)) {
         newOpenSections[item.id] = true
       }
     })
 
     setOpenSections(newOpenSections)
-  }, [location.pathname])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname, teacherHome.data])
 
   // Check if a path is active
   const isActive = (path?: string) => {
@@ -273,7 +290,7 @@ export function UnifiedSidebar() {
             <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider truncate">
               {isTenantAdmin
                 ? `Tenant Admin · ${tenant?.code || 'N/A'}`
-                : `School Admin · ${selectedSchool?.code || 'CAMPUS'}`}
+                : `${isTeacher ? 'Teacher' : 'School Admin'} · ${selectedSchool?.code || 'CAMPUS'}`}
             </span>
           </div>
         </div>

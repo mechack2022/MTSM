@@ -109,7 +109,7 @@ export default function LoginPage() {
                     clipRule="evenodd"
                   />
                 </svg>
-                Students & Parents
+                Learners & Parents
               </li>
             </ul>
           </div>

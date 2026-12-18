@@ -7,6 +7,7 @@
 // ============================================================================
 
 import type { SchoolSection } from '@/types/class-arm'
+import { formatFullName } from '@/lib/format-name'
 
 // ----------------------------------------------------------------------------
 // Reference data
@@ -101,6 +102,31 @@ export interface Intake {
   opensOn: string
   closesOn: string
   status: IntakeStatus
+  /** Seats per class, e.g. { "JSS 1": 120 }. A class left out has no limit. */
+  seats: Record<string, number>
+  /** Offer a freed seat (declined, lapsed, withdrawn) to the top of the waiting list automatically. */
+  autoOffer: boolean
+}
+
+/** Seats of one class in an intake. A seat is taken by an accepted or enrolled applicant, or an offer still waiting for an answer. */
+export interface ClassSeats {
+  section: SchoolSection | null
+  level: string
+  /** null: no limit */
+  seats: number | null
+  offered: number
+  accepted: number
+  enrolled: number
+  taken: number
+  /** null: no limit */
+  free: number | null
+  /** Passed (or exempt) applicants at the offer stage without an offer yet */
+  waiting: number
+}
+
+export interface IntakeSeats {
+  intakeId: string
+  classes: ClassSeats[]
 }
 
 // ----------------------------------------------------------------------------
@@ -271,6 +297,38 @@ export interface Sitting {
   paperScores: Record<string, number>
   /** Provisional score (detail and candidate lists only). */
   score: Score | null
+  /** Earlier attempts, oldest first, kept when the candidate was moved to another date or allowed a resit. */
+  previousAttempts: PreviousAttempt[]
+}
+
+export interface PreviousAttempt {
+  /** RESCHEDULE: had not written (absent or new date). RESIT: wrote it and was allowed to write again. */
+  kind: 'RESCHEDULE' | 'RESIT'
+  paperId: string
+  paperName: string
+  candidateNo: string
+  status: SittingStatus
+  submittedAt: string | null
+  reason: string
+  by: string
+  at: string
+}
+
+export type ExemptionKind = 'TRANSFER' | 'SIBLING' | 'STAFF_CHILD' | 'OTHER'
+
+export const EXEMPTION_KINDS: { id: ExemptionKind; label: string; hint: string }[] = [
+  { id: 'TRANSFER', label: 'Transfer with previous results', hint: 'Coming from another school with report cards for this class.' },
+  { id: 'SIBLING', label: 'Sibling of a current learner', hint: 'A brother or sister is already in the school.' },
+  { id: 'STAFF_CHILD', label: 'Child of a staff member', hint: 'Parent or guardian works at the school.' },
+  { id: 'OTHER', label: 'Other reason', hint: 'Explain in the reason below.' },
+]
+
+export interface Exemption {
+  kind: ExemptionKind
+  label: string
+  reason: string
+  by: string
+  at: string
 }
 
 /** Final once published. */
@@ -341,6 +399,10 @@ export interface Application {
   createdAt: string
   /** Null until an offer is issued. */
   offer: OfferInfo | null
+  /** Set when the School Admin exempted the applicant from the entrance test. */
+  exemption: Exemption | null
+  /** Place on the waiting list for a seat in the class (1 = next); null when not waiting. */
+  waitlistPosition: number | null
 }
 
 export type OfferLinkState = 'OPEN' | 'ACCEPTED' | 'DECLINED' | 'EXPIRED' | 'LOCKED' | 'CLOSED'
@@ -356,7 +418,15 @@ export interface OfferInfo {
   answeredVia: 'GUARDIAN_LINK' | 'STAFF' | null
   answeredBy: string | null
   note: string | null
+  /** When the "please answer by" reminder was emailed. */
+  reminderSentAt: string | null
+  /** When the respond-by date passed without an answer (the seat was freed). */
+  lapsedAt: string | null
 }
+
+/** An offer whose respond-by date has passed without an answer. It no longer holds a seat. */
+export const offerLapsed = (a: Pick<Application, 'status' | 'offer'>) =>
+  a.status === 'OFFERED' && (a.offer?.linkState === 'EXPIRED' || !!a.offer?.lapsedAt)
 
 /** What the guardian's private offer link shows (public, no account). */
 export interface OfferView {
@@ -398,6 +468,10 @@ export interface ApplicationDetail {
   blocker: string | null
   events: AppEvent[]
   messages: GuardianMessage[]
+  /** Seats of the applicant's class in the intake; null when unknown. */
+  seats: ClassSeats | null
+  /** Why the guardian could not get a portal account at enrolment (e.g. phone used by another account); null when fine. */
+  guardianAccountProblem: string | null
 }
 
 export interface RegisterApplicantInput {
@@ -472,7 +546,8 @@ export function ageOn(dob: string, on = new Date()) {
   return years
 }
 
-export const fullName = (a: { firstName: string; lastName: string }) => `${a.firstName} ${a.lastName}`
+/** Display name, formatted consistently (display and search only, never for request bodies) */
+export const fullName = (a: { firstName: string; lastName: string }) => formatFullName(a.firstName, a.lastName)
 export const guardianName = (a: { guardian: Guardian }) => `${a.guardian.firstName} ${a.guardian.lastName}`
 
 export function errorText(err: unknown, fallback = 'Something went wrong') {

@@ -24,9 +24,11 @@ import {
   errorText,
   fmtDate,
   fullName,
+  offerLapsed,
   type Application,
 } from '@/lib/admissions/meta'
 import type { SchoolSection } from '@/types/class-arm'
+import { formatPersonName } from '@/lib/format-name'
 
 type View = 'all' | 'closed' | 'enrolled' | string
 
@@ -69,12 +71,12 @@ export default function AdmissionsEnrollmentPage() {
 
   const testStage = stages.find((s) => s.type === 'ENTRANCE_TEST')
   const awaitingResult = open.filter((a) => (a.stageType === 'ENTRANCE_TEST' || a.stageId === testStage?.id) && !a.result).length
-  const offers = open.filter((a) => a.status === 'OFFERED').length
+  const offers = open.filter((a) => a.status === 'OFFERED' && !offerLapsed(a)).length
 
   return (
     <AdmissionsShell
       title="Admissions & Enrollment"
-      subtitle="Applicants move through the admission pipeline set by your trust. They become students only when the School Admin confirms enrolment."
+      subtitle="Applicants move through the admission pipeline set by your trust. They become learners only when the School Admin confirms enrolment."
       crumbs={[{ label: 'Admissions' }, { label: 'Applicant pipeline' }]}
       actions={
         <>
@@ -200,7 +202,7 @@ export default function AdmissionsEnrollmentPage() {
 }
 
 function Row({ a, onOpen, stageName }: { a: Application; onOpen: () => void; stageName: string }) {
-  const initials = `${a.firstName[0]}${a.lastName[0]}`
+  const initials = `${a.firstName[0] ?? ""}${a.lastName[0] ?? ""}`.toUpperCase()
   const sit = a.sitting
   return (
     <tr className="hover:bg-slate-50 cursor-pointer" onClick={onOpen}>
@@ -221,7 +223,7 @@ function Row({ a, onOpen, stageName }: { a: Application; onOpen: () => void; sta
       </td>
       <td className="px-5 py-3">
         <p className="text-slate-900">
-          {a.guardian.firstName} {a.guardian.lastName}
+          {formatPersonName(a.guardian.firstName)} {formatPersonName(a.guardian.lastName)}
         </p>
         <p className="text-xs text-slate-500">{a.guardian.phone}</p>
       </td>
@@ -240,13 +242,24 @@ function Row({ a, onOpen, stageName }: { a: Application; onOpen: () => void; sta
             {a.offer.linkState === 'OPEN'
               ? `Waiting for the guardian · until ${fmtDate(a.offer.respondBy ?? '')}`
               : a.offer.linkState === 'EXPIRED'
-                ? 'Offer link expired: send a new one'
+                ? 'Offer lapsed: seat released'
                 : 'Offer link locked: send a new one'}
+          </p>
+        )}
+        {a.waitlistPosition && (
+          <p className="text-[11px] mt-1 text-amber-800 font-semibold flex items-center gap-1">
+            <Icon name="format_list_numbered" className="text-[13px]" />
+            Waiting list #{a.waitlistPosition}
           </p>
         )}
       </td>
       <td className="px-5 py-3">
-        {a.result ? (
+        {a.exemption ? (
+          <Pill cls="bg-teal-100 text-teal-700">
+            <Icon name="verified_user" className="text-[12px]" />
+            Exempt
+          </Pill>
+        ) : a.result ? (
           <Pill cls={a.result.passed ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}>
             <Icon name="lock" className="text-[12px]" />
             {a.result.pct}% · {a.result.passed ? 'Passed' : 'Failed'}

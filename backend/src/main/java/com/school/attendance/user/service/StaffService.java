@@ -35,6 +35,7 @@ import java.util.UUID;
 public class StaffService {
 
     private final StaffRepository staffRepository;
+    private final UserContactRules contactRules;
     private final UserRepository userRepository;
     private final SchoolRepository schoolRepository;
     private final CodeSetLookupService codeSetLookupService;
@@ -56,6 +57,8 @@ public class StaffService {
         if (staffRepository.existsByEmailAndDeletedAtIsNull(request.getEmail())) {
             throw new DuplicateResourceException("Staff member with email already exists: " + request.getEmail());
         }
+        // The staff login gets this phone: check before anything is created in Keycloak
+        contactRules.requirePhoneFree(request.getPhone(), null, "The phone number");
 
         if (!request.getPrimaryRole().isApplicableForTier(request.getSchoolSection().getTierName())) {
             throw new IllegalArgumentException(

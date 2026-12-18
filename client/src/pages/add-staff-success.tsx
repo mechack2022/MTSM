@@ -10,6 +10,7 @@
 
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { CodeSetLabel } from '@/components/code-sets/CodeSetField'
+import { formatPersonName } from '@/lib/format-name'
 
 export default function AddStaffSuccessPage() {
   const navigate = useNavigate()
@@ -57,7 +58,7 @@ export default function AddStaffSuccessPage() {
               {/* Staff Avatar */}
               <div className="flex-shrink-0">
                 <div className="w-16 h-16 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold text-xl">
-                  {staffData.fullName.split(' ').map(n => n[0]).join('')}
+                  {staffData.fullName.split(' ').map(n => n[0]).join('').toUpperCase()}
                 </div>
               </div>
 
@@ -66,7 +67,7 @@ export default function AddStaffSuccessPage() {
                 <div className="flex items-start justify-between mb-3">
                   <div>
                     <h2 className="text-xl font-bold text-[var(--md-sys-color-on-surface,#1a1c1e)]">
-                      {staffData.fullName}
+                      {formatPersonName(staffData.fullName)}
                     </h2>
                     <p className="text-sm text-[var(--md-sys-color-on-surface-variant,#44474e)]">
                       {staffData.role}

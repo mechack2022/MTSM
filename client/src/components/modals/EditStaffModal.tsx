@@ -250,7 +250,7 @@ export default function EditStaffModal({ isOpen, onClose, staff, onSave, onSuspe
                   </div>
                   <div className="flex flex-col flex-1">
                     <span className="text-sm font-semibold text-gray-900 leading-snug">Report Card Sign-off</span>
-                    <span className="text-xs text-gray-600">Authorize and batch publish official termly student report cards to parent portals.</span>
+                    <span className="text-xs text-gray-600">Authorize and batch publish official termly learner report cards to parent portals.</span>
                   </div>
                 </div>
                 {/* Toggle */}

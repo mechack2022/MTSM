@@ -12,6 +12,7 @@ import { useParams } from 'react-router-dom'
 import { Icon } from '@/components/config-inheritance/ConfigInheritance'
 import { offerApi } from '@/hooks/use-admissions'
 import { fmtDate, fmtDateTime, type OfferView } from '@/lib/admissions/meta'
+import { formatOrgName } from '@/lib/format-name'
 
 const field =
   'w-full px-4 py-3 rounded-xl bg-white ring-1 ring-slate-300 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 placeholder:text-slate-400'
@@ -57,7 +58,7 @@ export default function AdmissionOfferPage() {
           <div className="w-12 h-12 mx-auto rounded-xl bg-blue-600 text-white flex items-center justify-center">
             <Icon name="school" className="text-[26px]" />
           </div>
-          <p className="mt-3 text-sm font-semibold text-slate-500">{offer?.schoolName ?? 'Admissions'}</p>
+          <p className="mt-3 text-sm font-semibold text-slate-500">{formatOrgName(offer?.schoolName) || 'Admissions'}</p>
           <h1 className="text-2xl font-bold text-slate-900 mt-1">Offer of admission</h1>
         </div>
 
@@ -76,7 +77,7 @@ export default function AdmissionOfferPage() {
               <div>
                 <p className="text-slate-700">Dear {offer.guardianFirstName},</p>
                 <p className="text-slate-700 mt-2">
-                  {offer.schoolName} is pleased to offer <b>{child}</b> a place in <b>{offer.level}</b>
+                  {formatOrgName(offer.schoolName)} is pleased to offer <b>{child}</b> a place in <b>{offer.level}</b>
                   {offer.intake ? <> ({offer.intake})</> : null}.
                 </p>
               </div>

@@ -80,6 +80,15 @@ public class CandidateSitting {
     @Builder.Default
     private Map<String, Integer> paperScores = new HashMap<>();
 
+    /**
+     * Earlier attempts, newest last, kept when the candidate was moved to another paper or allowed a
+     * resit. Nothing is deleted: the old paper, status, answers and scores stay here with the reason.
+     */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "previous_attempts", columnDefinition = "jsonb")
+    @Builder.Default
+    private List<PreviousAttempt> previousAttempts = new java.util.ArrayList<>();
+
     @Column(name = "started_at")
     private LocalDateTime startedAt;
 
@@ -115,4 +124,17 @@ public class CandidateSitting {
     protected void onCreate() {
         createdAt = LocalDateTime.now();
     }
+
+    public List<PreviousAttempt> attempts() {
+        return previousAttempts == null ? List.of() : previousAttempts;
+    }
+
+    /**
+     * One earlier attempt. {@code kind}: RESCHEDULE (had not written the test: absent or a new date)
+     * or RESIT (wrote it, e.g. a power failure, and is allowed to write again).
+     */
+    public record PreviousAttempt(String kind, UUID paperId, String paperName, String candidateNo, Status status,
+                                  LocalDateTime startedAt, LocalDateTime submittedAt, boolean autoSubmitted, int tabSwitches,
+                                  Map<String, List<String>> answers, Map<String, Integer> paperScores,
+                                  String reason, String by, LocalDateTime at) {}
 }

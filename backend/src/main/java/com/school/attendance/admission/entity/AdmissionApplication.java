@@ -165,6 +165,29 @@ public class AdmissionApplication {
     @Column(name = "offer_answer_note", length = 500)
     private String offerAnswerNote;
 
+    /** When the "please answer by" reminder was emailed (once per link). */
+    @Column(name = "offer_reminder_sent_at")
+    private LocalDateTime offerReminderSentAt;
+
+    /** When the respond-by date passed without an answer. The seat is free again; a new link extends the offer. */
+    @Column(name = "offer_lapsed_at")
+    private LocalDateTime offerLapsedAt;
+
+    // ---- Entrance test exemption (School Admin, with a reason): transfers, siblings, staff children
+
+    /** {@link TestExemption} code; null when the applicant sits the test. */
+    @Column(name = "test_exempt_kind", length = 30)
+    private String testExemptKind;
+
+    @Column(name = "test_exempt_reason", length = 500)
+    private String testExemptReason;
+
+    @Column(name = "test_exempt_by", length = 200)
+    private String testExemptBy;
+
+    @Column(name = "test_exempt_at")
+    private LocalDateTime testExemptAt;
+
     @Column(name = "closed_reason", length = 500)
     private String closedReason;
 
@@ -200,6 +223,15 @@ public class AdmissionApplication {
 
     public boolean isClosed() {
         return status == Status.NOT_ADMITTED || status == Status.WITHDRAWN || status == Status.DECLINED || status == Status.ENROLLED;
+    }
+
+    public boolean isTestExempt() {
+        return testExemptAt != null;
+    }
+
+    /** An offer whose respond-by date has passed without an answer no longer holds a seat. */
+    public boolean offerLapsed(java.time.LocalDate today) {
+        return status == Status.OFFERED && offerRespondBy != null && today.isAfter(offerRespondBy);
     }
 
     public boolean documentsComplete() {

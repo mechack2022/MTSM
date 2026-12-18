@@ -145,7 +145,7 @@ export default function ImportExportPage() {
             <div className="flex flex-col">
               <div className="flex items-center gap-2 text-sm text-gray-600 mb-2">
                 <button onClick={() => navigate('/student-directory')} className="hover:text-blue-600 transition-colors">
-                  Student Management
+                  Learner Management
                 </button>
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
@@ -562,14 +562,14 @@ export default function ImportExportPage() {
                         </svg>
                       </div>
                       <div className="flex flex-col">
-                        <span className="text-sm font-semibold text-gray-900">Campus Student Master Roll</span>
+                        <span className="text-sm font-semibold text-gray-900">Campus Learner Master Roll</span>
                         <span className="text-xs text-gray-600">Crèche through SSS 3 comprehensive master roll</span>
                       </div>
                     </div>
                     <span className="px-2 py-0.5 rounded bg-gray-200 text-gray-700 text-xs font-bold uppercase">Internal</span>
                   </div>
                   <div className="flex items-center justify-between pt-1 text-gray-600 text-sm">
-                    <span>1,428 enrolled students</span>
+                    <span>1,428 enrolled learners</span>
                     <button onClick={() => handleExport('Campus Master Roll (XLSX)')} className="flex items-center gap-1 px-3 py-1 rounded bg-white hover:bg-gray-200 text-blue-600 text-xs font-semibold shadow-sm">
                       <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />

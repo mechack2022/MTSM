@@ -5,6 +5,7 @@ import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
+import { formatPersonName } from '@/lib/format-name'
 interface StaffData {
   fullName: string
   email: string
@@ -192,7 +193,7 @@ export default function StaffOnboardingSuccess() {
                     </div>
                     <h2 className="text-2xl font-bold text-gray-900 tracking-tight">Onboarding Invitation Sent Successfully!</h2>
                     <p className="text-sm text-gray-600">
-                      <span className="font-bold text-gray-900">{staffData.fullName}</span> has been registered as {staffData.designation} and added to the Lekki campus roster.
+                      <span className="font-bold text-gray-900">{formatPersonName(staffData.fullName)}</span> has been registered as {staffData.designation} and added to the Lekki campus roster.
                     </p>
                   </div>
                 </div>
@@ -212,7 +213,7 @@ export default function StaffOnboardingSuccess() {
                   <div className="grid grid-cols-2 gap-4">
                     <div className="bg-white p-4 rounded-lg flex flex-col gap-2 shadow-sm">
                       <span className="text-xs text-gray-500">Full Name & Division</span>
-                      <span className="text-lg font-bold text-gray-900">{staffData.fullName}</span>
+                      <span className="text-lg font-bold text-gray-900">{formatPersonName(staffData.fullName)}</span>
                       <span className="text-xs text-gray-600 flex items-center gap-1">
                         <span className="w-2 h-2 rounded-full bg-blue-600 inline-block"></span>
                         Academic Staff • <CodeSetLabel codeSet="STAFF_DEPARTMENT" value={staffData.department} />

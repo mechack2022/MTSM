@@ -4,6 +4,7 @@
 // Modal for viewing detailed information about a specific audit log entry
 
 import { useState } from 'react'
+import { formatPersonName } from '@/lib/format-name'
 
 interface LogDetailsModalProps {
   isOpen: boolean
@@ -42,7 +43,7 @@ export default function ViewLogDetailsModal({ isOpen, onClose, logEntry }: LogDe
     const details = `
 Log ID: ${logEntry.id}
 Event: ${logEntry.eventTitle}
-Performed by: ${logEntry.userName} (${logEntry.userRole})
+Performed by: ${formatPersonName(logEntry.userName)} (${logEntry.userRole})
 Timestamp: ${logEntry.date} ${logEntry.timestamp}
 Category: ${logEntry.category}
 IP Address: ${logEntry.ipAddress}
@@ -124,7 +125,7 @@ ${logEntry.changeReason ? `Reason: ${logEntry.changeReason}` : ''}
                 </div>
                 <div className="min-w-0">
                   <span className="text-[9px] uppercase text-gray-500 block font-bold tracking-wider">Performed By</span>
-                  <span className="text-xs font-bold text-gray-900 truncate block">{logEntry.userName}</span>
+                  <span className="text-xs font-bold text-gray-900 truncate block">{formatPersonName(logEntry.userName)}</span>
                   <span className="text-xs text-gray-600 block truncate">{logEntry.userRole}</span>
                 </div>
               </div>

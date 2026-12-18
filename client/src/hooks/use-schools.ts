@@ -52,7 +52,9 @@ export function useCurrentSchool() {
     },
     enabled: !!selectedSchool?.id,
     staleTime: 15 * 60 * 1000, // 15 minutes
-    initialData: selectedSchool || undefined,
+    // Show the store's copy while loading, but always fetch the full record:
+    // the store's School has no topology / educational tiers.
+    placeholderData: (selectedSchool as unknown as School | null) ?? undefined,
   })
 }
 

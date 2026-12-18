@@ -18,7 +18,7 @@ public class UpdateClassArmRequest {
     private ArmName armName;
 
     @Min(value = 1, message = "Capacity must be at least 1")
-    @Max(value = 30, message = "Capacity cannot exceed 30 students")
+    @Max(value = 30, message = "Capacity cannot exceed 30 learners")
     private Integer capacity;
 
     private UUID leadCaregiverId; // Can be set to null to unassign

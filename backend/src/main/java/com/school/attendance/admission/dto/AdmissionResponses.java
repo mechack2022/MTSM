@@ -24,11 +24,16 @@ public final class AdmissionResponses {
     }
 
     public record Intake(UUID id, String name, String session, List<SchoolSection> sections,
-                         LocalDate opensOn, LocalDate closesOn, AdmissionIntake.Status status) {
+                         LocalDate opensOn, LocalDate closesOn, AdmissionIntake.Status status,
+                         Map<String, Integer> seats, boolean autoOffer) {
         public static Intake of(AdmissionIntake i) {
-            return new Intake(i.getId(), i.getName(), i.getSession(), i.getSections(), i.getOpensOn(), i.getClosesOn(), i.getStatus());
+            return new Intake(i.getId(), i.getName(), i.getSession(), i.getSections(), i.getOpensOn(), i.getClosesOn(), i.getStatus(),
+                    i.getSeats() == null ? Map.of() : Map.copyOf(i.getSeats()), i.isAutoOffer());
         }
     }
+
+    /** Seats and waiting list of every class in one intake. */
+    public record IntakeSeats(UUID intakeId, List<com.school.attendance.admission.service.AdmissionSeats.ClassSeats> classes) {}
 
     /** Staff view of a bank question, correct answer included. */
     /** {@code skippedNoClass}: pending questions left alone because they have no class yet. */
@@ -64,7 +69,11 @@ public final class AdmissionResponses {
      */
     public record Sitting(UUID id, UUID paperId, String candidateNo, String accessCode, CandidateSitting.Status status,
                           LocalDateTime startedAt, LocalDateTime submittedAt, boolean autoSubmitted, int tabSwitches,
-                          Map<String, Integer> paperScores, Score score) {}
+                          Map<String, Integer> paperScores, Score score, List<Attempt> previousAttempts) {}
+
+    /** An earlier attempt kept when the candidate was moved or allowed a resit (answers stay on the server). */
+    public record Attempt(String kind, UUID paperId, String paperName, String candidateNo, CandidateSitting.Status status,
+                          LocalDateTime submittedAt, String reason, String by, LocalDateTime at) {}
 
     public record Score(int total, int max, int pct, boolean pending, List<SubjectScore> bySection) {
         public static Score of(TestScoring.Score s) {
@@ -80,14 +89,18 @@ public final class AdmissionResponses {
                               String admissionType, Guardian guardian, UUID pipelineId, String stageId, String stageName,
                               PipelineStage.Type stageType, AdmissionApplication.Status status, Documents documents,
                               Payment payment, TestResult result, Sitting sitting, UUID studentId, String closedReason,
-                              LocalDateTime createdAt, Offer offer) {}
+                              LocalDateTime createdAt, Offer offer, Exemption exemption, Integer waitlistPosition) {}
+
+    /** Set when the School Admin exempted the applicant from the entrance test. */
+    public record Exemption(String kind, String label, String reason, String by, LocalDateTime at) {}
 
     /**
      * The offer and the guardian's answer; null before an offer is issued. {@code linkState} is the
      * guardian link's state (OPEN, EXPIRED, LOCKED, ...); {@code answeredVia} GUARDIAN_LINK or STAFF.
      */
     public record Offer(LocalDateTime issuedAt, LocalDate respondBy, String linkState, int failedChecks,
-                        LocalDateTime answeredAt, AdmissionApplication.OfferChannel answeredVia, String answeredBy, String note) {}
+                        LocalDateTime answeredAt, AdmissionApplication.OfferChannel answeredVia, String answeredBy, String note,
+                        LocalDateTime reminderSentAt, LocalDateTime lapsedAt) {}
 
     public record Event(LocalDateTime at, String by, String icon, String text) {}
 
@@ -96,7 +109,10 @@ public final class AdmissionResponses {
 
     /** Everything the applicant page needs. {@code blocker} explains why "Move on" is disabled. */
     public record ApplicationDetail(Application application, List<PipelineStage> stages, String blocker,
-                                    List<Event> events, List<Message> messages) {}
+                                    List<Event> events, List<Message> messages,
+                                    com.school.attendance.admission.service.AdmissionSeats.ClassSeats seats,
+                                    /* Why the guardian could not get a portal account at enrolment (e.g. phone used by another account); null when fine */
+                                    String guardianAccountProblem) {}
 
     /** One candidate row on a paper's Candidates / Marking / Results tabs. */
     public record Candidate(UUID applicationId, String ref, String firstName, String lastName,

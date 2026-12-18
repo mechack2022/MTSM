@@ -213,6 +213,22 @@ child,
   pipeline stage. The guardian is emailed a confirmation.
 - No student record, admission number or guardian account is created.
 
+### US-D1b — Check the guardian's phone and email up front *(Must · Built)*
+**As a** Registrar, **I want** a guardian contact clash reported when I register,
+**so that** enrolment does not fail at the very end of the journey.
+
+**Acceptance criteria**
+- One phone number belongs to one account. Registering or editing an applicant is
+  refused if the guardian phone is used by another account, unless the guardian
+  email already has an account in this organisation (a sibling's guardian), which
+  is linked at enrolment.
+- An email that is deactivated or belongs to another organisation is refused.
+- An open application that has a clash (for example the number was used by a new
+  staff member later) shows **Fix the guardian's contact details before enrolment**
+  with an **Edit details** button.
+- The same rule applies when staff are created and when a tenant's contact phone
+  changes, before any login is created.
+
 ### US-D2 — See every applicant by stage *(Must · Built)*
 **As a** Registrar or School Admin, **I want** a list of applicants with a tab per
 stage,
@@ -243,6 +259,26 @@ current stage is done,
 - Passing the entrance test moves the applicant on automatically when results are
   published (see US-G3).
 - Entering a stage emails the guardian if that stage is set to notify.
+
+### US-D3b — Correct an applicant's details *(Must · Built)*
+**As a** Registrar or School Admin, **I want** to fix mistakes after registering,
+**so that** a wrong name, date of birth or guardian email does not follow the child.
+
+**Acceptance criteria**
+- **Edit details** on the application opens the register form's fields, filled in:
+  the child, the admission type, the previous school and the guardian.
+- The **class** can be changed only before the applicant is scheduled for a test,
+  exempted or offered a place, and only to a tier the intake admits. After that,
+  withdraw and register again.
+- The same checks as registering apply: age band for the tier, phone, email, code
+  sets, and no second application with the same name and date of birth in the intake.
+- Not allowed once the application is closed. An enrolled child is changed on the
+  student record.
+- The history says which fields changed (for example "Details corrected: date of
+  birth, guardian email"), and the audit log records who did it. Saving with no
+  change adds nothing.
+- If the guardian email changes while an offer is waiting, I am told to send a new
+  offer link, because the old one went to the old email.
 
 ### US-D4 — Withdraw an application *(Must · Built)*
 **As a** Registrar or School Admin, **I want** to close an application with a reason,
@@ -554,6 +590,163 @@ application,
 - When an SMS provider is set up, the same messages can also go to the guardian's
   phone, and their status is shown like emails.
 
+## Epic J — Seats and the waiting list
+
+### US-J1 — Set seats per class for an intake *(Should · Built)*
+**As a** School Admin or Registrar, **I want** to set how many seats each class has in
+an intake,
+**so that** we never offer more places than we can take.
+
+**Acceptance criteria**
+- In the intake dialog, each class of the tiers the intake accepts has an optional seat
+  number (0 to 5000). A blank class has no limit.
+- A seat is taken by an applicant who **accepted** or is **enrolled**, and by an
+  **offer still waiting for an answer**. A lapsed offer does not take a seat.
+- Each intake card shows, per class with a limit: seats taken out of the total, free
+  seats and how many applicants are waiting.
+- A seat change is written to the audit log.
+
+### US-J2 — Wait for a seat, ranked by score *(Should · Built)*
+**As a** Registrar, **I want** applicants who passed to wait on a list ranked by score,
+**so that** the best-placed applicant gets the next free seat.
+
+**Acceptance criteria**
+- The waiting list for a class is the applicants at the Admission offer stage with no
+  offer yet. The highest test score comes first; equal scores go by date applied.
+  Exempt applicants (no score) come after the scored ones.
+- The applicant list shows **Waiting list #N**. The application's offer step shows the
+  class's seats and the applicant's place in the queue.
+- When the class is full, **Issue offer** is turned off and the server refuses it
+  with a message saying the applicant stays on the waiting list.
+
+### US-J3 — Offer freed seats automatically *(Could · Built)*
+**As a** School Admin, **I want** a freed seat to go straight to the next applicant,
+**so that** places are filled without someone watching the list.
+
+**Acceptance criteria**
+- The intake has an **Offer freed seats automatically** switch (off by default).
+- When it is on and a seat is freed (an offer declined, an offer that lapsed, or an
+  application withdrawn while holding a seat), the top of the waiting list is offered
+  the seat with the usual 14-day answer-by date, and the guardian is emailed the link.
+- The application's history says the seat was freed and offered automatically.
+- When it is off, staff issue the offer themselves, in waiting-list order.
+
+## Epic K — Offers that run out
+
+### US-K1 — Remind the guardian before the offer runs out *(Should · Built)*
+**As a** guardian, **I want** a reminder before the answer-by date,
+**so that** my child does not lose the place because I forgot.
+
+**Acceptance criteria**
+- A job runs every hour. Two days before the answer-by date, the guardian is emailed
+  one reminder, unless the offer was issued less than a day ago.
+- The offer step shows when the reminder was sent.
+
+### US-K2 — Lapse an unanswered offer *(Must · Built)*
+**As a** School Admin, **I want** an offer with no answer by its date to lapse,
+**so that** the seat goes back to the waiting list.
+
+**Acceptance criteria**
+- The day after the answer-by date, the offer is marked lapsed: the seat is freed, the
+  guardian is emailed, and the history and audit log record it (by the system).
+- The applicant list shows **Offer lapsed: seat released**. Lapsed offers are not
+  counted as outstanding offers.
+- If automatic offers are on, the freed seat is offered to the next applicant (US-J3).
+
+### US-K3 — Extend a lapsed offer *(Should · Built)*
+**As a** Registrar, **I want** to give a guardian more time after the offer lapsed,
+**so that** a family with a good reason is not shut out.
+
+**Acceptance criteria**
+- **Extend with a new link** sends a new link with a new answer-by date. The old link
+  stops working.
+- It is refused if every seat in the class has been taken since.
+- The history reads "Offer extended" and the audit log records who did it.
+
+## Epic L — New test dates, resits and exemptions
+
+### US-L1 — Give an absent candidate a new test date *(Must · Built)*
+**As a** Registrar, **I want** to move a candidate to another paper,
+**so that** a child who was ill or could not come can still write the test.
+
+**Acceptance criteria**
+- **New test date** (on the application, or **New date** on the paper's Candidates tab)
+  works for a candidate who is scheduled or absent, before results are published.
+- I pick another scheduled paper for the same intake and class, and must give a reason.
+- The candidate gets a new candidate number and access code, and new questions are
+  drawn. The guardian is emailed the new exam slip; the old slip stops working.
+- The earlier attempt stays on the record (paper, number, status, reason, who, when)
+  under **Earlier attempts**.
+- If the application was already closed as **Not admitted** for absence, only the
+  School Admin can reopen it this way (**Reopen for a new date**).
+
+### US-L2 — Allow a resit *(Should · Built)*
+**As a** School Admin, **I want** to let a candidate write the test again,
+**so that** a power or network failure does not decide a child's admission.
+
+**Acceptance criteria**
+- Only the School Admin can allow a resit, only for a candidate who has submitted, and
+  only before the paper's results are published.
+- A reason is required. The earlier answers and scores are kept with the earlier
+  attempt; the new paper starts clean.
+- A candidate who is writing at the moment cannot be moved.
+
+### US-L3 — Exempt a transfer or direct-entry applicant from the test *(Should · Built)*
+**As a** School Admin, **I want** to let an applicant skip the entrance test,
+**so that** transfers with good records, siblings or staff children are not tested
+again.
+
+**Acceptance criteria**
+- At the entrance test stage, before a result, I choose why: **transfer with previous
+  results**, **sibling of a current student**, **child of a staff member** or
+  **other**, and must give the reason and evidence.
+- Refused for a candidate who has started or written the test (absent is allowed).
+- The applicant moves to the next stage. The application shows an **Exempt** card in
+  place of the result; the list shows **Exempt**.
+- Exempt applicants are not offered as candidates for papers, are skipped when results
+  are published, and come after scored applicants on the waiting list.
+
+## Epic M — Printing
+
+### US-M1 — Print the admission letter *(Should · Built)*
+**As a** Registrar, **I want** a printable letter for an offered applicant,
+**so that** families who want paper, or need it for records, can have it.
+
+**Acceptance criteria**
+- **Admission letter** on the application (offered, accepted or enrolled, not lapsed)
+  opens an A4 letter in a new tab: school letterhead, reference, date, guardian, child,
+  class and session, the answer-by date if still open, and a signature line for the
+  head of school.
+- It prints only what the school has on record. No fees are made up.
+- **Print or save as PDF** prints the letter without the toolbar.
+
+### US-M2 — Print exam slips *(Should · Built)*
+**As a** Registrar, **I want** to print exam slips,
+**so that** candidates without email still get their details.
+
+**Acceptance criteria**
+- **Exam slip** on the application prints one slip; **Print slips** on a paper's
+  Candidates tab prints every candidate still to write it, one per page.
+- A slip shows the candidate number, the access code (computer-based tests only), the
+  test, date, start time, duration, format and where, plus the paper's instructions.
+
+## Epic N — Audit log
+
+### US-N1 — Record admission decisions in the system audit log *(Must · Built)*
+**As a** School Admin or Tenant Admin, **I want** admission decisions in the audit log,
+**so that** we can show who decided what, and when.
+
+**Acceptance criteria**
+- These are written under **Admission Decision**: offer issued, extended, accepted or
+  declined (by staff or the guardian), lapsed (by the system), payment recorded,
+  withdrawn, enrolled, and seat changes on an intake.
+- These are written under **Entrance Test**: exemptions, absences, new dates, resits
+  and results published (with passed, failed and absent counts).
+- Each entry has the school, the person and role (School Admin, Registrar, guardian or
+  system), the applicant or paper, and the reason given.
+- An entry is written only after the action is saved, and a failure to write it never
+  undoes the action.
+
 ---
 
 ## Not built yet / known gaps
@@ -565,6 +758,11 @@ application,
 - **Online application by guardians:** applications are entered by school staff
   only. A public application form is a possible later story.
 - **Document uploads:** documents are ticked as received, not uploaded.
+- **Waiting list order** is by score only. Other rules (such as siblings first) are
+  not built.
+- **Lapse and reminder timing** run on the hourly job, so a lapse can show up to an
+  hour after midnight. The reminder is always 2 days before; it is not configurable yet.
+- **Printed letter** has no school logo or crest yet (schools have no logo upload).
 - **Questions without a class:** questions saved before classes were added show as
   "No class set" and cannot be used until someone edits them and picks a class.
 
@@ -580,5 +778,11 @@ application,
    (http://localhost:8025) (F), then close the sitting (G1).
 6. Publish the results as the School Admin (G3).
 7. Issue the offer, record acceptance and payment (H1–H2), then confirm enrolment (H3).
-8. Repeat with a paper test to try score entry (G2), and with a failing or absent
+8. Set **seats** of 1 for JSS 1 on the intake with automatic offers on, pass two
+   applicants, offer the first, then decline it: the second gets the offer (J).
+   Set an offer's answer-by date in the past to watch it lapse on the next hourly run,
+   then **Extend with a new link** (K).
+9. Mark a candidate absent and give a **New test date**; exempt another as a transfer
+   (L). Print a letter and the slips (M), and check **Audit Logs** (N).
+10. Repeat with a paper test to try score entry (G2), and with a failing or absent
    candidate to see **Not admitted**.

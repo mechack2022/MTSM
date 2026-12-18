@@ -19,6 +19,7 @@ import type {
   ExamSession,
   GuardianMessage,
   Intake,
+  IntakeSeats,
   OfferView,
   PaperStatus,
   Pipeline,
@@ -39,6 +40,7 @@ export const admissionKeys = {
   pipelineVersions: ['admissions', 'pipeline', 'versions'] as const,
   questions: ['admissions', 'questions'] as const,
   intakes: ['admissions', 'intakes'] as const,
+  seats: ['admissions', 'intakes', 'seats'] as const,
   applications: ['admissions', 'applications'] as const,
   application: (id: string) => ['admissions', 'applications', id] as const,
   papers: ['admissions', 'papers'] as const,
@@ -131,6 +133,9 @@ export const useSaveIntake = () =>
     id ? put<Intake>(`/admissions/intakes/${id}`, input) : post<Intake>('/admissions/intakes', input),
   )
 
+/** Seats taken, free and waiting per class, for every intake. */
+export const useIntakeSeats = () => useQuery({ queryKey: admissionKeys.seats, queryFn: () => get<IntakeSeats[]>('/admissions/intakes/seats') })
+
 // ---- Applications ------------------------------------------------------------
 
 export const useApplications = () =>
@@ -151,6 +156,10 @@ const appAction = <TVars,>(build: (id: string, vars: TVars) => Promise<Applicati
     return useAdmissionMutation((vars: TVars) => build(id, vars))
   }
 
+/** Correct the applicant's details (child, class before a test, guardian). */
+export const useUpdateApplicant = appAction((id, input: Omit<RegisterApplicantInput, 'intakeId' | 'documents'>) =>
+  put<ApplicationDetail>(`/admissions/applications/${id}`, input),
+)
 export const useSetDocuments = appAction((id, d: Documents) => put<ApplicationDetail>(`/admissions/applications/${id}/documents`, d))
 export const useAdvanceApplication = appAction((id, _: void) => post<ApplicationDetail>(`/admissions/applications/${id}/advance`))
 /** respondBy: last day the guardian can answer online (default 14 days). */
@@ -168,6 +177,15 @@ export const useRecordOfferAnswer = appAction((id, v: { accepted: boolean; note:
 export const useSetPayment = appAction((id, p: { paid: boolean; note?: string }) =>
   put<ApplicationDetail>(`/admissions/applications/${id}/payment`, p),
 )
+/** School Admin: skip the entrance test (transfer, sibling, staff child, other), with a reason. */
+export const useExemptApplicant = appAction((id, v: { kind: string; reason: string }) =>
+  post<ApplicationDetail>(`/admissions/applications/${id}/exempt`, v),
+)
+/** Move a candidate from {@code fromPaperId} to another scheduled paper: new date, resit or reopening (School Admin). */
+export const useRescheduleCandidate = (fromPaperId: string) =>
+  useAdmissionMutation(({ applicationId, paperId, reason }: { applicationId: string; paperId: string; reason: string }) =>
+    post<ApplicationDetail>(`/admissions/papers/${fromPaperId}/candidates/${applicationId}/reschedule`, { paperId, reason }),
+  )
 export const useWithdrawApplication = appAction((id, reason: string) =>
   post<ApplicationDetail>(`/admissions/applications/${id}/withdraw`, { reason }),
 )

@@ -46,6 +46,19 @@ public class AdmissionIntake {
     @Builder.Default
     private List<SchoolSection> sections = new ArrayList<>();
 
+    /**
+     * Seats on offer per class (level, e.g. "JSS 1"). A class missing from the map has no limit.
+     * Accepted and enrolled applicants, and offers still waiting for an answer, take a seat.
+     */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "seats", columnDefinition = "jsonb")
+    @Builder.Default
+    private java.util.Map<String, Integer> seats = new java.util.HashMap<>();
+
+    /** Offer a freed seat (declined, lapsed, withdrawn) to the top of the waiting list automatically. Null means off. */
+    @Column(name = "auto_offer")
+    private Boolean autoOffer;
+
     @Column(name = "opens_on", nullable = false)
     private LocalDate opensOn;
 
@@ -61,6 +74,16 @@ public class AdmissionIntake {
 
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    /** Seats for a class, or null when there is no limit. */
+    public Integer seatsFor(String level) {
+        if (seats == null || level == null) return null;
+        return seats.entrySet().stream().filter(e -> e.getKey().equalsIgnoreCase(level)).map(java.util.Map.Entry::getValue).findFirst().orElse(null);
+    }
+
+    public boolean isAutoOffer() {
+        return Boolean.TRUE.equals(autoOffer);
+    }
 
     @PrePersist
     protected void onCreate() {

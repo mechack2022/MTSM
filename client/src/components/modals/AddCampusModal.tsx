@@ -958,7 +958,7 @@ export default function AddCampusModal({ isOpen, onClose, onSubmit }: AddCampusM
                   </div>
                   <div>
                     <span className="text-xs text-blue-600 font-bold tracking-widest uppercase">SECTION 2.1 CONFIGURATION</span>
-                    <h2 className="text-2xl text-gray-900">Academic Tiers & Student Capacity Quota Distribution</h2>
+                    <h2 className="text-2xl text-gray-900">Academic Tiers & Learner Capacity Quota Distribution</h2>
                   </div>
                 </div>
                 <span className="text-xs bg-gray-200 text-gray-600 px-3 py-1 rounded-full uppercase">
@@ -1307,7 +1307,7 @@ export default function AddCampusModal({ isOpen, onClose, onSubmit }: AddCampusM
                   <div>
                     <span className="text-xs text-gray-600 uppercase tracking-wider block">Capital Reserve Fee</span>
                     <label className="text-base text-gray-900 font-semibold block mt-1">Development Levy</label>
-                    <p className="text-sm text-gray-600 mt-0.5">One-time student enrolment fee</p>
+                    <p className="text-sm text-gray-600 mt-0.5">One-time learner enrolment fee</p>
                   </div>
                   <div className="mt-3 relative">
                     <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-base text-gray-600">₦</span>

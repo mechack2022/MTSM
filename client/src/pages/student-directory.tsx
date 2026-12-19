@@ -12,6 +12,7 @@ import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
+import { formatFullName, formatPersonName } from '@/lib/format-name'
 // ----------------------------------------------------------------------------
 // Real learners from /api/v1/students, shaped into the row model this page renders
 // ----------------------------------------------------------------------------
@@ -96,7 +97,7 @@ function toRow(s: Student, labels: LabelMaps, reference: ReferenceData | undefin
   const active = s.status === 'ACTIVE'
   return {
     id: s.id,
-    name: s.fullName || `${s.firstName} ${s.lastName}`,
+    name: formatPersonName(s.fullName) || formatFullName(s.firstName, s.lastName),
     admissionNo: s.admissionNumber,
     gender: label('GENDER', s.gender) || '—',
     classArm: s.classArmName ?? 'Unassigned',
@@ -134,7 +135,7 @@ function downloadRosterCsv(rows: DirectoryRow[]) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `student-roster-${new Date().toISOString().slice(0, 10)}.csv`
+  a.download = `learner-roster-${new Date().toISOString().slice(0, 10)}.csv`
   a.click()
   URL.revokeObjectURL(url)
 }
@@ -245,18 +246,18 @@ export default function StudentDirectoryPage() {
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-6 rounded-xl shadow-sm">
               <div className="space-y-2">
                 <div className="flex items-center gap-2 text-gray-600 text-sm">
-                  <span className="hover:text-blue-600 cursor-pointer transition-colors">Student Management</span>
+                  <span className="hover:text-blue-600 cursor-pointer transition-colors">Learner Management</span>
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                   </svg>
-                  <span className="text-blue-600 font-semibold">Student Directory / Profiles</span>
+                  <span className="text-blue-600 font-semibold">Learner Directory / Profiles</span>
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                   </svg>
                   <span className="text-gray-400">Master Learner Bio-data & Dossiers</span>
                 </div>
                 <div className="flex items-center gap-3">
-                  <h1 className="text-3xl font-bold text-gray-900">Student Directory & Learner Profiles</h1>
+                  <h1 className="text-3xl font-bold text-gray-900">Learner Directory & Profiles</h1>
                   <span className="px-3 py-1 rounded-full bg-green-100 text-green-700 text-xs font-bold uppercase">NIMC Edge Verified</span>
                 </div>
                 <p className="text-sm text-gray-600 max-w-3xl">
@@ -289,7 +290,7 @@ export default function StudentDirectoryPage() {
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
                   </svg>
-                  <span>+ Enroll New Student</span>
+                  <span>+ Enroll New Learner</span>
                 </button>
               </div>
             </div>
@@ -544,7 +545,7 @@ export default function StudentDirectoryPage() {
                         <th className="py-3 px-3 w-10 text-center">
                           <input type="checkbox" className="rounded text-blue-600 focus:ring-0" />
                         </th>
-                        <th className="py-3 px-3">Student & Admission</th>
+                        <th className="py-3 px-3">Learner & Admission</th>
                         <th className="py-3 px-3">Tier & Arm</th>
                         <th className="py-3 px-3">House</th>
                         <th className="py-3 px-3">Primary Guardian</th>
@@ -562,7 +563,7 @@ export default function StudentDirectoryPage() {
                               : studentsError
                                 ? 'Could not load learners. Please refresh the page.'
                                 : total === 0
-                                  ? 'No learners enrolled yet. Use “+ Enroll New Student” to add the first one.'
+                                  ? 'No learners enrolled yet. Use “+ Enroll New Learner” to add the first one.'
                                   : 'No learners match the current filters.'}
                           </td>
                         </tr>
@@ -664,7 +665,7 @@ export default function StudentDirectoryPage() {
                 {/* Pagination */}
                 <div className="p-4 bg-gray-50 flex flex-col sm:flex-row items-center justify-between gap-3 text-gray-600 text-sm">
                   <div className="flex items-center gap-2">
-                    <span>Showing <span className="font-bold text-gray-900">{firstShown}–{lastShown}</span> of <span className="font-bold text-gray-900">{rows.length.toLocaleString()}</span> student profiles</span>
+                    <span>Showing <span className="font-bold text-gray-900">{firstShown}–{lastShown}</span> of <span className="font-bold text-gray-900">{rows.length.toLocaleString()}</span> learner profiles</span>
                     <span className="text-gray-400">•</span>
                     <span>Rows per page:</span>
                     <select

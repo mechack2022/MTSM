@@ -50,7 +50,7 @@ const tierStatsData: Record<TierType, TierStats> = {
     attendanceRate: '97.1%',
     presentCount: 238,
     totalCount: 245,
-    description: 'Junior students present',
+    description: 'Junior learners present',
     pendingTasks: 2,
     taskDescription: 'BECE state examination mock schedules',
   },
@@ -58,7 +58,7 @@ const tierStatsData: Record<TierType, TierStats> = {
     attendanceRate: '96.8%',
     presentCount: 208,
     totalCount: 215,
-    description: 'Senior students present',
+    description: 'Senior learners present',
     pendingTasks: 4,
     taskDescription: 'WAEC practical biology laboratory timetabling check',
   },
@@ -676,7 +676,7 @@ export default function CompositeCampusDashboard() {
                           <span className="w-2.5 h-2.5 rounded-full bg-green-600"></span>
                         </div>
                         <div className="flex items-center justify-between pt-2 text-gray-600 text-xs">
-                          <span>Scope: JSS1 to SSS3 (460 Students)</span>
+                          <span>Scope: JSS1 to SSS3 (460 Learners)</span>
                           <button className="px-2 py-1 rounded-md bg-white hover:bg-gray-100 text-blue-600 text-xs font-semibold transition-colors">
                             Assign Quorum
                           </button>

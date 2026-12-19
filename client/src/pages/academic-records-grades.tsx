@@ -144,7 +144,7 @@ export default function AcademicRecordsGradesPage() {
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="flex flex-col space-y-1">
                 <div className="flex items-center gap-2 text-gray-600 text-sm">
-                  <span className="hover:text-blue-600 cursor-pointer transition-colors">Student Management</span>
+                  <span className="hover:text-blue-600 cursor-pointer transition-colors">Learner Management</span>
                   <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                   </svg>
@@ -322,7 +322,7 @@ export default function AcademicRecordsGradesPage() {
                       : 'bg-white text-gray-600 hover:text-gray-900 hover:bg-gray-100'
                   }`}
                 >
-                  All Tiers (1,452 Students)
+                  All Tiers (1,452 Learners)
                 </button>
                 <button
                   onClick={() => setSelectedTier('early')}
@@ -381,7 +381,7 @@ export default function AcademicRecordsGradesPage() {
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       className="w-full pl-10 pr-4 py-2 rounded-lg bg-gray-50 text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 shadow-inner"
-                      placeholder="Search by student name, Reg ID, or broadsheet arm..."
+                      placeholder="Search by learner name, Reg ID, or broadsheet arm..."
                     />
                   </div>
                   <div className="flex items-center gap-2">
@@ -431,7 +431,7 @@ export default function AcademicRecordsGradesPage() {
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-gray-100 text-gray-600 text-xs uppercase tracking-wider">
-                      <th className="py-3 px-4 font-semibold">Student Name & ID</th>
+                      <th className="py-3 px-4 font-semibold">Learner Name & ID</th>
                       <th className="py-3 px-3 font-semibold">Class & Arm</th>
                       <th className="py-3 px-3 font-semibold text-center">English Lang</th>
                       <th className="py-3 px-3 font-semibold text-center">Gen Maths</th>
@@ -515,7 +515,7 @@ export default function AcademicRecordsGradesPage() {
                 </table>
               </div>
 
-              <TablePager pager={pager} noun="students" />
+              <TablePager pager={pager} noun="learners" />
             </div>
 
             {/* Operational Command Cards */}
@@ -531,7 +531,7 @@ export default function AcademicRecordsGradesPage() {
                   <div className="flex flex-col">
                     <h3 className="text-base font-bold text-gray-900">Publish Term Report Cards</h3>
                     <p className="text-xs text-gray-600 mt-1">
-                      Dispatch digital student e-dossiers with QR verification to parents via SMS and secure student portal accounts.
+                      Dispatch digital learner e-dossiers with QR verification to parents via SMS and secure learner portal accounts.
                     </p>
                   </div>
                 </div>

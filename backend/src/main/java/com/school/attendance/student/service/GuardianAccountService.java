@@ -12,6 +12,7 @@ import com.school.attendance.user.entity.User;
 import com.school.attendance.user.entity.UserRole;
 import com.school.attendance.user.repository.UserRepository;
 import com.school.attendance.user.repository.UserRoleRepository;
+import com.school.attendance.user.service.UserContactRules;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -45,6 +46,7 @@ public class GuardianAccountService {
     private final UserRoleRepository userRoleRepository;
     private final KeycloakUserService keycloakUserService;
     private final EmailVerificationService emailVerificationService;
+    private final UserContactRules contactRules;
 
     public record GuardianAccount(User user, boolean created) {}
 
@@ -57,24 +59,15 @@ public class GuardianAccountService {
     public GuardianAccount findOrCreate(UUID tenantId, UUID schoolId, UUID createdBy, GuardianDetails details) {
         String email = details.getEmail().trim().toLowerCase(Locale.ROOT);
         String phone = normalizePhone(details.getPhone());
+        // Same rule the admission form checks up front (deactivated, other organisation, phone in use)
+        contactRules.requireGuardianUsable(tenantId, email, phone);
 
         var existing = userRepository.findByEmail(email);
         if (existing.isPresent()) {
             User user = existing.get();
-            if (user.isDeleted()) {
-                throw new BusinessException("The account for " + email + " has been deactivated. Use a different guardian email.");
-            }
-            if (Boolean.TRUE.equals(user.getIsPlatformAdmin()) || !tenantId.equals(user.getTenantId())) {
-                throw new BusinessException("The email " + email + " is already registered to another organisation.");
-            }
             ensureGuardianRole(user, tenantId, schoolId, createdBy);
             log.info("Linked existing user {} as guardian for school {}", user.getId(), schoolId);
             return new GuardianAccount(user, false);
-        }
-
-        if (userRepository.existsByPhone(phone)) {
-            throw new DuplicateResourceException(
-                    "The phone number " + phone + " is already used by another account. Use the guardian's own number or their existing email.");
         }
 
         String tempPassword = PasswordGenerator.generatePassword();
@@ -166,9 +159,7 @@ public class GuardianAccountService {
         if (emailChanged && userRepository.findByEmail(email).isPresent()) {
             throw new DuplicateResourceException("The email " + email + " is already used by another account.");
         }
-        if (!phone.equals(user.getPhone()) && userRepository.existsByPhone(phone)) {
-            throw new DuplicateResourceException("The phone number " + phone + " is already used by another account.");
-        }
+        contactRules.requirePhoneFree(phone, user.getId(), "The phone number");
 
         user.setFirstName(firstName.trim());
         user.setLastName(lastName.trim());

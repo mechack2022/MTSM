@@ -221,7 +221,7 @@ const ROLES_BY_SECTION: Record<SchoolSection, Array<{ value: string; label: stri
     {
       value: 'form-tutor',
       label: 'Form Tutor / Pastoral Lead',
-      description: 'Daily roll call register, morning assembly coordination, and student psycho-social welfare tracking.',
+      description: 'Daily roll call register, morning assembly coordination, and learner psycho-social welfare tracking.',
       badge: '',
     },
     {
@@ -241,7 +241,7 @@ const ROLES_BY_SECTION: Record<SchoolSection, Array<{ value: string; label: stri
     {
       value: 'form-tutor',
       label: 'Form Tutor / Pastoral Lead',
-      description: 'Daily roll call register, morning assembly coordination, and student psycho-social welfare tracking.',
+      description: 'Daily roll call register, morning assembly coordination, and learner psycho-social welfare tracking.',
       badge: '',
     },
     {

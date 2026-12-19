@@ -152,7 +152,7 @@ export default function DocumentsIdsPage() {
                   <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
                   </svg>
-                  <span className="font-semibold">Student Management</span>
+                  <span className="font-semibold">Learner Management</span>
                 </div>
                 <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
@@ -170,7 +170,7 @@ export default function DocumentsIdsPage() {
                 Documents, Certifications &amp; Smart ID Studio
               </h1>
               <p className="text-gray-600">
-                Generate encrypted QR smart student ID cards, official admission letters, termly transcripts, BECE/WAEC exam clearance slips, and transfer certificates.
+                Generate encrypted QR smart learner ID cards, official admission letters, termly transcripts, BECE/WAEC exam clearance slips, and transfer certificates.
               </p>
             </div>
 
@@ -318,7 +318,7 @@ export default function DocumentsIdsPage() {
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2" />
               </svg>
-              <span>Student Smart ID Badges</span>
+              <span>Learner Smart ID Badges</span>
               {selectedTab === 'id-badges' && <span className="w-2 h-2 rounded-full bg-white"></span>}
             </button>
             <button
@@ -546,7 +546,7 @@ export default function DocumentsIdsPage() {
                     </svg>
                     <input
                       type="text"
-                      placeholder="Search by student name, admission number, or arm..."
+                      placeholder="Search by learner name, admission number, or arm..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       className="w-full pl-10 pr-4 py-2 rounded-lg bg-gray-100 text-gray-900 text-sm placeholder:text-gray-500 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500 transition-all"
@@ -590,7 +590,7 @@ export default function DocumentsIdsPage() {
                         <th className="py-4 px-4 w-10">
                           <input type="checkbox" className="rounded accent-blue-600 w-4 h-4" />
                         </th>
-                        <th className="py-4 px-4">Student Name &amp; Reg No</th>
+                        <th className="py-4 px-4">Learner Name &amp; Reg No</th>
                         <th className="py-4 px-4">Class Tier &amp; Arm</th>
                         <th className="py-4 px-4">Card Status</th>
                         <th className="py-4 px-4">Photo Check</th>
@@ -676,7 +676,7 @@ export default function DocumentsIdsPage() {
                   </table>
                 </div>
 
-                <TablePager pager={pager} noun="students" />
+                <TablePager pager={pager} noun="learners" />
               </div>
 
               {/* Fast Action Banners */}
@@ -748,7 +748,7 @@ export default function DocumentsIdsPage() {
                   </span>
                 </div>
                 <span className="text-sm text-gray-600">
-                  All 1,428 student biometric photo records, QR hashes, and blood group registries are cached locally.
+                  All 1,428 learner biometric photo records, QR hashes, and blood group registries are cached locally.
                   PVC batch printing functions 100% offline.
                 </span>
               </div>

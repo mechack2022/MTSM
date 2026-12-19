@@ -192,7 +192,7 @@ public class ClassArmService {
         // Check if class arm has students enrolled
         if (classArm.getCurrentEnrollment() > 0) {
             throw new IllegalStateException(
-                    "Cannot delete class arm with enrolled students. Please reassign students first.");
+                    "Cannot delete class arm with enrolled learners. Please reassign learners first.");
         }
 
         classArm.softDelete(deletedBy);

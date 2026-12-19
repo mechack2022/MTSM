@@ -214,7 +214,7 @@ export default function HeadTeacherDashboard() {
                         </span>
                       </div>
                       <p className="text-sm text-gray-600 mt-0.5">
-                        Displaying 245 enrolled students across 9 class arms. Vice Principal (JSS): <strong className="text-gray-900">Mrs. K. Adebayo</strong> · Campus: Lekki Wing B
+                        Displaying 245 enrolled learners across 9 class arms. Vice Principal (JSS): <strong className="text-gray-900">Mrs. K. Adebayo</strong> · Campus: Lekki Wing B
                       </p>
                     </div>
                   </div>
@@ -227,7 +227,7 @@ export default function HeadTeacherDashboard() {
                     </button>
                     <button className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 text-sm font-medium transition-all shadow-sm">
                       <span className="material-symbols-outlined text-[18px]">person_add</span>
-                      <span>Register JSS Student</span>
+                      <span>Register JSS Learner</span>
                     </button>
                   </div>
                 </div>
@@ -340,7 +340,7 @@ export default function HeadTeacherDashboard() {
                           <thead>
                             <tr className="text-gray-500 text-xs uppercase tracking-wider bg-gray-50 rounded-lg">
                               <th className="py-3 px-4 rounded-l-lg font-semibold">Cohort & Arm</th>
-                              <th className="py-3 px-4 font-semibold">Students</th>
+                              <th className="py-3 px-4 font-semibold">Learners</th>
                               <th className="py-3 px-4 font-semibold">Form Tutor</th>
                               <th className="py-3 px-4 font-semibold">Today's Attendance</th>
                               <th className="py-3 px-4 font-semibold">Room Allocation</th>

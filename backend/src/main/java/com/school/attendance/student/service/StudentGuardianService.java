@@ -269,7 +269,7 @@ public class StudentGuardianService {
 
     private Student requireStudent(UUID studentId, UUID schoolId, boolean mustBeActive) {
         Student s = studentRepository.findByIdAndSchoolIdAndDeletedAtIsNull(studentId, schoolId)
-                .orElseThrow(() -> new ResourceNotFoundException("Student not found with id: " + studentId));
+                .orElseThrow(() -> new ResourceNotFoundException("Learner not found with id: " + studentId));
         if (mustBeActive && !Student.STATUS_ACTIVE.equals(s.getStatus())) {
             throw new BusinessException(s.getFullName() + " is archived. Restore the learner before changing guardians.");
         }

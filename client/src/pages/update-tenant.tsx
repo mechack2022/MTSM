@@ -14,6 +14,7 @@ import { PhoneInput } from '@/components/forms/PhoneInput'
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
+import { formatOrgName } from '@/lib/format-name'
 // ============================================================================
 // COMPONENT
 // ============================================================================
@@ -161,7 +162,7 @@ export default function UpdateTenantPage() {
   const handleSuspend = async () => {
     if (!id || !tenant) return
 
-    if (window.confirm(`Are you sure you want to suspend ${tenant.name}? All access will be temporarily blocked.`)) {
+    if (window.confirm(`Are you sure you want to suspend ${formatOrgName(tenant.name)}? All access will be temporarily blocked.`)) {
       try {
         await suspendTenantMutation.mutateAsync(id)
       } catch (error: any) {
@@ -294,7 +295,7 @@ export default function UpdateTenantPage() {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mt-1">
               <div className="flex flex-col">
                 <div className="flex items-center gap-2">
-                  <h1 className="text-4xl font-bold text-gray-900 tracking-tight">Update: {tenant.name}</h1>
+                  <h1 className="text-4xl font-bold text-gray-900 tracking-tight">Update: {formatOrgName(tenant.name)}</h1>
                   <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
                     tenant.status === 'ACTIVE' ? 'bg-green-100 text-green-700' :
                     tenant.status === 'SUSPENDED' ? 'bg-amber-100 text-amber-700' :
@@ -571,7 +572,7 @@ export default function UpdateTenantPage() {
 
                   {/* Student Quota */}
                   <div className="flex flex-col gap-2">
-                    <label className="text-xs font-semibold text-gray-700" htmlFor="studentQuota">Student Quota</label>
+                    <label className="text-xs font-semibold text-gray-700" htmlFor="studentQuota">Learner Quota</label>
                     <input
                       className="w-full px-4 py-2.5 rounded-lg bg-gray-100 text-gray-900 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                       id="studentQuota"
@@ -692,7 +693,7 @@ export default function UpdateTenantPage() {
           onClose={() => setShowDeleteModal(false)}
           onConfirm={confirmDelete}
           title="Delete Tenant"
-          itemName={tenant.name}
+          itemName={formatOrgName(tenant.name)}
           confirmationCode={tenant.code}
           isDeleting={deleteTenantMutation.isPending}
         />

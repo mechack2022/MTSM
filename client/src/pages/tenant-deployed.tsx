@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/store'
 import { useLogout } from '@/hooks'
+import { formatOrgName } from '@/lib/format-name'
 
 export default function TenantDeployedPage() {
   const location = useLocation()
@@ -287,7 +288,7 @@ export default function TenantDeployedPage() {
           {/* Tenant Name Header */}
           <div className="bg-white px-6 py-4 border-b border-gray-200">
             <div className="flex items-center gap-3">
-              <h2 className="text-2xl font-bold text-gray-900">{tenantData.name}</h2>
+              <h2 className="text-2xl font-bold text-gray-900">{formatOrgName(tenantData.name)}</h2>
               <span className="px-3 py-1 bg-teal-500 text-white text-xs font-bold rounded">
                 {tenantData.cacNumber}
               </span>
@@ -319,7 +320,7 @@ export default function TenantDeployedPage() {
                     <p className="text-sm font-semibold mb-2 opacity-90">FEDERAL AUTONOMOUS SHARD • Node Cluster: {tenantData.nodeCluster}</p>
                     <h1 className="text-3xl font-bold mb-3">Tenant Provisioned & Sovereign Enclave Activated</h1>
                     <p className="text-lg opacity-90">
-                      {tenantData.name} ({tenantData.rcNumber}) is mounted onto the Nigerian Federal Edge Mesh.
+                      {formatOrgName(tenantData.name)} ({tenantData.rcNumber}) is mounted onto the Nigerian Federal Edge Mesh.
                       Decentralized SQLite replicas are online with dual-region hot-standby and zero cold-start latency.
                     </p>
                   </div>
@@ -485,7 +486,7 @@ export default function TenantDeployedPage() {
                           </div>
                           <div className="flex-1">
                             <div className="flex items-center gap-2 mb-1">
-                              <h4 className="font-bold text-gray-900">{campus.name}</h4>
+                              <h4 className="font-bold text-gray-900">{formatOrgName(campus.name)}</h4>
                               <span className="px-2 py-0.5 bg-gray-100 text-gray-700 text-xs font-bold rounded">{campus.type}</span>
                               <span className={`px-2 py-0.5 text-xs font-bold rounded ${
                                 campus.status === 'ENCLAVE MOUNT READY'
@@ -562,7 +563,7 @@ export default function TenantDeployedPage() {
                       </div>
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-1">
-                          <h4 className="font-bold text-gray-700">Biometric Turnstiles & Student Admissions Intake</h4>
+                          <h4 className="font-bold text-gray-700">Biometric Turnstiles & Learner Admissions Intake</h4>
                           <span className="px-2 py-0.5 bg-purple-100 text-purple-700 text-xs font-bold rounded">HARDWARE READY</span>
                         </div>
                         <p className="text-sm text-gray-600">Local edge synchronizers are ready to pair with optical turnstiles at Victoria Island, Lekki, and Ikeja gates.</p>

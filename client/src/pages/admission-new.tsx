@@ -19,6 +19,7 @@ import { AdmissionsShell, Card, CardHeader, FieldError, Icon, Req, btn, inputCls
 import { CLASS_LEVELS, SECTION_LABEL, errorText } from '@/lib/admissions/meta'
 import { CodeSetSelect } from '@/components/code-sets/CodeSetField'
 import type { SchoolSection } from '@/types/class-arm'
+import { formatPersonName } from '@/lib/format-name'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -104,7 +105,7 @@ export default function AdmissionNewPage() {
       },
       {
         onSuccess: ({ application: a }) => {
-          toast.success(`${a.firstName} registered as ${a.ref}. The guardian is emailed a confirmation.`)
+          toast.success(`${formatPersonName(a.firstName)} registered as ${a.ref}. The guardian is emailed a confirmation.`)
           navigate(`/admissions/applications/${a.id}`)
         },
         onError: (e) => toast.error(errorText(e, 'Could not register the applicant')),
@@ -117,7 +118,7 @@ export default function AdmissionNewPage() {
   return (
     <AdmissionsShell
       title="Register applicant"
-      subtitle="A short application. No student record or guardian account is created yet; that happens only when the School Admin confirms enrolment."
+      subtitle="A short application. No learner record or guardian account is created yet; that happens only when the School Admin confirms enrolment."
       crumbs={[{ label: 'Admissions', to: '/admissions-enrollment' }, { label: 'Register applicant' }]}
     >
       {isLoading ? (

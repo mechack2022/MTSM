@@ -11,6 +11,7 @@ import { CodeSetSelect } from '@/components/code-sets/CodeSetField'
 import { useClassArms } from '@/hooks/use-class-arms'
 import { useArchiveStudent, useChangeStudentArm, useDeleteStudent, useRestoreStudent } from '@/hooks/use-students'
 import type { Student } from '@/types/student'
+import { formatPersonName } from '@/lib/format-name'
 
 export const fieldCls =
   'w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:opacity-60'
@@ -105,7 +106,7 @@ export function ChangeClassModal({ student, onClose }: { student: Student; onClo
       { classArmId: armId, reason: reason.trim() || undefined },
       {
         onSuccess: (s) => {
-          toast.success(`${s.fullName} moved to ${s.classArmName}`)
+          toast.success(`${formatPersonName(s.fullName)} moved to ${s.classArmName}`)
           onClose()
         },
         onError: (err: any) => toast.error(err?.message || 'Could not change class'),
@@ -115,7 +116,7 @@ export function ChangeClassModal({ student, onClose }: { student: Student; onClo
   return (
     <Modal
       title="Change Class / Arm"
-      subtitle={`${student.fullName} is in ${student.classArmName ?? 'no arm'}. Moving to another tier is a promotion, not a class change.`}
+      subtitle={`${formatPersonName(student.fullName)} is in ${student.classArmName ?? 'no arm'}. Moving to another tier is a promotion, not a class change.`}
       onClose={onClose}
       footer={<ModalButtons onCancel={onClose} onConfirm={submit} confirmLabel="Move Learner" busy={change.isPending} disabled={!armId} />}
     >
@@ -151,7 +152,7 @@ export function ArchiveModal({ student, onClose }: { student: Student; onClose: 
       { reason, note: note.trim() || undefined },
       {
         onSuccess: (s) => {
-          toast.success(`${s.fullName} archived`)
+          toast.success(`${formatPersonName(s.fullName)} archived`)
           onClose()
         },
         onError: (err: any) => toast.error(err?.message || 'Could not archive learner'),
@@ -200,7 +201,7 @@ export function RestoreModal({ student, onClose }: { student: Student; onClose: 
       { classArmId: selected || undefined, note: note.trim() || undefined },
       {
         onSuccess: (s) => {
-          toast.success(`${s.fullName} restored to ${s.classArmName}`)
+          toast.success(`${formatPersonName(s.fullName)} restored to ${s.classArmName}`)
           onClose()
         },
         onError: (err: any) => toast.error(err?.message || 'Could not restore learner'),
@@ -249,7 +250,7 @@ export function DeleteStudentModal({ student, onClose, onDeleted }: { student: S
       { reason: reason.trim() },
       {
         onSuccess: () => {
-          toast.success(`${student.fullName}'s record was deleted`)
+          toast.success(`${formatPersonName(student.fullName)}'s record was deleted`)
           onDeleted()
         },
         onError: (err: any) => toast.error(err?.message || 'Could not delete learner'),

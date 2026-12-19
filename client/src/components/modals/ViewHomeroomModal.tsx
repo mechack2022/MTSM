@@ -1,5 +1,6 @@
 import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 import { TablePager, usePagination } from '@/components/table/TablePager'
+import { formatPersonName } from '@/lib/format-name'
 
 // ============================================================================
 // VIEW HOMEROOM MODAL
@@ -64,7 +65,7 @@ export default function ViewHomeroomModal({ isOpen, onClose, className, teacherN
                 <span className="px-2 py-0.5 rounded-full bg-green-100 text-green-700 text-xs font-bold">Homeroom Class</span>
               </div>
               <p className="text-sm text-[var(--md-sys-color-on-surface-variant,#44474e)] mt-0.5">
-                Lead Teacher: {teacherName} {assistant && `· Assistant: ${assistant}`}
+                Lead Teacher: {formatPersonName(teacherName)} {assistant && `· Assistant: ${assistant}`}
               </p>
             </div>
           </div>
@@ -87,7 +88,7 @@ export default function ViewHomeroomModal({ isOpen, onClose, className, teacherN
                 <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
                 </svg>
-                <span className="text-xs font-semibold text-blue-900 uppercase">Total Students</span>
+                <span className="text-xs font-semibold text-blue-900 uppercase">Total Learners</span>
               </div>
               <p className="text-2xl font-bold text-blue-900">{students.length}</p>
               <p className="text-xs text-blue-700 mt-1">{maleCount} Male · {femaleCount} Female</p>
@@ -130,7 +131,7 @@ export default function ViewHomeroomModal({ isOpen, onClose, className, teacherN
           {/* Student Roster */}
           <div>
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-gray-900">Student Roster</h3>
+              <h3 className="text-lg font-bold text-gray-900">Learner Roster</h3>
               <button className="px-3 py-1.5 rounded-lg bg-blue-600 text-white hover:bg-blue-700 text-xs font-semibold transition-all flex items-center gap-1.5">
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -190,7 +191,7 @@ export default function ViewHomeroomModal({ isOpen, onClose, className, teacherN
                 </tbody>
               </table>
             </div>
-            <TablePager pager={pager} noun="students" />
+            <TablePager pager={pager} noun="learners" />
           </div>
 
           {/* Teacher Responsibilities */}
@@ -212,7 +213,7 @@ export default function ViewHomeroomModal({ isOpen, onClose, className, teacherN
               </div>
               <div className="flex items-start gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-blue-600 mt-1.5"></span>
-                <span>Student psycho-social welfare tracking</span>
+                <span>Learner psycho-social welfare tracking</span>
               </div>
               <div className="flex items-start gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-blue-600 mt-1.5"></span>

@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/store'
 import { useLogout } from '@/hooks'
 import { PhoneInput } from '@/components/forms/PhoneInput'
+import { formatPersonName } from '@/lib/format-name'
 
 export default function ProvisionNewTenantPage() {
   const location = useLocation()
@@ -98,7 +99,7 @@ export default function ProvisionNewTenantPage() {
             {/* User Profile */}
             <div className="flex items-center gap-3 pl-4 border-l border-gray-200">
               <div className="text-right">
-                <p className="text-sm font-medium text-gray-900">{user?.fullName || 'Super Admin'}</p>
+                <p className="text-sm font-medium text-gray-900">{formatPersonName(user?.fullName) || 'Super Admin'}</p>
                 <p className="text-xs text-gray-600">Federal Root Authority</p>
               </div>
               <div className="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center">

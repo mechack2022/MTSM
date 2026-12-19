@@ -10,6 +10,7 @@ import com.school.attendance.admission.repository.AdmissionApplicationRepository
 import com.school.attendance.admission.repository.AdmissionQuestionRepository;
 import com.school.attendance.admission.repository.CandidateSittingRepository;
 import com.school.attendance.admission.repository.EntranceTestPaperRepository;
+import com.school.attendance.audit.enums.AuditLogCategory;
 import com.school.attendance.common.exception.BusinessException;
 import com.school.attendance.common.exception.ResourceNotFoundException;
 import com.school.attendance.student.service.Actor;
@@ -42,6 +43,7 @@ public class EntranceTestService {
     private final AdmissionApplicationService applications;
     private final AdmissionIntakeService intakeService;
     private final AdmissionJournal journal;
+    private final AdmissionAudit audit;
 
     // ---- Papers --------------------------------------------------------------------
 
@@ -214,7 +216,7 @@ public class EntranceTestService {
         EntranceTestPaper p = get(paperId, schoolId);
         List<AdmissionApplication> candidates = applicationRepository.findBySchoolIdOrderByCreatedAtDesc(schoolId).stream()
                 .filter(a -> a.getIntakeId().equals(p.getIntakeId()) && a.getSection() == p.getSection()
-                        && a.getLevel().equalsIgnoreCase(p.getLevel()) && a.getStatus() == Status.IN_PROGRESS)
+                        && a.getLevel().equalsIgnoreCase(p.getLevel()) && a.getStatus() == Status.IN_PROGRESS && !a.isTestExempt())
                 .toList();
         Set<UUID> seated = sittingRepository.findByApplicationIdIn(candidates.stream().map(AdmissionApplication::getId).toList())
                 .stream().map(CandidateSitting::getApplicationId).collect(Collectors.toSet());
@@ -288,8 +290,91 @@ public class EntranceTestService {
         if (s.getStatus() != CandidateSitting.Status.SCHEDULED) throw new BusinessException("Only a candidate who has not started can be marked absent.");
         s.setStatus(CandidateSitting.Status.ABSENT);
         s.getPaperScores().clear();
-        journal.event(applications.get(applicationId, schoolId), "person_off", "Marked absent from the entrance test", actor);
+        AdmissionApplication a = applications.get(applicationId, schoolId);
+        journal.event(a, "person_off", "Marked absent from the entrance test", actor);
+        audit.application(a, AuditLogCategory.ENTRANCE_TEST, "Marked absent from the entrance test", a.getRef() + " on " + p.getName(), AdmissionAudit.By.of(actor));
         return sittingRepository.save(s);
+    }
+
+    /**
+     * Moves a candidate to another scheduled paper of the same intake and class, with a reason.
+     * <ul>
+     *   <li>Not yet written (scheduled or absent): a new date. Registrar or School Admin.</li>
+     *   <li>Written but not yet published (e.g. a power failure): a resit. School Admin only.</li>
+     *   <li>Absent and already closed as "not admitted" when results were published: reopened for a
+     *       new date. School Admin only.</li>
+     * </ul>
+     * A published result is final and cannot be resat. The earlier attempt (paper, status, answers,
+     * scores) is kept on the sitting with the reason; a new candidate number, access code and question
+     * draw are made, and the guardian is emailed the new exam slip.
+     */
+    public CandidateSitting reschedule(UUID paperId, UUID schoolId, UUID applicationId, UUID newPaperId, String reason, Actor actor) {
+        String why = reason == null ? "" : reason.trim();
+        if (why.isEmpty()) throw new BusinessException("Give the reason for the new test date.");
+        EntranceTestPaper from = get(paperId, schoolId);
+        CandidateSitting s = sittingOf(from, applicationId);
+        AdmissionApplication a = applications.get(applicationId, schoolId);
+        if (a.getResult() != null) throw new BusinessException("The entrance test result is published and final, so it cannot be resat.");
+        if (a.isTestExempt()) throw new BusinessException(a.getFirstName() + " is exempt from the entrance test.");
+        if (s.getStatus() == CandidateSitting.Status.IN_PROGRESS) {
+            throw new BusinessException(a.getFirstName() + " is writing the test now. They can sign in again to continue; close the sitting first to arrange a resit.");
+        }
+        boolean resit = s.getStatus() == CandidateSitting.Status.SUBMITTED;
+        boolean reopen = a.getStatus() == Status.NOT_ADMITTED && s.getStatus() == CandidateSitting.Status.ABSENT;
+        if ((resit || reopen) && !actor.schoolAdmin()) {
+            throw new BusinessException(resit ? "Only the School Admin can allow a resit." : "Only the School Admin can reopen an application closed for absence.");
+        }
+        if (a.isClosed() && !reopen) throw new BusinessException("This application is " + a.getStatus().name().toLowerCase().replace('_', ' ') + ".");
+        if (!reopen) {
+            PipelineStage stage = applications.stageOf(a);
+            if (stage == null || stage.type() != Type.ENTRANCE_TEST) throw new BusinessException(a.getFirstName() + " is no longer at the entrance test stage.");
+        }
+
+        EntranceTestPaper to = get(newPaperId, schoolId);
+        if (to.getId().equals(from.getId())) throw new BusinessException("Pick a different test paper (another date).");
+        if (to.getStatus() != EntranceTestPaper.Status.PUBLISHED) throw new BusinessException(to.getName() + " is not open for new candidates. Pick a scheduled paper that has not started.");
+        if (!to.getIntakeId().equals(a.getIntakeId()) || to.getSection() != a.getSection() || !to.getLevel().equalsIgnoreCase(a.getLevel())) {
+            throw new BusinessException(to.getName() + " is for another intake or class. Pick a " + a.getLevel() + " paper of the same intake.");
+        }
+
+        String kind = resit ? "RESIT" : "RESCHEDULE";
+        List<CandidateSitting.PreviousAttempt> history = new ArrayList<>(s.attempts());
+        history.add(new CandidateSitting.PreviousAttempt(kind, from.getId(), from.getName(), s.getCandidateNo(), s.getStatus(),
+                s.getStartedAt(), s.getSubmittedAt(), s.isAutoSubmitted(), s.getTabSwitches(),
+                Map.copyOf(s.getAnswers()), Map.copyOf(s.getPaperScores()), why, actor.name(), LocalDateTime.now()));
+        s.setPreviousAttempts(history);
+        s.setPaperId(to.getId());
+        s.setCandidateNo(candidateNo(to, a));
+        s.setAccessCode(newAccessCode());
+        s.setStatus(CandidateSitting.Status.SCHEDULED);
+        s.setQuestions(drawQuestions(to, randomPools(to)));
+        s.setAnswers(new HashMap<>());
+        s.setPaperScores(new HashMap<>());
+        s.setStartedAt(null);
+        s.setDeadlineAt(null);
+        s.setSubmittedAt(null);
+        s.setAutoSubmitted(false);
+        s.setTabSwitches(0);
+        s.setFailedLogins(0);
+        s.setSessionTokenHash(null);
+        sittingRepository.save(s);
+
+        if (reopen) {
+            a.setStatus(Status.IN_PROGRESS);
+            a.setClosedReason(null);
+            journal.event(a, "restart_alt", "Application reopened for a new entrance test date: " + why, actor);
+        }
+        String label = resit ? "Resit allowed" : "Moved to a new test date";
+        journal.event(a, resit ? "replay" : "event_repeat", label + ": " + to.getName() + " on " + to.getTestDate() + " as candidate "
+                + s.getCandidateNo() + " (was " + from.getName() + "). Reason: " + why, actor);
+        audit.application(a, AuditLogCategory.ENTRANCE_TEST, resit ? "Entrance test resit allowed" : reopen ? "Reopened for a new entrance test date" : "Entrance test rescheduled",
+                a.getRef() + ": from " + from.getName() + " to " + to.getName() + " (" + to.getTestDate() + "). Reason: " + why, AdmissionAudit.By.of(actor));
+        applicationRepository.save(a);
+        journal.message(a, resit ? "Entrance test resit: new exam slip" : "Entrance test: new date and exam slip",
+                (resit ? "The school has arranged for " + a.getFirstName() + " to write the entrance test again. "
+                        : "The entrance test for " + a.getFirstName() + " has a new date. ") + "Any earlier exam slip no longer works.\n\n"
+                        + slip(to, a, s), applications.schoolName(schoolId), actor);
+        return s;
     }
 
     /** Paper tests: a teacher enters one subject's score once the paper is closed. */
@@ -351,7 +436,7 @@ public class EntranceTestService {
 
         for (CandidateSitting s : sittings) {
             AdmissionApplication a = apps.get(s.getApplicationId());
-            if (a == null || a.getResult() != null) continue;
+            if (a == null || a.getResult() != null || a.isTestExempt()) continue;
             if (s.getStatus() == CandidateSitting.Status.ABSENT) {
                 if (!a.isClosed()) {
                     a.setStatus(Status.NOT_ADMITTED);
@@ -390,6 +475,12 @@ public class EntranceTestService {
             }
         }
         applicationRepository.saveAll(apps.values());
+        long passedCount = apps.values().stream().filter(x -> x.getResult() != null && x.getResult().passed() && p.getId().equals(x.getResult().paperId())).count();
+        long failedCount = apps.values().stream().filter(x -> x.getResult() != null && !x.getResult().passed() && p.getId().equals(x.getResult().paperId())).count();
+        long absentCount = sittings.stream().filter(x -> x.getStatus() == CandidateSitting.Status.ABSENT).count();
+        audit.paper(p.getTenantId(), schoolId, p.getId(), p.getName(), AuditLogCategory.ENTRANCE_TEST, "Entrance test results published",
+                p.getName() + " (" + p.getLevel() + "): " + passedCount + " passed, " + failedCount + " below the pass mark of " + p.getPassMark()
+                        + "%, " + absentCount + " absent. Results are final.", AdmissionAudit.By.of(actor));
         p.setStatus(EntranceTestPaper.Status.RESULTS_PUBLISHED);
         p.setResultsPublishedAt(at);
         p.setResultsPublishedBy(actor.name());

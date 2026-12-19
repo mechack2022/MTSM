@@ -1,4 +1,5 @@
 import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
+import { formatPersonName } from '@/lib/format-name'
 
 // ============================================================================
 // CONFIRM ROSTER MODAL
@@ -42,7 +43,7 @@ export default function ConfirmRosterModal({ isOpen, onClose, staffName, staffId
                 <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-xs font-bold">Awaiting Sign-off</span>
               </div>
               <p className="text-sm text-[var(--md-sys-color-on-surface-variant,#44474e)] mt-0.5">
-                Review and approve teaching assignment for {staffName}
+                Review and approve teaching assignment for {formatPersonName(staffName)}
               </p>
             </div>
           </div>
@@ -62,7 +63,7 @@ export default function ConfirmRosterModal({ isOpen, onClose, staffName, staffId
           <div className="p-5 rounded-xl bg-blue-50 border-2 border-blue-200">
             <div className="flex items-start justify-between mb-4">
               <div>
-                <h3 className="text-lg font-bold text-blue-900">{staffName}</h3>
+                <h3 className="text-lg font-bold text-blue-900">{formatPersonName(staffName)}</h3>
                 <p className="text-sm text-blue-700">{staffId} · {role}</p>
               </div>
               <div className="text-right">

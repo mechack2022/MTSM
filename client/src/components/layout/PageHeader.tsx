@@ -8,7 +8,7 @@
 // Pages give their content `pt-16` (64px) so it starts below the bar.
 //
 //   <PageHeader />
-//   <PageHeader title="Edit Learner Profile" back={{ label: 'Student Directory', to: '/student-directory' }} />
+//   <PageHeader title="Edit Learner Profile" back={{ label: 'Learner Directory', to: '/student-directory' }} />
 // ============================================================================
 
 import { useEffect, useRef, useState } from 'react'
@@ -17,6 +17,7 @@ import { useAuth } from '@/store'
 import { useCurrentSchool } from '@/hooks/use-schools'
 import { useLogout } from '@/hooks/use-auth'
 import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
+import { formatOrgName, formatPersonName } from '@/lib/format-name'
 
 const ROLE_LABEL: Record<string, string> = {
   PLATFORM_ADMIN: 'Platform Administrator',
@@ -87,8 +88,8 @@ export function PageHeader({ title, back, offsetClassName = 'left-72' }: PageHea
     return () => document.removeEventListener('mousedown', close)
   }, [menuOpen])
 
-  const contextName = isPlatform ? 'Platform Administration' : isTenant ? tenant?.name ?? 'Tenant Administration' : school?.name ?? tenant?.name ?? ''
-  const contextChip = isPlatform ? null : isTenant ? 'Tenant Administration' : (school as { localGovernmentName?: string } | undefined)?.localGovernmentName
+  const contextName = isPlatform ? 'Platform Administration' : isTenant ? formatOrgName(tenant?.name) || 'Tenant Administration' : formatOrgName(school?.name ?? tenant?.name)
+  const contextChip = isPlatform ? null : isTenant ? 'Tenant Administration' : formatOrgName((school as { localGovernmentName?: string } | undefined)?.localGovernmentName) || null
 
   return (
     <header
@@ -151,7 +152,7 @@ export function PageHeader({ title, back, offsetClassName = 'left-72' }: PageHea
             aria-expanded={menuOpen}
           >
             <div className="text-right hidden lg:block">
-              <p className="text-sm font-semibold text-gray-900 leading-tight">{user?.fullName || 'User'}</p>
+              <p className="text-sm font-semibold text-gray-900 leading-tight">{formatPersonName(user?.fullName) || 'User'}</p>
               <p className="text-xs text-gray-600">{roleLabel(user?.roleName)}</p>
             </div>
             <div className="w-9 h-9 rounded-full bg-blue-600 text-white text-sm font-bold flex items-center justify-center ring-2 ring-blue-100">
@@ -164,7 +165,7 @@ export function PageHeader({ title, back, offsetClassName = 'left-72' }: PageHea
           {menuOpen && (
             <div role="menu" className="absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-xl ring-1 ring-gray-100 py-2 z-50">
               <div className="px-4 py-2 border-b border-gray-100">
-                <p className="text-sm font-semibold text-gray-900 truncate">{user?.fullName}</p>
+                <p className="text-sm font-semibold text-gray-900 truncate">{formatPersonName(user?.fullName)}</p>
                 <p className="text-xs text-gray-500 truncate">{user?.username}</p>
                 <p className="text-xs text-blue-600 font-semibold mt-0.5">{roleLabel(user?.roleName)}</p>
               </div>

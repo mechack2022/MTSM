@@ -74,11 +74,17 @@ import QuestionBankPage from '@/pages/question-bank'
 import TenantConfigAdmissionPipelinePage from '@/pages/tenant-config-admission-pipeline'
 import ExamPortalPage from '@/pages/exam-portal'
 import AdmissionOfferPage from '@/pages/admission-offer'
+import { AdmissionLetterPrintPage, ExamSlipPrintPage, PaperSlipsPrintPage } from '@/pages/admission-print'
 import EnrollStudentPage from '@/pages/enroll-student'
 import StudentProfilePage from '@/pages/student-profile'
 import EditStudentPage from '@/pages/edit-student'
 import AcademicRecordsGradesPage from '@/pages/academic-records-grades'
 import StudentAttendancePage from '@/pages/student-attendance'
+import AttendanceRegisterPage from '@/pages/attendance-register'
+import StaffAttendancePage from '@/pages/staff-attendance'
+import TeacherHomePage from '@/pages/teacher-home'
+import TeacherClassPage from '@/pages/teacher-class'
+import TeacherProfilePage from '@/pages/teacher-profile'
 import ClassesSectionsPage from '@/pages/classes-sections'
 import DocumentsIdsPage from '@/pages/documents-ids'
 import DisciplineBehaviorPage from '@/pages/discipline-behavior'
@@ -565,6 +571,30 @@ function AppRoutes() {
         }
       />
       <Route
+        path="/admissions/applications/:id/print/letter"
+        element={
+          <ProtectedRoute>
+            <AdmissionLetterPrintPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admissions/applications/:id/print/slip"
+        element={
+          <ProtectedRoute>
+            <ExamSlipPrintPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admissions/tests/:id/print/slips"
+        element={
+          <ProtectedRoute>
+            <PaperSlipsPrintPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/admissions/intakes"
         element={
           <ProtectedRoute>
@@ -655,6 +685,46 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <StudentAttendancePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/teacher"
+        element={
+          <ProtectedRoute>
+            <TeacherHomePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/teacher/classes/:armId"
+        element={
+          <ProtectedRoute>
+            <TeacherClassPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/teacher/profile"
+        element={
+          <ProtectedRoute>
+            <TeacherProfilePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/staff-attendance"
+        element={
+          <ProtectedRoute>
+            <StaffAttendancePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/student-attendance/register/:armId"
+        element={
+          <ProtectedRoute>
+            <AttendanceRegisterPage />
           </ProtectedRoute>
         }
       />

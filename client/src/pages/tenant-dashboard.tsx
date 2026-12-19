@@ -11,6 +11,7 @@ import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
+import { formatOrgName, formatPersonName } from '@/lib/format-name'
 // ============================================================================
 // COMPONENT
 // ============================================================================
@@ -84,7 +85,7 @@ export default function TenantDashboardPage() {
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
                 </svg>
-                <span>Student Directory</span>
+                <span>Learner Directory</span>
               </a>
               <a href="#" className="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-900 text-sm font-medium transition-all">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -204,7 +205,7 @@ export default function TenantDashboardPage() {
                 <div className="p-6 rounded-xl bg-white shadow-sm hover:shadow-md transition-all flex flex-col justify-between border border-gray-100">
                   <div>
                     <div className="flex items-center justify-between mb-3">
-                      <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Student Capacity</span>
+                      <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Learner Capacity</span>
                       <div className="w-10 h-10 rounded-xl bg-green-100 flex items-center justify-center text-green-600">
                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
@@ -311,7 +312,7 @@ export default function TenantDashboardPage() {
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2.5 flex-wrap">
-                            <h3 className="text-lg font-semibold text-gray-900 tracking-tight truncate">{school.name}</h3>
+                            <h3 className="text-lg font-semibold text-gray-900 tracking-tight truncate">{formatOrgName(school.name)}</h3>
                             {school.status === 'ACTIVE' ? (
                               <span className="px-2 py-0.5 rounded-full bg-green-100 text-green-700 text-[11px] font-bold uppercase">Active</span>
                             ) : school.status === 'INACTIVE' ? (
@@ -326,13 +327,13 @@ export default function TenantDashboardPage() {
                               <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                               </svg>
-                              <span>Head: <strong className="text-gray-900 font-semibold">{school.schoolHeadName || 'N/A'}</strong></span>
+                              <span>Head: <strong className="text-gray-900 font-semibold">{formatPersonName(school.schoolHeadName) || 'N/A'}</strong></span>
                             </div>
                             <div className="hidden sm:flex items-center gap-1.5">
                               <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
                               </svg>
-                              <span><strong>{school.currentStudents}</strong> Students</span>
+                              <span><strong>{school.currentStudents}</strong> Learners</span>
                             </div>
                             <div className="hidden sm:flex items-center gap-1.5">
                               <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -435,7 +436,7 @@ export default function TenantDashboardPage() {
                     <div className="flex flex-col gap-4">
                       {[
                         { text: 'Second Term Mock Exams broad-sheet verified & approved by Lekki Principal.', time: '2 hours ago • Lekki Campus', color: 'blue' },
-                        { text: '15 new student registrations confirmed and batch-enrolled at Ikeja Primary.', time: 'Yesterday • Ikeja Preparatory', color: 'green' },
+                        { text: '15 new learner registrations confirmed and batch-enrolled at Ikeja Primary.', time: 'Yesterday • Ikeja Preparatory', color: 'green' },
                         { text: 'Annual Fire Safety & Ministry Compliance certificates uploaded for Abuja.', time: '3 days ago • Abuja FCT', color: 'amber' },
                       ].map((update, idx) => (
                         <div key={idx} className="flex gap-3 items-start">

@@ -32,6 +32,31 @@ public final class AdmissionLevels {
         throw new BusinessException("Unknown class '" + raw.trim() + "'." + (section == null ? "" : " Use " + options(section) + "."));
     }
 
+    /** The tier a stored class name belongs to, or null if it is not a known class. */
+    public static SchoolSection sectionOf(String level) {
+        ClassName c = find(level);
+        if (c == null) return null;
+        for (SchoolSection section : SchoolSection.values()) {
+            if (ClassName.getClassNamesForSection(section).contains(c)) return section;
+        }
+        return null;
+    }
+
+    /** Sort key: the school's class order (Crèche … SSS 3); unknown names last. */
+    public static int order(String level) {
+        ClassName c = find(level);
+        return c == null ? Integer.MAX_VALUE : c.ordinal();
+    }
+
+    private static ClassName find(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        String key = normalise(raw);
+        for (ClassName c : ClassName.values()) {
+            if (normalise(c.getDisplayName()).equals(key) || normalise(c.name()).equals(key)) return c;
+        }
+        return null;
+    }
+
     static String options(SchoolSection section) {
         return ClassName.getClassNamesForSection(section).stream().map(ClassName::getDisplayName).collect(Collectors.joining(", "));
     }

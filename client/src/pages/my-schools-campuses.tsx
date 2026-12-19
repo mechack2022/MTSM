@@ -12,6 +12,7 @@ import toast from 'react-hot-toast'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
 import { TablePager, usePagination } from '@/components/table/TablePager'
+import { formatOrgName } from '@/lib/format-name'
 interface School {
   id: string
   name: string
@@ -82,7 +83,7 @@ export default function MySchoolsCampusesPage() {
 
   const handleAddSchoolSubmit = (data: any) => {
     console.log('New school/campus data:', data)
-    toast.success(`Campus "${data.schoolName}" registered successfully!`)
+    toast.success(`Campus "${formatOrgName(data.schoolName)}" registered successfully!`)
   }
 
   // Filter schools
@@ -134,7 +135,7 @@ export default function MySchoolsCampusesPage() {
               </div>
               <div className="flex flex-col overflow-hidden">
                 <span className="text-xs font-semibold text-gray-900 truncate">{dashboard?.tenantCode || 'N/A'}</span>
-                <span className="text-[11px] text-gray-600 truncate">{dashboard?.tenantName || 'Loading...'}</span>
+                <span className="text-[11px] text-gray-600 truncate">{formatOrgName(dashboard?.tenantName) || 'Loading...'}</span>
               </div>
             </div>
           </div>
@@ -173,7 +174,7 @@ export default function MySchoolsCampusesPage() {
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
               </svg>
-              <span>Student Directory</span>
+              <span>Learner Directory</span>
             </a>
             <a href="#" className="flex items-center gap-3 px-4 py-2 rounded-xl text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition-all text-sm font-medium">
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -214,7 +215,7 @@ export default function MySchoolsCampusesPage() {
               <span className="text-lg font-semibold text-gray-900">
                 {dashboard?.statistics.totalCurrentStudents || 0} <span className="text-xs text-gray-600 font-normal">/ {dashboard?.studentQuota || 0}</span>
               </span>
-              <span className="text-xs text-gray-600">Total Student Quota</span>
+              <span className="text-xs text-gray-600">Total Learner Quota</span>
             </div>
             <div className="w-full bg-gray-200 h-2 rounded-full overflow-hidden">
               <div className="bg-blue-600 h-full rounded-full transition-all" style={{ width: `${dashboard?.statistics.quotaUsageRate || 0}%` }}></div>
@@ -263,7 +264,7 @@ export default function MySchoolsCampusesPage() {
                     </span>
                   </div>
                   <p className="text-sm text-gray-600 max-w-2xl">
-                    View, add, update, and manage operational schools under {dashboard?.tenantName || 'your organization'}. Real-time offline-first sync enabled.
+                    View, add, update, and manage operational schools under {formatOrgName(dashboard?.tenantName) || 'your organization'}. Real-time offline-first sync enabled.
                   </p>
                 </div>
 
@@ -490,11 +491,11 @@ export default function MySchoolsCampusesPage() {
                           <td className="py-4 px-6">
                             <div className="flex items-center gap-4">
                               <div className="w-12 h-12 rounded-xl bg-gray-200 overflow-hidden flex-shrink-0">
-                                <img className="w-full h-full object-cover" src={school.image} alt={school.name} />
+                                <img className="w-full h-full object-cover" src={school.image} alt={formatOrgName(school.name)} />
                               </div>
                               <div className="flex flex-col min-w-0">
                                 <div className="flex items-center gap-2">
-                                  <span className="text-base font-semibold text-gray-900 truncate">{school.name}</span>
+                                  <span className="text-base font-semibold text-gray-900 truncate">{formatOrgName(school.name)}</span>
                                   {school.verified && (
                                     <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
@@ -533,7 +534,7 @@ export default function MySchoolsCampusesPage() {
                           <td className="py-4 px-4 min-w-[180px]">
                             <div className="flex flex-col gap-1">
                               <div className="flex justify-between items-baseline text-xs">
-                                <span className="font-semibold text-gray-900">{school.enrolled} / {school.capacity} <span className="font-normal text-gray-600">Students</span></span>
+                                <span className="font-semibold text-gray-900">{school.enrolled} / {school.capacity} <span className="font-normal text-gray-600">Learners</span></span>
                                 <span className="text-[9px] font-bold text-blue-600">{((school.enrolled / school.capacity) * 100).toFixed(1)}%</span>
                               </div>
                               <div className="w-full bg-gray-200 h-2 rounded-full overflow-hidden">

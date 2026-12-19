@@ -146,7 +146,7 @@ export default function LandingPage() {
 
                 {/* Subhead */}
                 <p className="text-xl text-gray-600 max-w-xl leading-relaxed">
-                  Effortlessly manage students, academic records, attendance, report cards, and fee tracking. Built to work fast, even with unstable internet.
+                  Effortlessly manage learners, academic records, attendance, report cards, and fee tracking. Built to work fast, even with unstable internet.
                 </p>
 
                 {/* Core Indicators */}
@@ -216,7 +216,7 @@ export default function LandingPage() {
                           : 'text-gray-600 hover:text-gray-900'
                       }`}
                     >
-                      <span className="material-symbols-outlined text-[18px]">family_restroom</span> Student / Parent
+                      <span className="material-symbols-outlined text-[18px]">family_restroom</span> Learner / Parent
                     </button>
                   </div>
 
@@ -245,7 +245,7 @@ export default function LandingPage() {
                     {/* Username / Email / Phone */}
                     <div className="flex flex-col space-y-1.5">
                       <label className="text-xs text-gray-900" htmlFor="userIdentifier">
-                        {roleTab === 'staff' ? 'Staff Email or Phone Number' : 'Parent Phone / Student Admission No.'}
+                        {roleTab === 'staff' ? 'Staff Email or Phone Number' : 'Parent Phone / Learner Admission No.'}
                       </label>
                       <div className="relative flex items-center">
                         <span className="material-symbols-outlined text-[20px] text-gray-500 absolute left-3">mail</span>
@@ -405,7 +405,7 @@ export default function LandingPage() {
                   </div>
                   <h3 className="text-xl font-bold text-gray-900 mb-3">Nursery &amp; Primary</h3>
                   <p className="text-sm text-gray-600 mb-6">
-                    Easy student bio-data, daily attendance tracking, termly behavioral remarks, and visual report cards tailored for early development.
+                    Easy learner bio-data, daily attendance tracking, termly behavioral remarks, and visual report cards tailored for early development.
                   </p>
                   <ul className="space-y-3">
                     <li className="flex items-center gap-2.5 text-sm text-gray-900">

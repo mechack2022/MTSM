@@ -44,6 +44,7 @@ import {
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
+import { formatOrgName } from '@/lib/format-name'
 const pill = 'text-[11px] font-bold tracking-wide'
 
 const MODULE_ORDER: ModuleKey[] = [
@@ -76,7 +77,7 @@ export default function SchoolSettingsPage() {
   const revert = () => {
     inheritanceActions.revertToDefault(m.key, schoolId)
     setConfirmRevert(false)
-    toast.success(`${school.name} now uses the tenant default ${m.label} (v${latest.version})`)
+    toast.success(`${formatOrgName(school.name)} now uses the tenant default ${m.label} (v${latest.version})`)
   }
 
   return (
@@ -92,7 +93,7 @@ export default function SchoolSettingsPage() {
                 <span className={`${pill} uppercase tracking-widest text-blue-700`}>School Settings</span>
                 <h1 className="text-3xl font-bold tracking-tight text-slate-900 mt-1">{m.label}</h1>
                 <p className="text-sm text-slate-600 mt-1">
-                  {school.name} · {school.tier} · {school.location}
+                  {formatOrgName(school.name)} · {school.tier} · {school.location}
                 </p>
               </div>
               <label className="flex flex-col gap-1">
@@ -136,7 +137,7 @@ export default function SchoolSettingsPage() {
             </nav>
 
             {/* Status card: answers "whose config, can I change it?" */}
-            <StatusCard module={m} schoolName={school.name} state={state} />
+            <StatusCard module={m} schoolName={formatOrgName(school.name)} state={state} />
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
               <div className="lg:col-span-2 flex flex-col gap-6">
@@ -213,14 +214,14 @@ export default function SchoolSettingsPage() {
         <CustomizeFlow
           key={`${m.key}-${schoolId}`}
           module={m}
-          schoolName={school.name}
+          schoolName={formatOrgName(school.name)}
           existing={adoption.custom?.snapshot}
           existingReason={adoption.custom?.reason}
           onClose={() => setCustomizing(false)}
           onConfirm={(snapshot, reason) => {
             inheritanceActions.createCustom(m.key, schoolId, snapshot, reason)
             setCustomizing(false)
-            toast.success(`${school.name} is now using a custom ${m.label.toLowerCase()}`)
+            toast.success(`${formatOrgName(school.name)} is now using a custom ${m.label.toLowerCase()}`)
           }}
         />
       )}
@@ -243,7 +244,7 @@ export default function SchoolSettingsPage() {
           }
         >
           <p>
-            <strong className="text-slate-900">{adoption.custom.snapshot.label}</strong> will no longer be {school.name}'s
+            <strong className="text-slate-900">{adoption.custom.snapshot.label}</strong> will no longer be {formatOrgName(school.name)}'s
             active {m.label.toLowerCase()}. The school will use <strong className="text-slate-900">{latest.snapshot.label}</strong>{' '}
             (v{latest.version}) from {TENANT_NAME} and receive future tenant updates automatically.
           </p>
@@ -268,7 +269,7 @@ function StatusCard({ module: m, schoolName, state }: { module: ModuleConfig; sc
   const meta = STATE_META[state]
   const copy = {
     inherited: `Your school currently uses the ${m.label.toLowerCase()} configured by your tenant administrator.`,
-    custom: `${schoolName} is using its own ${m.label.toLowerCase()} instead of the tenant default. Tenant updates are not applied to it.`,
+    custom: `${formatOrgName(schoolName)} is using its own ${m.label.toLowerCase()} instead of the tenant default. Tenant updates are not applied to it.`,
     enforced: `Your tenant administrator requires all schools to use the same ${m.label.toLowerCase()}. School-level customization is currently disabled.`,
     default: '',
   }[state]
@@ -442,7 +443,7 @@ function CustomizeFlow(props: {
 
   const [step, setStep] = useState<1 | 2>(1)
   const [label, setLabel] = useState(
-    props.existing ? props.existing.label : `${tenant.label.replace(/^(Trust |Covenant Educational Trust )/, '')} — ${props.schoolName}`
+    props.existing ? props.existing.label : `${tenant.label.replace(/^(Trust |Covenant Educational Trust )/, '')} — ${formatOrgName(props.schoolName)}`
   )
   const [reason, setReason] = useState(props.existingReason ?? '')
   const [terms, setTerms] = useState<TermSpan[]>(start.terms ?? [])
@@ -503,7 +504,7 @@ function CustomizeFlow(props: {
         <>
           <p className="p-3 rounded-lg bg-amber-50 text-xs text-amber-900 flex items-start gap-2">
             <Icon name="info" className="text-[18px] text-amber-700" />
-            You're creating a separate configuration for {props.schoolName}. It starts as a copy of{' '}
+            You're creating a separate configuration for {formatOrgName(props.schoolName)}. It starts as a copy of{' '}
             {props.existing ? 'your current school configuration' : `the tenant default (${tenant.label})`}. The tenant's
             original is not modified.
           </p>
@@ -579,7 +580,7 @@ function CustomizeFlow(props: {
 
           <ul className="flex flex-col gap-2 text-xs">
             {[
-              ['edit_note', `${props.schoolName} will be marked as Custom for ${m.label}.`],
+              ['edit_note', `${formatOrgName(props.schoolName)} will be marked as Custom for ${m.label}.`],
               ['block', 'Future tenant updates to this module will not be applied to your school.'],
               ['shield', `The tenant's original configuration stays unchanged for the other schools.`],
               ['settings_backup_restore', 'You can switch back to the tenant default at any time. Your custom version is kept in history.'],

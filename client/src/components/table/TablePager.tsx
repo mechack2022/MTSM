@@ -3,7 +3,7 @@
 // ============================================================================
 // const pager = usePagination(rows, { resetOn: [search, status] })
 //   … render pager.pageRows …
-// <TablePager pager={pager} noun="students" />
+// <TablePager pager={pager} noun="learners" />
 //
 // Paging is done in the browser over the rows the page already has. The page
 // goes back to 1 whenever a value in resetOn changes (filters, search, tabs).

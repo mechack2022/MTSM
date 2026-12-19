@@ -60,9 +60,14 @@ import {
   guardianName,
   shortTime,
   subjectName,
+  offerLapsed,
   type Application,
+  type ClassSeats,
   type PipelineStage,
 } from '@/lib/admissions/meta'
+import { formatPersonName } from '@/lib/format-name'
+import { ExemptDialog, RescheduleDialog, type RescheduleMode } from '@/components/admissions/TestDialogs'
+import { EditApplicantDialog } from '@/components/admissions/EditApplicantDialog'
 
 /** Runs a mutation with the usual success / error toasts. */
 function useRun() {
@@ -87,6 +92,8 @@ export default function AdmissionApplicationPage() {
   const run = useRun()
   const [messaging, setMessaging] = useState(false)
   const [withdrawing, setWithdrawing] = useState(false)
+  const [reopening, setReopening] = useState(false)
+  const [editing, setEditing] = useState(false)
 
   if (!detail) {
     return (
@@ -141,6 +148,24 @@ export default function AdmissionApplicationPage() {
               </span>
             </button>
           )}
+          {(a.status === 'OFFERED' || a.status === 'ACCEPTED' || a.status === 'ENROLLED') && !offerLapsed(a) && (
+            <button type="button" className={btn.ghost} title="Opens a printable letter (Print or Save as PDF)" onClick={() => window.open(`/admissions/applications/${a.id}/print/letter`, '_blank')}>
+              <Icon name="print" className="text-[18px]" />
+              Admission letter
+            </button>
+          )}
+          {a.sitting && (a.sitting.status === 'SCHEDULED' || a.sitting.status === 'IN_PROGRESS') && !a.result && (
+            <button type="button" className={btn.ghost} title="Opens a printable exam slip" onClick={() => window.open(`/admissions/applications/${a.id}/print/slip`, '_blank')}>
+              <Icon name="print" className="text-[18px]" />
+              Exam slip
+            </button>
+          )}
+          {perms.canManage && !closed && (
+            <button type="button" className={btn.ghost} title="Correct the child's or guardian's details" onClick={() => setEditing(true)}>
+              <Icon name="edit" className="text-[18px]" />
+              Edit details
+            </button>
+          )}
           {perms.canManage && !closed && (
             <button type="button" className={btn.ghost} onClick={() => setWithdrawing(true)}>
               <Icon name="block" className="text-[18px]" />
@@ -150,7 +175,7 @@ export default function AdmissionApplicationPage() {
           {a.status === 'ENROLLED' && a.studentId && (
             <button type="button" className={btn.primary} onClick={() => navigate(`/students/${a.studentId}`)}>
               <Icon name="badge" className="text-[18px]" />
-              Open student profile
+              Open learner profile
             </button>
           )}
         </>
@@ -174,7 +199,14 @@ export default function AdmissionApplicationPage() {
             <Card>
               <CardHeader icon={STAGE_TYPE_META[stage.type].icon} title={`Current step: ${stage.name}`} subtitle={STAGE_TYPE_META[stage.type].hint} />
               <div className="p-5 flex flex-col gap-4 text-sm">
-                <StageAction a={a} stage={stage} canManage={perms.canManage} canConfirm={perms.canConfirmEnrol} onConfirm={() => navigate(`/enroll-student?application=${a.id}`)} />
+                <StageAction
+                  a={a}
+                  stage={stage}
+                  seats={detail.seats}
+                  canManage={perms.canManage}
+                  canConfirm={perms.canConfirmEnrol}
+                  onConfirm={() => navigate(`/enroll-student?application=${a.id}`)}
+                />
                 {!isLast && (
                   <div className="flex items-center justify-between gap-4 pt-4 border-t border-slate-100">
                     <p className={`text-xs ${blocker ? 'text-amber-700' : 'text-slate-500'} flex items-center gap-1.5`}>
@@ -200,9 +232,53 @@ export default function AdmissionApplicationPage() {
                 <p className="font-semibold text-slate-900">This application is closed: {a.status === 'NOT_ADMITTED' ? 'not admitted' : a.status === 'DECLINED' ? 'the guardian declined the offer' : 'withdrawn'}.</p>
                 <p className="text-slate-600 mt-0.5">
                   {a.closedReason ? `${a.closedReason}. ` : ''}
-                  {a.status === 'NOT_ADMITTED' && a.result ? 'Entrance test results are final once published.' : 'No further steps can be taken.'}
+                  {a.status === 'NOT_ADMITTED' && a.result
+                    ? 'Entrance test results are final once published.'
+                    : a.status === 'NOT_ADMITTED' && a.sitting?.status === 'ABSENT'
+                      ? 'The School Admin can reopen it with a new test date if the absence had a good reason.'
+                      : 'No further steps can be taken.'}
                 </p>
               </div>
+              {a.status === 'NOT_ADMITTED' && a.sitting?.status === 'ABSENT' && !a.result && perms.canConfirmEnrol && (
+                <button type="button" className={`${btn.secondary} ml-auto shrink-0`} onClick={() => setReopening(true)}>
+                  <span className="flex items-center gap-2">
+                    <Icon name="restart_alt" className="text-[18px]" />
+                    Reopen for a new date
+                  </span>
+                </button>
+              )}
+            </Card>
+          )}
+
+          {/* ---- Guardian contact clash: caught now, not at enrolment ---- */}
+          {detail.guardianAccountProblem && (
+            <Card className="p-5 flex items-start gap-3 ring-1 ring-amber-200 bg-amber-50">
+              <Icon name="contact_phone" className="text-[22px] text-amber-700" />
+              <div className="text-sm flex-1">
+                <p className="font-semibold text-amber-900">Fix the guardian's contact details before enrolment</p>
+                <p className="text-amber-900/80 mt-0.5">{detail.guardianAccountProblem}</p>
+              </div>
+              {perms.canManage && (
+                <button type="button" className={`${btn.secondary} shrink-0`} onClick={() => setEditing(true)}>
+                  <span className="flex items-center gap-2">
+                    <Icon name="edit" className="text-[18px]" />
+                    Edit details
+                  </span>
+                </button>
+              )}
+            </Card>
+          )}
+
+          {/* ---- Exemption ---- */}
+          {a.exemption && (
+            <Card>
+              <CardHeader
+                icon="verified_user"
+                title="Entrance test: exempt"
+                subtitle={`${a.exemption.label} · by ${a.exemption.by} on ${fmtDateTime(a.exemption.at)}`}
+                right={<Pill cls="bg-teal-100 text-teal-700">No test</Pill>}
+              />
+              <p className="px-5 py-4 text-sm text-slate-700">{a.exemption.reason}</p>
             </Card>
           )}
 
@@ -343,6 +419,8 @@ export default function AdmissionApplicationPage() {
       </div>
 
       {messaging && <MessageDialog a={a} onClose={() => setMessaging(false)} />}
+      {editing && <EditApplicantDialog a={a} onClose={() => setEditing(false)} />}
+      {reopening && a.sitting && <RescheduleDialog a={a} fromPaperId={a.sitting.paperId} mode="reopen" onClose={() => setReopening(false)} />}
       {withdrawing && <WithdrawDialog a={a} onClose={() => setWithdrawing(false)} />}
     </AdmissionsShell>
   )
@@ -361,13 +439,16 @@ function Info({ label, value, wide }: { label: string; value: ReactNode; wide?: 
 function StageAction({
   a,
   stage,
+  seats,
   canManage,
   canConfirm,
   onConfirm,
 }: {
   a: Application
   stage: PipelineStage
+  seats: ClassSeats | null
   canManage: boolean
+  /** School Admin: confirm enrolment, exempt from the test, allow resits */
   canConfirm: boolean
   onConfirm: () => void
 }) {
@@ -381,6 +462,8 @@ function StageAction({
   const setPayment = useSetPayment(a.id)
   const schedule = useScheduleCandidates(paperId)
   const resend = useResendSlip(a.sitting?.paperId ?? '')
+  const [exempting, setExempting] = useState(false)
+  const [moving, setMoving] = useState<RescheduleMode | null>(null)
 
   switch (stage.type) {
     case 'DOCUMENT_REVIEW':
@@ -416,7 +499,7 @@ function StageAction({
         )
         return (
           <div className="flex flex-col gap-3">
-            <p className="text-slate-700">Schedule {a.firstName} for an entrance test. The guardian is emailed an exam slip with the candidate number and access code.</p>
+            <p className="text-slate-700">Schedule {formatPersonName(a.firstName)} for an entrance test. The guardian is emailed an exam slip with the candidate number and access code.</p>
             {options.length === 0 ? (
               <p className="text-amber-800 bg-amber-50 rounded-lg p-3 text-xs">
                 There is no scheduled {a.level} test paper for this intake (drafts must be scheduled first).{' '}
@@ -449,6 +532,10 @@ function StageAction({
                 </button>
               </div>
             )}
+            {canConfirm && (
+              <ExemptLink onClick={() => setExempting(true)} />
+            )}
+            {exempting && <ExemptDialog a={a} onClose={() => setExempting(false)} />}
           </div>
         )
       }
@@ -507,13 +594,29 @@ function StageAction({
                 Resend slip (new code)
               </button>
             )}
+            {!a.result && canManage && (a.sitting.status === 'SCHEDULED' || a.sitting.status === 'ABSENT') && (
+              <button type="button" className={btn.ghost} title="Move to another scheduled paper. The earlier attempt is kept." onClick={() => setMoving('reschedule')}>
+                <Icon name="event_repeat" className="text-[18px]" />
+                New test date
+              </button>
+            )}
+            {!a.result && canConfirm && a.sitting.status === 'SUBMITTED' && (
+              <button type="button" className={btn.ghost} title="School Admin: for a power or network failure, before results are published" onClick={() => setMoving('resit')}>
+                <Icon name="replay" className="text-[18px]" />
+                Allow resit
+              </button>
+            )}
+            {!a.result && canConfirm && a.sitting.status === 'ABSENT' && <ExemptLink onClick={() => setExempting(true)} />}
           </div>
+          {a.sitting.previousAttempts.length > 0 && <PreviousAttempts attempts={a.sitting.previousAttempts} />}
+          {moving && <RescheduleDialog a={a} fromPaperId={a.sitting.paperId} mode={moving} onClose={() => setMoving(null)} />}
+          {exempting && <ExemptDialog a={a} onClose={() => setExempting(false)} />}
         </div>
       )
     }
 
     case 'OFFER':
-      return <OfferStep a={a} canManage={canManage} />
+      return <OfferStep a={a} seats={seats} canManage={canManage} />
 
     case 'PAYMENT':
       return a.payment.status === 'PAID' ? (
@@ -554,8 +657,8 @@ function StageAction({
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div className="text-slate-700 max-w-xl">
             <p>
-              Ready to enrol. Confirming opens the Enroll Student form filled in from this application; there you choose the class arm and complete the remaining details.
-              Saving it creates the student record, admission number and the guardian's portal account.
+              Ready to enrol. Confirming opens the Enroll Learner form filled in from this application; there you choose the class arm and complete the remaining details.
+              Saving it creates the learner record, admission number and the guardian's portal account.
             </p>
             {!canConfirm && <p className="text-xs text-amber-700 mt-2">Only the School Admin can confirm enrolment.</p>}
           </div>
@@ -580,6 +683,65 @@ function Box({ label, value }: { label: string; value: ReactNode }) {
   )
 }
 
+function ExemptLink({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className="self-start text-xs font-semibold text-slate-500 hover:text-slate-800 underline" onClick={onClick}>
+      Transfer, sibling or staff child? Exempt from the test
+    </button>
+  )
+}
+
+/** Earlier attempts kept when the candidate was moved to another date or allowed a resit. */
+function PreviousAttempts({ attempts }: { attempts: NonNullable<Application['sitting']>['previousAttempts'] }) {
+  return (
+    <div className="rounded-lg ring-1 ring-slate-200">
+      <p className="px-3 py-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wide border-b border-slate-100">Earlier attempts</p>
+      <ul className="divide-y divide-slate-100">
+        {[...attempts].reverse().map((p, i) => (
+          <li key={i} className="px-3 py-2 text-xs flex items-start gap-2">
+            <Icon name={p.kind === 'RESIT' ? 'replay' : 'event_repeat'} className="text-[15px] text-slate-500 mt-px" />
+            <div className="min-w-0">
+              <p className="text-slate-800">
+                <b>{p.paperName}</b> as <span className="font-mono">{p.candidateNo}</span> ·{' '}
+                {p.status === 'ABSENT' ? 'absent' : p.status === 'SUBMITTED' ? 'written' : 'not written'} ·{' '}
+                {p.kind === 'RESIT' ? 'resit allowed' : 'moved to a new date'}
+              </p>
+              <p className="text-slate-500 mt-0.5">
+                “{p.reason}” · {p.by}, {fmtDateTime(p.at)}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/** "12 of 40 seats taken · 3 waiting" for the applicant's class. */
+function SeatLine({ seats, position }: { seats: ClassSeats | null; position: number | null }) {
+  if (!seats || seats.seats === null) {
+    return position ? <p className="text-xs text-slate-500">Waiting list position {position} (no seat limit set for {seats?.level ?? 'this class'}).</p> : null
+  }
+  const full = (seats.free ?? 0) <= 0
+  return (
+    <div className={`rounded-lg p-3 text-sm flex items-center gap-3 ${full ? 'bg-amber-50 text-amber-900' : 'bg-slate-50 text-slate-700'}`}>
+      <Icon name={full ? 'event_seat' : 'chair'} className="text-[20px]" />
+      <div className="flex-1">
+        <p>
+          <b>{seats.level}:</b> {seats.taken} of {seats.seats} seats taken ({seats.accepted + seats.enrolled} accepted or enrolled, {seats.offered} offer
+          {seats.offered === 1 ? '' : 's'} waiting for an answer) · {seats.free} free
+        </p>
+        {position && (
+          <p className="text-xs mt-0.5">
+            Waiting list position <b>{position}</b> of {seats.waiting}
+            {full ? '. An offer can be issued when a seat is freed (declined, lapsed or withdrawn).' : '.'}
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
+
 function MessageDialog({ a, onClose }: { a: Application; onClose: () => void }) {
   const send = useMessageGuardian(a.id)
   const run = useRun()
@@ -588,7 +750,7 @@ function MessageDialog({ a, onClose }: { a: Application; onClose: () => void }) 
   const [tried, setTried] = useState(false)
   return (
     <Dialog
-      title={`Message ${a.guardian.firstName} ${a.guardian.lastName}`}
+      title={`Message ${formatPersonName(a.guardian.firstName)} ${formatPersonName(a.guardian.lastName)}`}
       icon="mail"
       onClose={onClose}
       footer={
@@ -702,7 +864,7 @@ export function OfferAnswerLine({ a }: { a: Application }) {
   )
 }
 
-function OfferStep({ a, canManage }: { a: Application; canManage: boolean }) {
+function OfferStep({ a, seats, canManage }: { a: Application; seats: ClassSeats | null; canManage: boolean }) {
   const run = useRun()
   const issueOffer = useIssueOffer(a.id)
   const resendLink = useResendOfferLink(a.id)
@@ -715,11 +877,13 @@ function OfferStep({ a, canManage }: { a: Application; canManage: boolean }) {
   const o = a.offer
 
   if (a.status === 'IN_PROGRESS') {
+    const full = seats?.seats != null && (seats.free ?? 0) <= 0
     return (
       <div className="flex flex-col gap-3">
+        <SeatLine seats={seats} position={a.waitlistPosition} />
         <p className="text-slate-700">
-          {a.firstName} passed the entrance test. Issue the offer of admission: the guardian is emailed a private link to <b>accept or decline it
-          themselves</b>, confirming with {a.firstName}'s date of birth. No account is needed.
+          {formatPersonName(a.firstName)} {a.exemption ? 'is exempt from the entrance test' : 'passed the entrance test'}. Issue the offer of admission: the guardian is emailed a private link to <b>accept or decline it
+          themselves</b>, confirming with {formatPersonName(a.firstName)}'s date of birth. No account is needed.
         </p>
         <div className="flex items-end gap-3 flex-wrap">
           <div>
@@ -729,7 +893,8 @@ function OfferStep({ a, canManage }: { a: Application; canManage: boolean }) {
           <button
             type="button"
             className={btn.primary}
-            disabled={!canManage || !respondBy || issueOffer.isPending}
+            disabled={!canManage || !respondBy || issueOffer.isPending || full}
+            title={full ? 'Every seat in this class is taken' : undefined}
             onClick={() => run(issueOffer, respondBy, `Offer emailed to ${a.guardian.email}`)}
           >
             <Icon name="mark_email_read" className="text-[18px]" />
@@ -748,14 +913,15 @@ function OfferStep({ a, canManage }: { a: Application; canManage: boolean }) {
           {state === 'OPEN' && (
             <p>
               <Icon name="hourglass_top" className="text-[16px] align-[-3px] mr-1" />
-              <b>Waiting for the guardian.</b> {a.guardian.firstName} {a.guardian.lastName} was emailed a private link
+              <b>Waiting for the guardian.</b> {formatPersonName(a.guardian.firstName)} {formatPersonName(a.guardian.lastName)} was emailed a private link
               {o?.issuedAt ? ` on ${fmtDateTime(o.issuedAt)}` : ''} and can answer until <b>{fmtDate(o?.respondBy ?? '')}</b>. This page updates when they answer.
             </p>
           )}
           {state === 'EXPIRED' && (
             <p>
               <Icon name="event_busy" className="text-[16px] align-[-3px] mr-1" />
-              <b>The link expired</b> on {fmtDate(o?.respondBy ?? '')} without an answer. Send a new link with a new date, or withdraw the application.
+              <b>The offer lapsed</b>: no answer by {fmtDate(o?.respondBy ?? '')}. The seat was released{o?.lapsedAt ? ' and the guardian was told' : ''}. To extend it,
+              send a new link with a new date (a seat must be free), or withdraw the application.
             </p>
           )}
           {state === 'LOCKED' && (
@@ -766,6 +932,13 @@ function OfferStep({ a, canManage }: { a: Application; canManage: boolean }) {
           )}
           {state === 'OPEN' && (o?.failedChecks ?? 0) > 0 && (
             <p className="mt-1 text-xs">{o?.failedChecks} wrong date-of-birth attempt(s) on the link so far.</p>
+          )}
+          {state === 'OPEN' && (
+            <p className="mt-1 text-xs">
+              {o?.reminderSentAt
+                ? `A reminder was emailed on ${fmtDateTime(o.reminderSentAt)}.`
+                : 'A reminder is emailed automatically 2 days before the date. Unanswered offers lapse after it and free the seat.'}
+            </p>
           )}
         </div>
 
@@ -783,7 +956,7 @@ function OfferStep({ a, canManage }: { a: Application; canManage: boolean }) {
             >
               <span className="flex items-center gap-2">
                 <Icon name="forward_to_inbox" className="text-[18px]" />
-                Send a new link
+                {state === 'EXPIRED' ? 'Extend with a new link' : 'Send a new link'}
               </span>
             </button>
             <button type="button" className="text-xs font-semibold text-slate-500 hover:text-slate-800 underline ml-auto" onClick={() => setManual((v) => !v)}>

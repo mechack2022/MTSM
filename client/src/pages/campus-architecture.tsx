@@ -4,6 +4,7 @@ import { useAuth } from '@/store'
 import { useLogout } from '@/hooks'
 import AddCampusModal from '@/components/modals/AddCampusModal'
 import toast from 'react-hot-toast'
+import { formatOrgName } from '@/lib/format-name'
 
 export default function CampusArchitecturePage() {
   const { user } = useAuth()
@@ -312,7 +313,7 @@ export default function CampusArchitecturePage() {
                           </span>
                         </div>
 
-                        <h4 className="text-lg font-bold text-gray-900 mb-2">{campus.name}</h4>
+                        <h4 className="text-lg font-bold text-gray-900 mb-2">{formatOrgName(campus.name)}</h4>
                         <p className="text-sm text-gray-600 mb-4">📍 {campus.address}</p>
 
                         <div className="space-y-2 text-sm">

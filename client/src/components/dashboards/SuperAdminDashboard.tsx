@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { TablePager, usePagination } from '@/components/table/TablePager'
+import { formatOrgName } from '@/lib/format-name'
 
 export default function SuperAdminDashboard() {
   const [activeTab, setActiveTab] = useState('all')
@@ -308,7 +309,7 @@ export default function SuperAdminDashboard() {
               <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
               </svg>
-              <span>Serving 82,435 Students</span>
+              <span>Serving 82,435 Learners</span>
             </div>
           </div>
 
@@ -463,7 +464,7 @@ export default function SuperAdminDashboard() {
                       </div>
                       <div>
                         <div className="flex items-center gap-2 mb-1">
-                          <h4 className="font-semibold text-gray-900">{tenant.name}</h4>
+                          <h4 className="font-semibold text-gray-900">{formatOrgName(tenant.name)}</h4>
                           <span className={`px-2 py-0.5 text-xs font-bold rounded ${
                             tenant.type === 'ENTERPRISE' ? 'bg-blue-100 text-blue-700' :
                             tenant.type === 'PRO MULTI' ? 'bg-purple-100 text-purple-700' :
@@ -567,7 +568,7 @@ export default function SuperAdminDashboard() {
                   Pilot Education adjusted learner quota to 1,500
                 </p>
                 <p className="text-xs text-gray-600 mt-1">
-                  Seat verification completed • New quotas increased student limit
+                  Seat verification completed • New quotas increased learner limit
                 </p>
                 <div className="flex items-center gap-3 mt-2 text-xs">
                   <span className="text-gray-600">MSNR: <strong>RCJH341</strong></span>

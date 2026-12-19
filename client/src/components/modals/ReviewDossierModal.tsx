@@ -1,4 +1,5 @@
 // ============================================================================
+import { formatPersonName } from '@/lib/format-name'
 // REVIEW DOSSIER MODAL
 // ============================================================================
 // Modal for reviewing staff qualifications, certifications, and documents
@@ -37,7 +38,7 @@ export default function ReviewDossierModal({ isOpen, onClose, staffName, staffId
                 <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-xs font-bold">Pending Verification</span>
               </div>
               <p className="text-sm text-[var(--md-sys-color-on-surface-variant,#44474e)] mt-0.5">
-                {staffName} · {staffId}
+                {formatPersonName(staffName)} · {staffId}
               </p>
             </div>
           </div>
@@ -174,7 +175,7 @@ export default function ReviewDossierModal({ isOpen, onClose, staffName, staffId
               <div className="p-4 rounded-xl bg-white shadow-sm border border-gray-200">
                 <p className="text-sm font-bold text-gray-900">Homeroom Teacher · Primary 3</p>
                 <p className="text-xs text-gray-600">Greenfield International School, Lagos · 2019 - 2024</p>
-                <p className="text-xs text-gray-700 mt-2">Managed homeroom class of 26 students, taught integrated curriculum</p>
+                <p className="text-xs text-gray-700 mt-2">Managed homeroom class of 26 learners, taught integrated curriculum</p>
               </div>
 
               <div className="p-4 rounded-xl bg-white shadow-sm border border-gray-200">

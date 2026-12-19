@@ -19,6 +19,7 @@ import { PhoneInput } from '@/components/forms/PhoneInput'
 import { phoneFieldError, toPhoneValue } from '@/lib/validations/phone'
 import type { Student, StudentGuardianSummary } from '@/types/student'
 import { Modal, ModalButtons, fieldCls, labelCls } from './StudentModals'
+import { formatPersonName } from '@/lib/format-name'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -83,7 +84,7 @@ const emptyForm: GuardianForm = { firstName: '', lastName: '', email: '', phone:
 const createdToast = (g: StudentGuardianSummary) =>
   g.accountCreated
     ? toast.success(`Guardian account created. A verification email was sent to ${g.email}.`, { duration: 6000 })
-    : toast(`Linked to ${g.fullName}'s existing account.`, { duration: 5000 })
+    : toast(`Linked to ${formatPersonName(g.fullName)}'s existing account.`, { duration: 5000 })
 
 // ----------------------------------------------------------------------------
 
@@ -147,7 +148,7 @@ export function ReplaceGuardianModal({
       { linkId: guardian.linkId, guardian: { ...form, email: form.email.trim() }, reason: reason.trim(), notifyRemovedGuardian: notify },
       {
         onSuccess: (g) => {
-          toast.success(`${guardian.fullName} replaced by ${g.fullName}`)
+          toast.success(`${formatPersonName(guardian.fullName)} replaced by ${formatPersonName(g.fullName)}`)
           createdToast(g)
           onClose()
         },
@@ -157,8 +158,8 @@ export function ReplaceGuardianModal({
 
   return (
     <Modal
-      title={`Replace ${guardian.fullName}`}
-      subtitle={`The new guardian takes over${guardian.primary ? ' as primary guardian' : ''}. ${guardian.fullName} loses access to ${student.firstName}'s records straight away.`}
+      title={`Replace ${formatPersonName(guardian.fullName)}`}
+      subtitle={`The new guardian takes over${guardian.primary ? ' as primary guardian' : ''}. ${formatPersonName(guardian.fullName)} loses access to ${formatPersonName(student.firstName)}'s records straight away.`}
       tone="warning"
       onClose={onClose}
       wide
@@ -174,7 +175,7 @@ export function ReplaceGuardianModal({
       }
     >
       <p className="text-sm text-gray-700 bg-orange-50 rounded-xl p-3">
-        {guardian.fullName}'s account is not deleted. If they have no other active child in this school, their portal login is disabled.
+        {formatPersonName(guardian.fullName)}'s account is not deleted. If they have no other active child in this school, their portal login is disabled.
       </p>
       <GuardianFields form={form} set={setForm} />
       <div>
@@ -184,7 +185,7 @@ export function ReplaceGuardianModal({
       <label className="flex items-start gap-2 text-sm text-gray-700">
         <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} className="w-4 h-4 mt-0.5 rounded text-blue-600" />
         <span>
-          Email {guardian.fullName} that they no longer have access
+          Email {formatPersonName(guardian.fullName)} that they no longer have access
           <span className="block text-xs text-gray-500">Off by default. Leave it off in custody or safeguarding cases.</span>
         </span>
       </label>
@@ -242,7 +243,7 @@ export function EditGuardianModal({
 
   return (
     <Modal
-      title={`Edit ${guardian.fullName}`}
+      title={`Edit ${formatPersonName(guardian.fullName)}`}
       subtitle="Corrects the guardian's own account, which is shared by all their linked children."
       onClose={onClose}
       wide
@@ -293,7 +294,7 @@ export function RemoveGuardianModal({
       { linkId: guardian.linkId, reason: reason.trim(), notifyRemovedGuardian: notify },
       {
         onSuccess: () => {
-          toast.success(`${guardian.fullName} removed as guardian`)
+          toast.success(`${formatPersonName(guardian.fullName)} removed as guardian`)
           onClose()
         },
         onError: (err: any) => toast.error(err?.message || 'Could not remove guardian'),
@@ -302,8 +303,8 @@ export function RemoveGuardianModal({
 
   return (
     <Modal
-      title={`Remove ${guardian.fullName}`}
-      subtitle={`They lose access to ${student.firstName}'s records. The link is kept in the guardian history.`}
+      title={`Remove ${formatPersonName(guardian.fullName)}`}
+      subtitle={`They lose access to ${formatPersonName(student.firstName)}'s records. The link is kept in the guardian history.`}
       tone="danger"
       onClose={onClose}
       footer={
@@ -317,7 +318,7 @@ export function RemoveGuardianModal({
       <label className="flex items-start gap-2 text-sm text-gray-700">
         <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} className="w-4 h-4 mt-0.5 rounded text-blue-600" />
         <span>
-          Email {guardian.fullName} that they no longer have access
+          Email {formatPersonName(guardian.fullName)} that they no longer have access
           <span className="block text-xs text-gray-500">Off by default. Leave it off in custody or safeguarding cases.</span>
         </span>
       </label>

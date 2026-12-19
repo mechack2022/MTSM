@@ -54,14 +54,21 @@ public class AdmissionController {
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize(MANAGE)
     public AdmissionResponses.Intake createIntake(@Valid @RequestBody AdmissionRequests.SaveIntake r, @AuthenticationPrincipal Jwt jwt) {
-        return AdmissionResponses.Intake.of(intakes.create(Sessions.tenant(jwt), Sessions.school(jwt), r));
+        return AdmissionResponses.Intake.of(intakes.create(Sessions.tenant(jwt), Sessions.school(jwt), r, Sessions.actor(jwt)));
     }
 
     @PutMapping("/intakes/{id}")
     @PreAuthorize(MANAGE)
     public AdmissionResponses.Intake updateIntake(@PathVariable UUID id, @Valid @RequestBody AdmissionRequests.SaveIntake r,
                                                   @AuthenticationPrincipal Jwt jwt) {
-        return AdmissionResponses.Intake.of(intakes.update(id, Sessions.school(jwt), r));
+        return AdmissionResponses.Intake.of(intakes.update(id, Sessions.school(jwt), r, Sessions.actor(jwt)));
+    }
+
+    /** Seats taken, free and waiting per class, for every intake of the school. */
+    @GetMapping("/intakes/seats")
+    @PreAuthorize(VIEW)
+    public List<AdmissionResponses.IntakeSeats> seats(@AuthenticationPrincipal Jwt jwt) {
+        return views.seats(intakes.list(Sessions.school(jwt)));
     }
 
     // ---- Applications --------------------------------------------------------------
@@ -83,6 +90,13 @@ public class AdmissionController {
     @PreAuthorize(MANAGE)
     public AdmissionResponses.ApplicationDetail register(@Valid @RequestBody AdmissionRequests.RegisterApplicant r, @AuthenticationPrincipal Jwt jwt) {
         return detail(applications.register(Sessions.tenant(jwt), Sessions.school(jwt), r, Sessions.actor(jwt)));
+    }
+
+    @PutMapping("/applications/{id}")
+    @PreAuthorize(MANAGE)
+    public AdmissionResponses.ApplicationDetail update(@PathVariable UUID id, @Valid @RequestBody AdmissionRequests.UpdateApplicant r,
+                                                       @AuthenticationPrincipal Jwt jwt) {
+        return detail(applications.updateDetails(id, Sessions.school(jwt), r, Sessions.actor(jwt)));
     }
 
     @PutMapping("/applications/{id}/documents")
@@ -125,6 +139,14 @@ public class AdmissionController {
     public AdmissionResponses.ApplicationDetail payment(@PathVariable UUID id, @Valid @RequestBody AdmissionRequests.Payment r,
                                                         @AuthenticationPrincipal Jwt jwt) {
         return detail(applications.setPayment(id, Sessions.school(jwt), r, Sessions.actor(jwt)));
+    }
+
+    /** School Admin: let the applicant skip the entrance test (transfer, sibling, staff child, other), with a reason. */
+    @PostMapping("/applications/{id}/exempt")
+    @PreAuthorize(ADMIN)
+    public AdmissionResponses.ApplicationDetail exempt(@PathVariable UUID id, @Valid @RequestBody AdmissionRequests.Exempt r,
+                                                       @AuthenticationPrincipal Jwt jwt) {
+        return detail(applications.exemptFromTest(id, Sessions.school(jwt), r.kind(), r.reason(), Sessions.actor(jwt)));
     }
 
     @PostMapping("/applications/{id}/withdraw")
@@ -223,6 +245,16 @@ public class AdmissionController {
     public List<AdmissionResponses.Candidate> absent(@PathVariable UUID id, @PathVariable UUID applicationId, @AuthenticationPrincipal Jwt jwt) {
         tests.markAbsent(id, Sessions.school(jwt), applicationId, Sessions.actor(jwt));
         return candidates(id, jwt);
+    }
+
+    /** Moves the candidate to another scheduled paper: a new date, a resit (School Admin) or reopening after absence (School Admin). */
+    @PostMapping("/papers/{id}/candidates/{applicationId}/reschedule")
+    @PreAuthorize(MANAGE)
+    public AdmissionResponses.ApplicationDetail reschedule(@PathVariable UUID id, @PathVariable UUID applicationId,
+                                                           @Valid @RequestBody AdmissionRequests.Reschedule r, @AuthenticationPrincipal Jwt jwt) {
+        UUID school = Sessions.school(jwt);
+        tests.reschedule(id, school, applicationId, r.paperId(), r.reason(), Sessions.actor(jwt));
+        return detail(applications.get(applicationId, school));
     }
 
     @PutMapping("/papers/{id}/candidates/{applicationId}/score")

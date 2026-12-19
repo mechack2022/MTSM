@@ -1,0 +1,47 @@
+package com.school.attendance.attendance.repository;
+
+import com.school.attendance.attendance.entity.StudentMark;
+import com.school.attendance.student.entity.Student;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+public interface StudentMarkRepository extends JpaRepository<StudentMark, UUID> {
+
+    List<StudentMark> findByRegisterId(UUID registerId);
+
+    List<StudentMark> findByStudentIdAndDateBetweenOrderByDateDesc(UUID studentId, LocalDate from, LocalDate to);
+
+    /** Rows of [date, status, count] for the school's figures by day. */
+    @Query("SELECT m.date, m.status, COUNT(m) FROM StudentMark m WHERE m.schoolId = :schoolId AND m.classArmId IN :armIds AND m.date BETWEEN :from AND :to GROUP BY m.date, m.status")
+    List<Object[]> countByDay(@Param("schoolId") UUID schoolId, @Param("armIds") List<UUID> armIds, @Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    /** Rows of [classArmId, status, count]. */
+    @Query("SELECT m.classArmId, m.status, COUNT(m) FROM StudentMark m WHERE m.schoolId = :schoolId AND m.classArmId IN :armIds AND m.date BETWEEN :from AND :to GROUP BY m.classArmId, m.status")
+    List<Object[]> countByArm(@Param("schoolId") UUID schoolId, @Param("armIds") List<UUID> armIds, @Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    /** Rows of [studentId, status, count] for one arm's students (marks in any arm, e.g. after a move). */
+    @Query("SELECT m.studentId, m.status, COUNT(m) FROM StudentMark m WHERE m.schoolId = :schoolId AND m.studentId IN :ids AND m.date BETWEEN :from AND :to GROUP BY m.studentId, m.status")
+    List<Object[]> countByStudent(@Param("schoolId") UUID schoolId, @Param("ids") List<UUID> studentIds,
+                                  @Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    /** Rows of [studentId, status, count] for marks taken in these arms, for the "most absent" list. */
+    @Query("SELECT m.studentId, m.status, COUNT(m) FROM StudentMark m WHERE m.schoolId = :schoolId AND m.classArmId IN :armIds AND m.date BETWEEN :from AND :to GROUP BY m.studentId, m.status")
+    List<Object[]> countByStudentInArms(@Param("schoolId") UUID schoolId, @Param("armIds") List<UUID> armIds, @Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    /** Students currently in the arm: the register's rows. */
+    @Query("SELECT s FROM Student s WHERE s.classArmId = :armId AND s.status = 'ACTIVE' AND s.deletedAt IS NULL ORDER BY LOWER(s.lastName), LOWER(s.firstName)")
+    List<Student> activeStudentsOfArm(@Param("armId") UUID armId);
+
+    @Query("SELECT s.classArmId, COUNT(s) FROM Student s WHERE s.schoolId = :schoolId AND s.status = 'ACTIVE' AND s.deletedAt IS NULL AND s.classArmId IS NOT NULL GROUP BY s.classArmId")
+    List<Object[]> activeCountsByArm(@Param("schoolId") UUID schoolId);
+
+    /** Rows of [email, first name] of the student's linked guardians. */
+    @Query("SELECT u.email, u.firstName FROM StudentGuardian g, User u WHERE g.guardianUserId = u.id AND g.studentId = :studentId " +
+           "AND g.unlinkedAt IS NULL AND u.email IS NOT NULL")
+    List<Object[]> guardianContacts(@Param("studentId") UUID studentId);
+}

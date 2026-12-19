@@ -181,7 +181,7 @@ export default function ReassignStaffModal({ isOpen, onClose, staff, onReassign 
                   <option value="Vice Principal (Academic)">Vice Principal (Academic)</option>
                   <option value="Campus Director">Campus Director / Executive Head</option>
                   <option value="Academic Quality Advisor">Academic Quality Advisor</option>
-                  <option value="Vice Principal (Student Affairs)">Vice Principal (Student Affairs)</option>
+                  <option value="Vice Principal (Student Affairs)">Vice Principal (Learner Affairs)</option>
                 </select>
                 <svg className="w-5 h-5 absolute right-3 top-3 text-gray-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />

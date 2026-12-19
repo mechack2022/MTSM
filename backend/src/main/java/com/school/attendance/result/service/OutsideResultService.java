@@ -58,6 +58,7 @@ public class OutsideResultService {
     private final AcademicSessionRepository sessions;
     private final AcademicTermRepository terms;
     private final AttendanceEvents events;
+    private final com.school.attendance.storage.service.StorageService storage;
 
     // ------------------------------------------------------------------ one learner
 
@@ -314,7 +315,11 @@ public class OutsideResultService {
         r.setSchoolName(clip(blank(req.schoolName()), 200));
         r.setClassName(clip(blank(req.className()), 60));
         r.setRemarks(clip(blank(req.remarks()), 600));
-        r.setAttachmentKey(blank(req.attachmentKey()));
+        String scan = blank(req.attachmentKey());
+        if (scan != null && !scan.equals(r.getAttachmentKey())) {
+            storage.requireOwnedObject(scan, v.tenantId(), v.schoolId(), com.school.attendance.storage.service.ImageCategory.RESULT_SCAN);
+        }
+        r.setAttachmentKey(scan);
         r.setLines(lines);
     }
 

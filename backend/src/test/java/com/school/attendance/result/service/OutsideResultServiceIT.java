@@ -80,6 +80,7 @@ class OutsideResultServiceIT {
     @MockBean AttendanceEvents events;
     @Autowired ResultService results;
     @Autowired OutsideResultService outside;
+    @MockBean com.school.attendance.storage.service.StorageService storage;
     @Autowired ScoreService service;
     @Autowired TeachingAssignmentService teaching;
     @Autowired SubjectService subjects;

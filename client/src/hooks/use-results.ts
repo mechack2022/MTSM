@@ -40,3 +40,61 @@ export function useResultAction() {
     onError: fail,
   })
 }
+
+// ---------------------------------------------------------------------------- report cards
+
+export interface LearnerDelivery {
+  studentId: string
+  name: string
+  admissionNumber: string | null
+  guardianName: string | null
+  guardianEmail: string | null
+  lastStatus: 'SENT' | 'FAILED' | null
+  lastSentAt: string | null
+  lastSentTo: string | null
+  lastError: string | null
+}
+export interface Deliveries { published: boolean; canEmail: boolean; learners: LearnerDelivery[] }
+export interface EmailResult { sent: number; failed: number; noEmail: string[]; failures: string[]; deliveries: Deliveries }
+
+const cardsBase = (t: string, a: string) => `/report-cards/terms/${t}/arms/${a}`
+
+/** Opens (or downloads) a report card PDF. The tab is opened first so pop-up blockers allow it. */
+export async function openReportPdf(termId: string, armId: string, studentId?: string, download = false) {
+  const win = download ? null : window.open('', '_blank')
+  if (win) win.document.write('<p style="font-family:sans-serif;padding:24px;color:#475569">Making the report card…</p>')
+  try {
+    const res = await api.get<Blob>(`${cardsBase(termId, armId)}/pdf`, { params: { ...(studentId ? { studentId } : {}), download }, responseType: 'blob', timeout: 180_000 } as any)
+    const url = URL.createObjectURL(res.data as Blob)
+    if (download) {
+      const a = document.createElement('a')
+      a.href = url
+      a.download = studentId ? 'report-card.pdf' : 'report-cards.pdf'
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(url), 10_000)
+    } else if (win) {
+      win.location.href = url
+    }
+  } catch (e: any) {
+    win?.close()
+    toast.error(e?.message && !/^Request failed|^An error occurred/i.test(e.message) ? e.message : 'The report card could not be made. Check that the class has learners and subjects.')
+  }
+}
+
+export function useReportDeliveries(termId: string, armId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['report-cards', termId, armId],
+    queryFn: async () => (await api.get<Deliveries>(`${cardsBase(termId, armId)}/deliveries`)).data!,
+    enabled,
+  })
+}
+
+export function useEmailReportCards() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (a: { termId: string; armId: string; studentIds?: string[] }) =>
+      (await api.post<EmailResult>(`${cardsBase(a.termId, a.armId)}/email`, { studentIds: a.studentIds ?? [] }, { timeout: 600_000 })).data!,
+    onSuccess: (r, a) => qc.setQueryData(['report-cards', a.termId, a.armId], r.deliveries),
+    onError: fail,
+  })
+}

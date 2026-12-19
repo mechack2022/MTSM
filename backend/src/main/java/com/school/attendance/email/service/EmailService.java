@@ -53,6 +53,26 @@ public class EmailService {
     }
 
     /**
+     * Send a text email with one attachment, now (not in the background), so the caller can
+     * record whether it went. Throws if it could not be sent.
+     */
+    public void sendWithAttachment(String to, String subject, String body, String fileName, byte[] bytes, String contentType) {
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+            helper.setFrom(fromEmail);
+            helper.setTo(to);
+            helper.setSubject(subject);
+            helper.setText(body, false);
+            helper.addAttachment(fileName, new org.springframework.core.io.ByteArrayResource(bytes), contentType);
+            mailSender.send(message);
+            log.info("Sent email with attachment to: {}", to);
+        } catch (MessagingException | org.springframework.mail.MailException e) {
+            throw new RuntimeException("Failed to send email: " + e.getMessage(), e);
+        }
+    }
+
+    /**
      * Send an HTML email
      */
     @Async

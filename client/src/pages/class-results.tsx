@@ -18,12 +18,12 @@ import toast from 'react-hot-toast'
 import { AdmissionsShell, Card, Dialog, EmptyState, Stat, Tabs, btn, inputCls, labelCls } from '@/components/admissions/ui'
 import { ConfirmDialog, Icon } from '@/components/subjects/ui'
 import { TablePager, usePagination } from '@/components/table/TablePager'
-import { useClassResult, useResultAction } from '@/hooks/use-results'
+import { openReportPdf, useClassResult, useEmailReportCards, useReportDeliveries, useResultAction, type EmailResult } from '@/hooks/use-results'
 import { errorText } from '@/lib/admissions/meta'
 import { SHEET_STATUS, sheetPath } from '@/lib/score/types'
 import { REMARK_STARTERS, fmt, type ClassResult, type LearnerResult, type RemarkRow } from '@/lib/result/types'
 
-type Tab = 'broadsheet' | 'remarks'
+type Tab = 'broadsheet' | 'remarks' | 'cards'
 
 export default function ClassResultsPage() {
   const { armId = '' } = useParams()
@@ -89,8 +89,11 @@ export default function ClassResultsPage() {
               <Tabs<Tab> value={tab} onChange={(t) => go({ tab: t === 'broadsheet' ? null : t })} tabs={[
                 { id: 'broadsheet', label: 'Broadsheet', icon: 'table_view' },
                 { id: 'remarks', label: 'Remarks', icon: 'rate_review', count: r.learners.length - r.readiness.classTeacherRemarks || undefined },
+                { id: 'cards', label: 'Report cards', icon: 'picture_as_pdf' },
               ]} />
-              {tab === 'broadsheet' ? <Broadsheet r={r} onOpen={(id) => go({ learner: id })} /> : <RemarksTab r={r} onOpen={(id) => go({ learner: id })} />}
+              {tab === 'broadsheet' ? <Broadsheet r={r} onOpen={(id) => go({ learner: id })} />
+                : tab === 'remarks' ? <RemarksTab r={r} onOpen={(id) => go({ learner: id })} />
+                : <ReportCardsTab r={r} />}
             </>
           )}
         </div>
@@ -397,6 +400,9 @@ function LearnerView({ r, l, onBack, onGo }: { r: ClassResult; l: LearnerResult;
       <div className="flex items-center gap-2">
         <button type="button" className={btn.ghost} onClick={onBack}><Icon name="arrow_back" className="text-[18px]" /> Back to class</button>
         <span className="flex-1" />
+        <button type="button" className={btn.ghost} onClick={() => openReportPdf(r.term.id, r.armId, l.studentId)} disabled={r.subjects.length === 0}>
+          <Icon name="picture_as_pdf" className="text-[18px]" /> {r.published ? 'Report card' : 'Preview report card'}
+        </button>
         <button type="button" className={btn.ghost} disabled={!prev} onClick={() => prev && onGo(prev.studentId)}><Icon name="chevron_left" className="text-[18px]" /> Previous</button>
         <span className="text-xs text-slate-500">{i + 1} of {r.learners.length}</span>
         <button type="button" className={btn.ghost} disabled={!next} onClick={() => next && onGo(next.studentId)}>Next <Icon name="chevron_right" className="text-[18px]" /></button>
@@ -568,5 +574,110 @@ function UnpublishDialog({ r, busy, onClose, onSend }: { r: ClassResult; busy: b
         placeholder="e.g. A Mathematics exam score was entered wrongly." />
       <p className="mt-1 text-xs text-slate-500">Scores and remarks can be changed again. The reason is kept in the audit log. Publish again when the correction is made.</p>
     </Dialog>
+  )
+}
+
+// ---------------------------------------------------------------------------- report cards
+
+function ReportCardsTab({ r }: { r: ClassResult }) {
+  const d = useReportDeliveries(r.term.id, r.armId, r.supervisor)
+  const send = useEmailReportCards()
+  const [confirm, setConfirm] = useState<{ ids?: string[]; label: string } | null>(null)
+  const [last, setLast] = useState<EmailResult | null>(null)
+  const rows = d.data?.learners ?? []
+  const pager = usePagination(rows, { pageSize: 20 })
+  const empty = r.learners.length === 0 || r.subjects.length === 0
+  const withEmail = rows.filter((x) => x.guardianEmail).length
+  const notSent = rows.filter((x) => x.guardianEmail && x.lastStatus !== 'SENT')
+  const doSend = (ids?: string[]) => send.mutate({ termId: r.term.id, armId: r.armId, studentIds: ids }, {
+    onSuccess: (res) => {
+      setLast(res); setConfirm(null)
+      if (res.failed) toast.error(`${res.sent} sent, ${res.failed} failed`)
+      else toast.success(`${res.sent} report card${res.sent === 1 ? '' : 's'} sent`)
+    },
+  })
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Card className="p-5 flex flex-wrap items-center gap-4">
+        <div className="flex-1 min-w-[260px]">
+          <p className="text-sm font-semibold text-slate-900">{r.published ? 'Report cards are ready' : 'Preview only: results not published yet'}</p>
+          <p className="text-xs text-slate-600 mt-0.5">
+            {r.published
+              ? 'One A4 page per learner: scores, grades, attendance, ratings and both remarks. Print the class, or email each card to the guardian.'
+              : 'You can look at the cards now; they are marked "PREVIEW - NOT PUBLISHED". Once the Head Teacher or Principal publishes the results, cards can be printed for real and emailed.'}
+          </p>
+        </div>
+        <button type="button" className={btn.secondary + ' flex items-center gap-2'} disabled={empty} onClick={() => openReportPdf(r.term.id, r.armId)}>
+          <Icon name="visibility" className="text-[18px]" /> View the class
+        </button>
+        <button type="button" className={btn.primary} disabled={empty} onClick={() => openReportPdf(r.term.id, r.armId, undefined, true)}>
+          <Icon name="download" className="text-[18px]" /> Download all ({r.learners.length})
+        </button>
+      </Card>
+
+      {r.supervisor && (
+        <Card className="overflow-hidden">
+          <div className="p-4 border-b border-slate-100 flex flex-wrap items-center gap-3">
+            <div className="flex-1 min-w-[240px]">
+              <p className="text-sm font-semibold text-slate-900">Email to guardians</p>
+              <p className="text-xs text-slate-600">Each card goes to the learner's primary guardian as a PDF ({withEmail} of {rows.length} have an email).</p>
+            </div>
+            {d.data?.canEmail && (
+              <>
+                {notSent.length > 0 && notSent.length < withEmail && (
+                  <button type="button" className={btn.secondary} disabled={send.isPending} onClick={() => setConfirm({ ids: notSent.map((x) => x.studentId), label: `the ${notSent.length} not sent yet` })}>
+                    Send to the {notSent.length} not sent
+                  </button>
+                )}
+                <button type="button" className={btn.primary} disabled={send.isPending || withEmail === 0} onClick={() => setConfirm({ label: `all ${withEmail} guardians` })}>
+                  <Icon name="send" className="text-[18px]" /> {send.isPending ? 'Sending…' : 'Email all'}
+                </button>
+              </>
+            )}
+          </div>
+          {last && last.noEmail.length > 0 && (
+            <p className="px-5 py-2 text-xs text-amber-800 bg-amber-50 border-b border-amber-100">No guardian email for: {last.noEmail.join(', ')}. Add one on the learner's profile, or print their card.</p>
+          )}
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-[11px] font-bold uppercase tracking-wide text-slate-500 bg-slate-50 border-b border-slate-100">
+                  <th className="px-5 py-2.5">Learner</th><th className="px-3 py-2.5">Guardian</th><th className="px-3 py-2.5">Emailed</th><th className="px-5 py-2.5" />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {pager.pageRows.map((x) => (
+                  <tr key={x.studentId}>
+                    <td className="px-5 py-2"><p className="font-semibold text-slate-900">{x.name}</p><p className="text-xs text-slate-500">{x.admissionNumber}</p></td>
+                    <td className="px-3 py-2">{x.guardianEmail ? <><p className="text-slate-800">{x.guardianName}</p><p className="text-xs text-slate-500">{x.guardianEmail}</p></> : <span className="text-xs text-amber-700">No email on record</span>}</td>
+                    <td className="px-3 py-2">
+                      {x.lastStatus === 'SENT' ? <span className="text-xs text-teal-700 font-semibold flex items-center gap-1"><Icon name="check_circle" className="text-[15px]" /> Sent {new Date(x.lastSentAt!).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</span>
+                        : x.lastStatus === 'FAILED' ? <span className="text-xs text-red-700 font-semibold" title={x.lastError ?? undefined}>Failed, {new Date(x.lastSentAt!).toLocaleDateString('en-GB', { dateStyle: 'medium' })}</span>
+                        : <span className="text-xs text-slate-400">Not sent</span>}
+                    </td>
+                    <td className="px-5 py-2 text-right whitespace-nowrap">
+                      <button type="button" className={btn.ghost + ' inline-flex'} onClick={() => openReportPdf(r.term.id, r.armId, x.studentId)}><Icon name="picture_as_pdf" className="text-[16px]" /> View</button>
+                      {d.data?.canEmail && x.guardianEmail && (
+                        <button type="button" className={btn.ghost + ' inline-flex'} disabled={send.isPending} onClick={() => setConfirm({ ids: [x.studentId], label: `${x.guardianName ?? 'the guardian'} (${x.guardianEmail})` })}>
+                          <Icon name="send" className="text-[16px]" /> {x.lastStatus === 'SENT' ? 'Resend' : 'Send'}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <TablePager pager={pager} noun="learners" />
+        </Card>
+      )}
+
+      {confirm && (
+        <ConfirmDialog title="Email report cards?" confirm="Send" busy={send.isPending}
+          body={<p>Send {r.term.name} report cards to {confirm.label}? Each guardian gets their learner's card as a PDF attachment.</p>}
+          onClose={() => setConfirm(null)} onConfirm={() => doSend(confirm.ids)} />
+      )}
+    </div>
   )
 }

@@ -97,6 +97,18 @@ public class StorageService {
         return new StoredFileResponse(key, presignedUrl(key), type.mime, bytes.length);
     }
 
+    /** The bytes of a stored object, or null if it is missing, too large or storage is down (never throws). */
+    public byte[] readOrNull(String key, long maxBytes) {
+        if (key == null || key.isBlank() || key.contains("..")) return null;
+        try (var in = minio.getObject(io.minio.GetObjectArgs.builder().bucket(props.getBucket()).object(key).build())) {
+            byte[] bytes = in.readNBytes((int) Math.min(Integer.MAX_VALUE, maxBytes + 1));
+            return bytes.length > maxBytes ? null : bytes;
+        } catch (Exception e) {
+            log.warn("Could not read {}: {}", key, e.getMessage());
+            return null;
+        }
+    }
+
     /** Short-lived GET link for displaying a stored object. */
     public String presignedUrl(String key) {
         if (key == null || key.isBlank()) return null;

@@ -7,7 +7,7 @@ import { useReferenceData, type ReferenceData } from '@/hooks/use-locations'
 import { useCodeSetBundle } from '@/hooks/use-application-code-sets'
 import type { Student } from '@/types/student'
 import type { SchoolSection } from '@/types/class-arm'
-import { Sidebar } from '@/components/layout/Sidebar'
+import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
 import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -232,7 +232,7 @@ export default function StudentDirectoryPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Shared Sidebar Component */}
-      <Sidebar />
+      <UnifiedSidebar />
 
       {/* Main Content */}
       <div className="pl-72">

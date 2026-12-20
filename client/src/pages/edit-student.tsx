@@ -11,7 +11,7 @@
 import { useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { Sidebar } from '@/components/layout/Sidebar'
+import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
 import { CodeSetCheckboxGroup, CodeSetLabel, CodeSetSelect } from '@/components/code-sets/CodeSetField'
 import { fieldCls, labelCls } from '@/components/students/StudentModals'
 import { useStudent, useUpdateStudent } from '@/hooks/use-students'
@@ -103,7 +103,7 @@ export default function EditStudentPage() {
   if (student.status === 'ARCHIVED') {
     return (
       <div className="min-h-screen bg-gray-50">
-        <Sidebar />
+        <UnifiedSidebar />
         <div className="pl-72 p-10">
           <div className="bg-white rounded-xl shadow-sm p-8 text-center space-y-3">
             <p className="text-gray-900 font-semibold">{formatPersonName(student.fullName)} is archived. Restore the learner before editing.</p>
@@ -225,7 +225,7 @@ function EditForm({ student }: { student: Student }) {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <Sidebar />
+      <UnifiedSidebar />
       <div className="pl-72 pt-16">
         <PageHeader />
         <main className="px-8 py-6">

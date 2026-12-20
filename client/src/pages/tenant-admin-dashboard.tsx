@@ -8,7 +8,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/store'
 import { useTenantDashboard } from '@/hooks'
 import AddSchoolModal from '@/components/modals/AddSchoolModal'
-import { TenantAdminSidebar } from '@/components/layout/TenantAdminSidebar'
+import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
 import toast from 'react-hot-toast'
 import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
@@ -43,7 +43,7 @@ export default function TenantAdminDashboardPage() {
 
   return (
     <div className="min-h-screen bg-white">
-      <TenantAdminSidebar />
+      <UnifiedSidebar />
       <div className="pl-72">
         {/* Header */}
         <PageHeader />

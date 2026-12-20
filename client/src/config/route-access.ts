@@ -48,8 +48,6 @@ const ADMISSIONS: AccessScope[] = ['ASSIGNED_SCHOOLS', 'LEADERSHIP', 'REGISTRY']
 const ALL_STAFF: AccessScope[] = ['ASSIGNED_SCHOOLS', 'LEADERSHIP', 'TEACHING', 'REGISTRY', 'OWN']
 const OWN_PROFILE: AccessScope[] = ['LEADERSHIP', 'TEACHING', 'REGISTRY', 'OWN']
 const FAMILY: AccessScope[] = ['FAMILY']
-/** Pilot-era pages (schools, attendance, learners, classes, reports) */
-const LEGACY: AccessScope[] = ['SYSTEM', 'TENANT', 'ASSIGNED_SCHOOLS']
 
 type Rule = [pattern: string, allowed: AccessScope[] | typeof ANYONE]
 
@@ -61,10 +59,6 @@ const RULES: Rule[] = [
   ['/tenants', SYSTEM],
   ['/create-tenant', SYSTEM],
   ['/update-tenant/:id', SYSTEM],
-  ['/provision-new-tenant', SYSTEM],
-  ['/tenant-deployed/:tenantId', SYSTEM],
-  ['/tenant-observer/:tenantId', SYSTEM],
-  ['/tenant-gazette/:tenantId', SYSTEM],
 
   // Tenant admin
   ['/tenant-admin/*', TENANT],
@@ -72,15 +66,11 @@ const RULES: Rule[] = [
 
   // School admin and school leaders
   ['/school-overview', ['LEADERSHIP']],
-  ['/head-teacher-dashboard', ['LEADERSHIP']],
-  ['/composite-campus-dashboard', ADMIN],
   ['/staff-directory', ADMIN_LEADERS],
   ['/edit-staff/:staffId', ADMIN_LEADERS],
   ['/add-staff', ADMIN],
-  ['/add-staff-success', ADMIN],
   ['/staff-onboarding', ADMIN],
   ['/staff-onboarding/success', ADMIN],
-  ['/employment-assignments', ADMIN_LEADERS],
   ['/teaching-assignments', ADMIN_LEADERS],
   ['/classes-management', ADMIN_LEADERS],
   ['/class-streams/:classId', ADMIN_LEADERS],
@@ -135,13 +125,6 @@ const RULES: Rule[] = [
   // Parents and guardians
   ['/family', FAMILY],
   ['/family/*', FAMILY],
-
-  // Pilot-era pages
-  ['/schools', LEGACY],
-  ['/attendance', LEGACY],
-  ['/learners', LEGACY],
-  ['/classes', LEGACY],
-  ['/reports', LEGACY],
 ]
 
 /**

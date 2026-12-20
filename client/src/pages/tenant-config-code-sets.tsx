@@ -11,7 +11,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { TenantAdminSidebar } from '@/components/layout/TenantAdminSidebar'
+import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
 import { InheritancePanel } from '@/components/config-inheritance/ConfigInheritance'
 import { CodeSetsManager } from '@/components/code-sets/CodeSetsManager'
 import { useApplicationCodeSets } from '@/hooks/use-application-code-sets'
@@ -367,7 +367,7 @@ export default function TenantConfigCodeSetsPage() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <TenantAdminSidebar />
+      <UnifiedSidebar />
       <div className="pl-72 pt-16">
         <PageHeader />
         <main className="relative min-h-screen px-8 py-8 w-full">

@@ -118,6 +118,10 @@ export const SIDEBAR_MENU: MenuItem[] = [
     ],
   },
 
+  // ========== PLATFORM ADMIN ==========
+  { id: 'platform-tenants', label: 'Tenants', icon: 'schools', symbol: 'domain', path: '/tenants', accessScopes: ['SYSTEM'] },
+  { id: 'platform-create-tenant', label: 'Create Tenant', icon: 'userAdd', symbol: 'add_business', path: '/create-tenant', accessScopes: ['SYSTEM'] },
+
   // ========== TEACHERS ==========
   // One menu for every teacher. "My Class" is filled in by the sidebar from the
   // class arms the teacher leads, and is hidden when they lead none.
@@ -317,14 +321,6 @@ export const SIDEBAR_MENU: MenuItem[] = [
     ],
   },
 
-  // ========== STUDENT DIRECTORY (Tenant Admin) ==========
-  {
-    id: 'student-directory-tenant',
-    label: 'Learner Directory',
-    icon: 'students',
-    path: '/tenant-admin/student-directory',
-    accessScopes: ['TENANT'],
-  },
 
   // ========== ADMISSIONS (school: applicants before they become students) ==========
   {
@@ -354,9 +350,9 @@ export const SIDEBAR_MENU: MenuItem[] = [
   // ========== TENANT SETTINGS (Tenant Admin only) ==========
   {
     id: 'tenant-settings',
-    label: 'Tenant Settings',
+    label: 'Settings',
     icon: 'settings',
-    collapsible: true,
+    heading: true, // always open: code sets, calendar, subjects... must be in plain sight
     accessScopes: ['TENANT'],
     children: [
       {
@@ -433,32 +429,8 @@ export const SIDEBAR_MENU: MenuItem[] = [
     ],
   },
 
-  // ========== DAILY ATTENDANCE ==========
-  {
-    id: 'daily-attendance',
-    label: 'Daily Attendance',
-    icon: 'attendance',
-    path: '/daily-attendance',
-    accessScopes: ['ASSIGNED_SCHOOLS'],
-  },
 
-  // ========== BILLING & PLAN QUOTA (Tenant Admin) ==========
-  {
-    id: 'billing',
-    label: 'Billing & Plan Quota',
-    icon: 'billing',
-    path: '/tenant-admin/billing',
-    accessScopes: ['TENANT'],
-  },
 
-  // ========== AUDIT LOGS ==========
-  {
-    id: 'audit-logs-school',
-    label: 'Audit Logs',
-    icon: 'auditLogs',
-    path: '/audit-logs',
-    accessScopes: ['ASSIGNED_SCHOOLS'],
-  },
   {
     id: 'audit-logs-tenant',
     label: 'Audit Logs',

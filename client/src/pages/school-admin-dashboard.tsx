@@ -7,7 +7,7 @@
 
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { PageHeader, Sidebar } from '@/components/layout'
+import { PageHeader, UnifiedSidebar } from '@/components/layout'
 import { useCurrentSchool } from '@/hooks/use-schools'
 import { EducationalTier } from '@/types/school'
 import { useAppStore } from '@/store'
@@ -125,7 +125,7 @@ export default function SchoolAdminDashboard() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <Sidebar />
+      <UnifiedSidebar />
 
       {/* Main Content */}
       <div className="pl-72">

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useApplication } from '@/hooks/use-admissions'
 import toast from 'react-hot-toast'
-import { Sidebar } from '@/components/layout/Sidebar'
+import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
 import { useCurrentSchool } from '@/hooks/use-schools'
 import { useAuth } from '@/store'
 import { CodeSetCheckboxGroup, CodeSetRadioGroup, CodeSetSelect } from '@/components/code-sets/CodeSetField'
@@ -309,7 +309,7 @@ export default function EnrollStudentPage() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <Sidebar />
+      <UnifiedSidebar />
 
       <div className="pl-72 pt-16">
         <PageHeader />

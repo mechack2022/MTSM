@@ -35,11 +35,6 @@ import DashboardPage from '@/pages/dashboard'
 import TenantsPage from '@/pages/tenants'
 import CreateTenantPage from '@/pages/create-tenant'
 import UpdateTenantPage from '@/pages/update-tenant'
-import ProvisionNewTenantPage from '@/pages/provision-new-tenant'
-import TenantDeployedPage from '@/pages/tenant-deployed'
-import TenantObserverPage from '@/pages/tenant-observer'
-import TenantGazettePage from '@/pages/tenant-gazette'
-import TrusteeFirstLoginPage from '@/pages/trustee-first-login'
 import TenantAdminDashboardPage from '@/pages/tenant-admin-dashboard'
 import MySchoolsCampusesPage from '@/pages/my-schools-campuses'
 import UpdateSchoolPage from '@/pages/update-school'
@@ -48,19 +43,11 @@ import AuditLogsPage from '@/pages/audit-logs'
 import GeneralSettingsPage from '@/pages/general-settings'
 import CampusArchitecturePage from '@/pages/campus-architecture'
 import PrincipalsRegistrarsPage from '@/pages/principals-registrars'
-import SchoolsPage from '@/pages/schools'
-import AttendancePage from '@/pages/attendance'
-import LearnersPage from '@/pages/learners'
-import ClassesPage from '@/pages/classes'
-import ReportsPage from '@/pages/reports'
 import StaffOnboardingPage from '@/pages/staff-onboarding'
 import StaffOnboardingSuccessPage from '@/pages/staff-onboarding-success'
-import CompositeCampusDashboard from '@/pages/composite-campus-dashboard'
-import HeadTeacherDashboard from '@/pages/head-teacher-dashboard'
 import SchoolAdminStaffDirectoryPage from '@/pages/school-admin-staff-directory'
 import AddStaffPage from '@/pages/add-staff'
 import EditStaffPage from '@/pages/edit-staff'
-import AddStaffSuccessPage from '@/pages/add-staff-success'
 import TeachingAssignmentsPage from '@/pages/teaching-assignments'
 import TenantConfigAssessmentPage from '@/pages/tenant-config-assessment'
 import SchoolAssessmentPage from '@/pages/school-assessment'
@@ -274,7 +261,6 @@ function AppRoutes() {
       <Route path="/signup" element={<SignupPage />} />
       <Route path="/verify-email" element={<VerifyEmailPage />} />
       <Route path="/resend-verification" element={<ResendVerificationPage />} />
-      <Route path="/trustee-first-login" element={<TrusteeFirstLoginPage />} />
 
       {/* Protected Routes */}
       <Route
@@ -306,38 +292,6 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <UpdateTenantPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/provision-new-tenant"
-        element={
-          <ProtectedRoute>
-            <ProvisionNewTenantPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/tenant-deployed/:tenantId"
-        element={
-          <ProtectedRoute>
-            <TenantDeployedPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/tenant-observer/:tenantId"
-        element={
-          <ProtectedRoute>
-            <TenantObserverPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/tenant-gazette/:tenantId"
-        element={
-          <ProtectedRoute>
-            <TenantGazettePage />
           </ProtectedRoute>
         }
       />
@@ -620,54 +574,6 @@ function AppRoutes() {
         }
       />
       <Route
-        path="/schools"
-        element={
-          <ProtectedRoute>
-            <SchoolsPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/attendance"
-        element={
-          <ProtectedRoute>
-            <AttendancePage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/learners"
-        element={
-          <ProtectedRoute>
-            <LearnersPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/classes"
-        element={
-          <ProtectedRoute>
-            <ClassesPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/reports"
-        element={
-          <ProtectedRoute>
-            <ReportsPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/composite-campus-dashboard"
-        element={
-          <ProtectedRoute>
-            <CompositeCampusDashboard />
-          </ProtectedRoute>
-        }
-      />
-      <Route
         path="/staff-onboarding"
         element={
           <ProtectedRoute>
@@ -707,15 +613,6 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       />
-      <Route
-        path="/add-staff-success"
-        element={
-          <ProtectedRoute>
-            <AddStaffSuccessPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route path="/employment-assignments" element={<Navigate to="/teaching-assignments" replace />} />
       <Route
         path="/teaching-assignments"
         element={
@@ -975,14 +872,6 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <ImportExportPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/head-teacher-dashboard"
-        element={
-          <ProtectedRoute>
-            <HeadTeacherDashboard />
           </ProtectedRoute>
         }
       />

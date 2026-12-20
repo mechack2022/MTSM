@@ -13,6 +13,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
 import { TablePager, usePagination } from '@/components/table/TablePager'
 import { formatOrgName } from '@/lib/format-name'
+import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
 interface School {
   id: string
   name: string
@@ -102,130 +103,11 @@ export default function MySchoolsCampusesPage() {
     return matchesSearch && matchesFilter
   })
 
-  const totalEnrolled = schools.reduce((sum, school) => sum + school.enrolled, 0)
-  const totalCapacity = schools.reduce((sum, school) => sum + school.capacity, 0)
-  const utilizationPercent = (totalEnrolled / totalCapacity) * 100
 
   const pager = usePagination(filteredSchools, { pageSize: 10, resetOn: [searchTerm, filterStatus] })
   return (
     <div className="min-h-screen bg-white">
-      {/* Sidebar */}
-      <aside className="fixed left-0 top-0 h-full w-72 bg-white shadow-sm z-50 flex flex-col justify-between">
-        <div className="flex flex-col">
-          {/* Logo & Tenant Info */}
-          <div className="h-16 px-6 flex items-center gap-2 bg-gray-50">
-            <div className="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center text-white shadow-sm">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-              </svg>
-            </div>
-            <div className="flex flex-col">
-              <span className="text-sm font-semibold text-blue-600 tracking-tight leading-tight">EduManage</span>
-              <span className="text-[9px] uppercase text-green-600 tracking-widest font-bold">Nigeria • GovCloud</span>
-            </div>
-          </div>
-
-          {/* Tenant Badge */}
-          <div className="px-4 pt-4">
-            <div className="p-2 rounded-xl bg-gray-100 flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-gray-200 flex items-center justify-center text-blue-600">
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                </svg>
-              </div>
-              <div className="flex flex-col overflow-hidden">
-                <span className="text-xs font-semibold text-gray-900 truncate">{dashboard?.tenantCode || 'N/A'}</span>
-                <span className="text-[11px] text-gray-600 truncate">{formatOrgName(dashboard?.tenantName) || 'Loading...'}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Navigation */}
-          <nav className="flex flex-col gap-1 px-4 mt-4">
-            <a
-              href="#"
-              onClick={() => navigate('/tenant-admin/dashboard')}
-              className="flex items-center gap-3 px-4 py-2 rounded-xl text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition-all text-sm font-medium"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 5a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 16a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1H5a1 1 0 01-1-1v-3zM14 16a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1h-4a1 1 0 01-1-1v-3z" />
-              </svg>
-              <span>Dashboard</span>
-            </a>
-            <a
-              href="#"
-              className="flex items-center gap-3 px-4 py-2 rounded-xl bg-blue-600 text-white font-semibold shadow-sm text-sm"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-              </svg>
-              <span>My Schools / Campuses</span>
-            </a>
-            <button
-              onClick={() => navigate('/tenant-admin/staff-appointees')}
-              className="flex items-center gap-3 px-4 py-2 rounded-xl text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition-all text-sm font-medium w-full text-left"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2" />
-              </svg>
-              <span>Staff & Appointees</span>
-            </button>
-            <a href="#" className="flex items-center gap-3 px-4 py-2 rounded-xl text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition-all text-sm font-medium">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-              </svg>
-              <span>Learner Directory</span>
-            </a>
-            <a href="#" className="flex items-center gap-3 px-4 py-2 rounded-xl text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition-all text-sm font-medium">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-              </svg>
-              <span>Billing & Plan Quota</span>
-            </a>
-            <button
-              onClick={() => navigate('/tenant-admin/audit-logs')}
-              className="flex items-center gap-3 px-4 py-2 rounded-xl text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition-all text-sm font-medium w-full text-left"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-              <span>Audit Logs</span>
-            </button>
-            <button
-              onClick={() => navigate('/tenant-admin/settings')}
-              className="flex items-center gap-3 px-4 py-2 rounded-xl text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition-all text-sm font-medium w-full text-left"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-              </svg>
-              <span>Settings</span>
-            </button>
-          </nav>
-        </div>
-
-        {/* Bottom Plan Info */}
-        <div className="p-4">
-          <div className="p-4 rounded-xl bg-gray-50 shadow-sm flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <span className="text-[9px] uppercase text-blue-600 font-bold tracking-wider">{dashboard?.subscriptionTier || 'Standard'} Tier</span>
-              <span className="text-[9px] text-green-700 bg-green-100 px-2 py-0.5 rounded-full font-bold">{dashboard?.statistics.activeSchools || 0} Active</span>
-            </div>
-            <div className="flex flex-col">
-              <span className="text-lg font-semibold text-gray-900">
-                {dashboard?.statistics.totalCurrentStudents || 0} <span className="text-xs text-gray-600 font-normal">/ {dashboard?.studentQuota || 0}</span>
-              </span>
-              <span className="text-xs text-gray-600">Total Learner Quota</span>
-            </div>
-            <div className="w-full bg-gray-200 h-2 rounded-full overflow-hidden">
-              <div className="bg-blue-600 h-full rounded-full transition-all" style={{ width: `${dashboard?.statistics.quotaUsageRate || 0}%` }}></div>
-            </div>
-            <span className="text-xs text-gray-600">
-              Renewal: {dashboard?.subscriptionEndDate ? new Date(dashboard.subscriptionEndDate).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : 'N/A'}
-            </span>
-          </div>
-        </div>
-      </aside>
+      <UnifiedSidebar />
 
       {/* Main Content */}
       <div className="pl-72">

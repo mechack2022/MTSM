@@ -1,15 +1,13 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useAuth } from '@/store'
 import { useLogout } from '@/hooks'
 import AddCampusModal from '@/components/modals/AddCampusModal'
 import toast from 'react-hot-toast'
 import { formatOrgName } from '@/lib/format-name'
+import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
 
 export default function CampusArchitecturePage() {
-  const { user } = useAuth()
   const logout = useLogout()
-  const [sidebarOpen, setSidebarOpen] = useState(true)
   const [isAddCampusModalOpen, setIsAddCampusModalOpen] = useState(false)
 
   const handleLogout = () => {
@@ -109,16 +107,11 @@ export default function CampusArchitecturePage() {
   ]
 
   return (
-    <div className="min-h-screen flex flex-col bg-gray-50">
+    <div className="min-h-screen flex flex-col bg-gray-50 pl-72">
       {/* Top Header */}
       <header className="bg-white border-b border-gray-200 sticky top-0 z-30 shadow-sm">
         <div className="flex items-center justify-between h-16 px-6">
           <div className="flex items-center gap-4">
-            <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-2 hover:bg-gray-100 rounded-lg">
-              <svg className="w-6 h-6 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-              </svg>
-            </button>
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center">
                 <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 24 24">
@@ -159,26 +152,7 @@ export default function CampusArchitecturePage() {
       </header>
 
       <div className="flex flex-1 overflow-hidden">
-        {/* Sidebar - same as dashboard */}
-        <aside className={`${sidebarOpen ? 'w-64' : 'w-0'} bg-slate-900 text-white transition-all duration-300 overflow-hidden flex-shrink-0`}>
-          <nav className="p-4 space-y-1">
-            <div className="mb-6 p-3 bg-slate-800 rounded-lg">
-              <span className="text-xs text-gray-400">Oasis Edu. Foundation</span>
-            </div>
-            <Link to="/tenant-admin/dashboard" className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-300 hover:bg-slate-800">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-              </svg>
-              <span className="font-medium">Executive Dashboard</span>
-            </Link>
-            <Link to="/tenant-admin/campus-architecture" className="flex items-center gap-3 px-3 py-2.5 rounded-lg bg-blue-600 text-white">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-              </svg>
-              <span className="font-medium">Campus Architecture</span>
-            </Link>
-          </nav>
-        </aside>
+        <UnifiedSidebar />
 
         {/* Main Content */}
         <main className="flex-1 overflow-y-auto">

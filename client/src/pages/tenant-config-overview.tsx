@@ -10,7 +10,7 @@
 
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { TenantAdminSidebar } from '@/components/layout/TenantAdminSidebar'
+import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
 import { useSessionOptions } from '@/hooks/use-academic-calendar'
 
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -277,7 +277,7 @@ export default function TenantConfigOverviewPage() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <TenantAdminSidebar />
+      <UnifiedSidebar />
       <div className="pl-72 pt-16">
         <PageHeader />
         <main className="relative min-h-screen px-8 py-8 w-full overflow-hidden">

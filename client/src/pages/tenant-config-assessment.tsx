@@ -8,7 +8,7 @@
 
 import { useState } from 'react'
 import toast from 'react-hot-toast'
-import { TenantAdminSidebar } from '@/components/layout/TenantAdminSidebar'
+import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
 import { Card, EmptyState, btn } from '@/components/admissions/ui'
@@ -28,7 +28,7 @@ export default function TenantConfigAssessmentPage() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <TenantAdminSidebar />
+      <UnifiedSidebar />
       <div className="pl-72 pt-16">
         <PageHeader />
         <main className="px-8 py-6">

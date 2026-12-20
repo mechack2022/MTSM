@@ -9,7 +9,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth, useCurrentContext } from '@/store'
 import { useLogout } from '@/hooks/use-auth'
 import { SIDEBAR_MENU, TEACHER_CLASS_MENU, type MenuItem, type IconName } from '@/config/sidebar-menu'
-import { accessScopeOf } from '@/config/route-access'
+import { accessScopeOf, canOpen } from '@/config/route-access'
 import { useTeacherHome } from '@/hooks/use-teacher'
 import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
@@ -161,30 +161,18 @@ export function UnifiedSidebar() {
   // Track which collapsible sections are open
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({})
 
-  // Helper function to check if user has access to a menu item
+  // A menu item shows only if the user may open its page: the same rules the
+  // route guard uses (config/route-access.ts), so the menu never offers a page
+  // that would answer "no access". A heading shows only if a child does.
   const hasAccess = (item: MenuItem): boolean => {
-    // Platform admin has access to everything
-    if (user?.isPlatformAdmin) return true
-
-    // Check role-based access
     if (item.roles && item.roles.length > 0) {
-      if (!user?.roleName || !item.roles.includes(user.roleName)) {
-        return false
-      }
+      if (!user?.roleName || !item.roles.includes(user.roleName)) return false
     }
-
-    // Check access scope (use effective access scope)
     if (item.accessScopes && item.accessScopes.length > 0) {
-      if (!effectiveAccessScope || !item.accessScopes.includes(effectiveAccessScope)) {
-        return false
-      }
+      if (!effectiveAccessScope || !item.accessScopes.includes(effectiveAccessScope)) return false
     }
-
-    // Check platform admin requirement
-    if (item.requirePlatformAdmin && !user?.isPlatformAdmin) {
-      return false
-    }
-
+    if (item.requirePlatformAdmin && !user?.isPlatformAdmin) return false
+    if (item.path && !canOpen(item.path, effectiveAccessScope)) return false
     return true
   }
 
@@ -252,6 +240,7 @@ export function UnifiedSidebar() {
 
   // Determine if we're in tenant admin or school admin mode
   const isTenantAdmin = effectiveAccessScope === 'TENANT'
+  const isPlatform = effectiveAccessScope === 'SYSTEM'
 
   return (
     <aside className="fixed left-0 top-0 h-full w-72 bg-white shadow-sm z-50 flex flex-col justify-between">
@@ -267,12 +256,16 @@ export function UnifiedSidebar() {
           </div>
           <div className="flex flex-col overflow-hidden">
             <span className="text-base font-bold text-gray-900 leading-tight truncate">
-              {isTenantAdmin
+              {isPlatform
+                ? 'MTSMS'
+                : isTenantAdmin
                 ? (tenant?.name?.split(' ')[0] || 'Tenant')
                 : (selectedSchool?.name?.split(' ')[0] || 'School')}
             </span>
             <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider truncate">
-              {isTenantAdmin
+              {isPlatform
+                ? 'Platform Admin'
+                : isTenantAdmin
                 ? `Tenant Admin · ${tenant?.code || 'N/A'}`
                 : `${isTeacher ? 'Teacher' : isLeader ? (user?.roleName?.toUpperCase() === 'PRINCIPAL' ? 'Principal' : 'Head Teacher') : effectiveAccessScope === 'REGISTRY' ? 'Registrar' : isFamily ? 'Parent / Guardian' : effectiveAccessScope === 'OWN' ? 'Staff' : 'School Admin'} · ${selectedSchool?.code || 'CAMPUS'}`}
             </span>

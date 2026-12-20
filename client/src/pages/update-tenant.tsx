@@ -15,6 +15,7 @@ import { PhoneInput } from '@/components/forms/PhoneInput'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
 import { formatOrgName } from '@/lib/format-name'
+import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
 // ============================================================================
 // COMPONENT
 // ============================================================================
@@ -221,57 +222,7 @@ export default function UpdateTenantPage() {
 
   return (
     <div className="min-h-screen bg-white">
-      {/* Sidebar */}
-      <aside className="fixed left-0 top-0 h-full w-72 bg-gray-50 shadow-sm z-50 flex flex-col justify-between">
-        <div className="flex flex-col">
-          {/* Logo */}
-          <div className="h-16 px-6 flex items-center gap-2 bg-gray-50">
-            <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-sm">
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-              </svg>
-            </div>
-            <div className="flex flex-col">
-              <span className="text-sm font-semibold text-gray-900 leading-none">EduManage</span>
-              <span className="text-[10px] text-blue-600 uppercase font-bold tracking-wider mt-0.5">Nigeria • Federal HQ</span>
-            </div>
-          </div>
-
-          {/* Section Label */}
-          <div className="px-4 py-4">
-            <span className="px-2 text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Super Admin Control</span>
-          </div>
-
-          {/* Navigation */}
-          <nav className="flex flex-col gap-1 px-4">
-            <a
-              href="#"
-              onClick={(e) => { e.preventDefault(); navigate('/tenants') }}
-              className="flex items-center gap-3 px-4 py-2.5 rounded-lg bg-blue-600 text-white font-semibold shadow-sm"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-              </svg>
-              <span>Tenants</span>
-            </a>
-          </nav>
-        </div>
-
-        {/* Bottom Status Card */}
-        <div className="p-4">
-          <div className="bg-gray-100 rounded-xl p-3 flex items-center gap-3 shadow-sm">
-            <div className="w-8 h-8 rounded-lg bg-green-100 flex items-center justify-center text-green-600">
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
-            <div className="flex flex-col">
-              <span className="text-xs font-semibold text-gray-900 leading-tight">System Ready</span>
-              <span className="text-[11px] text-green-600 leading-tight">All services active</span>
-            </div>
-          </div>
-        </div>
-      </aside>
+      <UnifiedSidebar />
 
       {/* Main Content */}
       <div className="pl-72 flex flex-col min-h-screen">

@@ -14,7 +14,7 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { Sidebar } from '@/components/layout/Sidebar'
+import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
 import {
   ConfigStateBadge,
   Dialog,
@@ -82,7 +82,7 @@ export default function SchoolSettingsPage() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <Sidebar />
+      <UnifiedSidebar />
       <div className="pl-72 pt-16">
         <PageHeader />
         <main className="px-8 py-8">

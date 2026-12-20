@@ -8,7 +8,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
-import { TenantAdminSidebar } from '@/components/layout/TenantAdminSidebar'
+import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
 import { InheritancePanel } from '@/components/config-inheritance/ConfigInheritance'
 
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -284,7 +284,7 @@ export default function TenantConfigSportsHousesPage() {
   const pager = usePagination(visibleRows, { pageSize: 10, resetOn: [expanded] })
   return (
     <div className="min-h-screen bg-slate-50">
-      <TenantAdminSidebar />
+      <UnifiedSidebar />
       <div className="pl-72 pt-16">
         <PageHeader />
         <main className="relative min-h-screen px-8 py-8 w-full">

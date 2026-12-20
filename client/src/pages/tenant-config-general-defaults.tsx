@@ -4,7 +4,7 @@
 // Manage general defaults and tenant-wide settings
 // ============================================================================
 
-import { TenantAdminSidebar } from '@/components/layout/TenantAdminSidebar'
+import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
 import { InheritancePanel } from '@/components/config-inheritance/ConfigInheritance'
 
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -12,7 +12,7 @@ import { PageFooter } from '@/components/layout/PageFooter'
 export default function TenantConfigGeneralDefaultsPage() {
   return (
     <div className="min-h-screen bg-gray-50">
-      <TenantAdminSidebar />
+      <UnifiedSidebar />
       <div className="pl-72 pt-16">
         <PageHeader />
         <main className="relative bg-white min-h-screen px-8 py-6 w-full">

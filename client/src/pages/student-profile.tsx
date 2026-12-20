@@ -10,7 +10,7 @@
 
 import { useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Sidebar } from '@/components/layout/Sidebar'
+import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
 import { CodeSetLabel } from '@/components/code-sets/CodeSetField'
 import { ArchiveModal, ChangeClassModal, DeleteStudentModal, RestoreModal } from '@/components/students/StudentModals'
 import { AddGuardianModal, EditGuardianModal, RemoveGuardianModal, ReplaceGuardianModal } from '@/components/students/GuardianModals'
@@ -179,7 +179,7 @@ export default function StudentProfilePage() {
   if (isError || !student) {
     return (
       <div className="min-h-screen bg-gray-50">
-        <Sidebar />
+        <UnifiedSidebar />
         <div className="pl-72 p-10">
           <div className="bg-white rounded-xl shadow-sm p-8 text-center space-y-3">
             <p className="text-gray-900 font-semibold">{(error as any)?.message || 'Learner not found.'}</p>
@@ -212,7 +212,7 @@ export default function StudentProfilePage() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <Sidebar />
+      <UnifiedSidebar />
       <div className="pl-72 pt-16">
         <PageHeader />
         <main className="px-8 py-6 w-full">

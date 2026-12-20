@@ -10,7 +10,7 @@
 
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { PageHeader, Sidebar } from '@/components/layout'
+import { PageHeader, UnifiedSidebar } from '@/components/layout'
 import { useRoleOptions, useCreateStaff } from '@/hooks/use-staff'
 import { type SchoolSection, type StaffRole, type CreateStaffRequest, type AccessRoleCode, type JobOption } from '@/types/staff'
 import { CodeSetSelect } from '@/components/code-sets/CodeSetField'
@@ -144,7 +144,7 @@ export default function AddStaffPage() {
 
   return (
     <div className="min-h-screen bg-[var(--md-sys-color-surface,#faf8ff)]">
-      <Sidebar />
+      <UnifiedSidebar />
 
       {/* Main Content */}
       <div className="pl-72">

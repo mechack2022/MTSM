@@ -19,7 +19,7 @@ import {
 import { useNavigate } from 'react-router-dom'
 import { downloadSessionCsv, SessionDetailsDrawer } from '@/components/academic-calendar/SessionDetailsDrawer'
 import type { AcademicSession as ApiSession, SessionInput } from '@/types'
-import { TenantAdminSidebar } from '@/components/layout/TenantAdminSidebar'
+import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
 import { InheritancePanel, PolicyPicker } from '@/components/config-inheritance/ConfigInheritance'
 import {
   calendarSnapshot,
@@ -275,7 +275,7 @@ export default function TenantConfigAcademicCalendarPage() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <TenantAdminSidebar />
+      <UnifiedSidebar />
       <div className="pl-72 pt-16">
         <PageHeader />
         <main className="relative min-h-screen px-8 py-8 w-full overflow-hidden">

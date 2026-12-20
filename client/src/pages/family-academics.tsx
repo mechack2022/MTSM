@@ -1,0 +1,598 @@
+// ============================================================================
+// PARENT & GUARDIAN - ACADEMICS
+// ============================================================================
+// Academic Performance, Assignments & Homework, Timetable & Calendar,
+// Results & Report Cards. Sample data for now. No positions, ever: a child is
+// compared with the class average, never ranked.
+// ============================================================================
+
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { Card, CountUp, Icon, Rise } from '@/components/attendance/ui'
+import { TablePager, usePagination } from '@/components/table/TablePager'
+import { Bar, ChildAvatar, ChildBanner, Dots, FamilyShell, SampleNotice, TONE, Tag, daysFrom, fmt, termLabel, useChild } from '@/components/family/ui'
+import {
+  AVERAGE_TREND, CHILDREN, EARLY_YEARS, EVENTS, HOMEWORK, PERIODS, REMARKS, REPORT_CARDS, SCORES, TERM, TIMETABLE, TODAY, TRAITS,
+  childById, type Child, type ChildId, type EventKind, type HomeworkStatus,
+} from '@/lib/family/dummy'
+
+const scoresOf = (id: ChildId) => (id === 'dami' ? null : SCORES[id])
+const RATING = {
+  Exceeding: { cls: 'bg-teal-50 text-teal-700 ring-teal-200', icon: 'star', n: 3 },
+  Expected: { cls: 'bg-blue-50 text-blue-700 ring-blue-200', icon: 'check_circle', n: 2 },
+  Emerging: { cls: 'bg-amber-50 text-amber-800 ring-amber-200', icon: 'spa', n: 1 },
+} as const
+
+// ================================================================ Academic Performance
+
+export function FamilyPerformancePage() {
+  const [child] = useChild()
+  const scores = scoresOf(child.id)
+  return (
+    <FamilyShell title="Academic Performance" perChild subtitle={`How ${child.firstName} is doing, subject by subject, compared with the class average.`}>
+      {scores ? <Performance child={child} /> : <EarlyYears child={child} />}
+    </FamilyShell>
+  )
+}
+
+function Performance({ child }: { child: Child }) {
+  const scores = scoresOf(child.id)!
+  const trend = AVERAGE_TREND[child.id as Exclude<ChildId, 'dami'>]
+  const t = TONE[child.tone]
+  const avg = child.average!
+  const delta = +(avg - (child.previousAverage ?? avg)).toFixed(1)
+  const sorted = [...scores].sort((a, b) => b.total - a.total)
+  const best = sorted.slice(0, 3)
+  const work = [...scores].sort((a, b) => a.total - b.total).slice(0, 3)
+  const above = scores.filter((s) => s.total > s.classAverage).length
+  const [hover, setHover] = useState<string | null>(null)
+
+  return (
+    <>
+      <Rise>
+        <Card className="overflow-hidden">
+          <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr]">
+            <div className={`bg-gradient-to-br ${t.grad} text-white p-6 flex flex-col gap-4`}>
+              <div className="flex items-center gap-3">
+                <ChildAvatar child={child} size="lg" ring />
+                <div><p className="font-bold text-lg">{child.firstName}</p><p className="text-white/80 text-sm">{child.arm}</p></div>
+              </div>
+              <div>
+                <p className="text-white/80 text-xs font-semibold uppercase tracking-wider">{termLabel} average</p>
+                <p className="text-6xl font-bold tabular-nums leading-none mt-1"><CountUp value={Math.round(avg)} />%</p>
+                <p className="mt-2 text-sm font-semibold">
+                  <span className="px-2 py-0.5 rounded-full bg-white/20">{delta >= 0 ? '▲' : '▼'} {Math.abs(delta)} points</span>
+                  <span className="text-white/80 font-normal"> on last term</span>
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-sm mt-auto">
+                <div className="rounded-lg bg-white/15 px-3 py-2"><p className="text-white/70 text-[11px] uppercase font-semibold">Class average</p><p className="font-bold">{trend[trend.length - 1]!.classAverage}%</p></div>
+                <div className="rounded-lg bg-white/15 px-3 py-2"><p className="text-white/70 text-[11px] uppercase font-semibold">Above class</p><p className="font-bold">{above} of {scores.length}</p></div>
+              </div>
+            </div>
+            <div className="p-6">
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-sm font-bold text-slate-900">Term average over time</h3>
+                <div className="flex items-center gap-4 text-xs text-slate-600">
+                  <span className="flex items-center gap-1.5"><span className="w-4 h-0.5 rounded" style={{ background: t.hex }} />{child.firstName}</span>
+                  <span className="flex items-center gap-1.5"><span className="w-4 h-0.5 rounded bg-slate-400" style={{ backgroundImage: 'repeating-linear-gradient(90deg,#94a3b8 0 4px,transparent 4px 7px)' }} />Class average</span>
+                </div>
+              </div>
+              <TrendLine points={trend} hex={t.hex} />
+            </div>
+          </div>
+        </Card>
+      </Rise>
+
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
+        <Rise i={1} className="xl:col-span-2">
+          <Card>
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Subject by subject</h3>
+                <p className="text-xs text-slate-500">The bar is {child.firstName}’s total out of 100; the tick is the class average.</p>
+              </div>
+              <Tag>{scores.length} subjects</Tag>
+            </div>
+            <ul className="px-5 py-3 flex flex-col">
+              {sorted.map((s) => {
+                const diff = s.total - s.classAverage
+                return (
+                  <li key={s.subject} onMouseEnter={() => setHover(s.subject)} onMouseLeave={() => setHover(null)}
+                    className="grid grid-cols-[28px_minmax(140px,190px)_1fr_92px] items-center gap-3 py-2 rounded-lg hover:bg-slate-50 px-1">
+                    <Icon name={s.icon} className="text-[20px] text-slate-400" />
+                    <div className="min-w-0"><p className="text-sm font-semibold text-slate-800 truncate">{s.subject}</p><p className="text-[11px] text-slate-400 truncate">{s.teacher}</p></div>
+                    <div className="relative h-6 flex items-center">
+                      <span className="absolute inset-x-0 h-2.5 rounded-full bg-slate-100" />
+                      <span className="absolute left-0 h-2.5 rounded-full transition-[width] duration-700" style={{ width: `${s.total}%`, background: t.hex }} />
+                      <span className="absolute w-0.5 h-5 bg-slate-700 rounded" style={{ left: `${s.classAverage}%` }} title={`Class average ${s.classAverage}`} />
+                      {hover === s.subject && (
+                        <span className="absolute -top-8 z-10 px-2 py-1 rounded-md bg-slate-900 text-white text-[11px] whitespace-nowrap shadow" style={{ left: `calc(${s.total}% - 60px)` }}>
+                          CA {s.ca}/40 · Exam {s.exam}/60 · class {s.classAverage}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-right">
+                      <p className="text-sm font-bold text-slate-900 tabular-nums">{s.total}<span className="text-slate-400 font-normal text-xs"> {s.grade}</span></p>
+                      <p className={`text-[11px] font-semibold tabular-nums ${diff >= 0 ? 'text-teal-700' : 'text-red-600'}`}>{diff >= 0 ? '+' : ''}{diff} vs class</p>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          </Card>
+        </Rise>
+
+        <div className="flex flex-col gap-5">
+          <Rise i={2}>
+            <Card className="p-5">
+              <p className="text-xs font-bold uppercase text-slate-500 mb-3 flex items-center gap-1.5"><Icon name="emoji_events" className="text-[18px] text-amber-500" />Doing best in</p>
+              <ul className="flex flex-col gap-2.5">
+                {best.map((s, i) => (
+                  <li key={s.subject} className="flex items-center gap-3">
+                    <span className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold ${i === 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`}><Icon name={s.icon} className="text-[18px]" /></span>
+                    <span className="flex-1 text-sm font-medium text-slate-800">{s.subject}</span>
+                    <b className="text-sm tabular-nums">{s.total}</b>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          </Rise>
+          <Rise i={3}>
+            <Card className="p-5">
+              <p className="text-xs font-bold uppercase text-slate-500 mb-3 flex items-center gap-1.5"><Icon name="trending_up" className="text-[18px] text-blue-600" />Room to grow</p>
+              <ul className="flex flex-col gap-3">
+                {work.map((s) => (
+                  <li key={s.subject}>
+                    <div className="flex justify-between text-sm"><span className="font-medium text-slate-800">{s.subject}</span><b className="tabular-nums">{s.total}</b></div>
+                    <Bar value={s.total} tone="bg-amber-500" className="h-1.5 mt-1" />
+                    <p className="text-[11px] text-slate-500 mt-1">{s.total < s.classAverage ? `${s.classAverage - s.total} below the class average` : 'Close to the class average'} · {s.teacher}</p>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          </Rise>
+          <Rise i={4}>
+            <Card className="p-5 bg-gradient-to-br from-slate-50 to-white">
+              <Icon name="format_quote" className="text-[28px] text-slate-300" />
+              <p className="text-sm text-slate-700 italic -mt-1">{REMARKS[child.id].classTeacher}</p>
+              <p className="text-xs text-slate-500 mt-2 font-semibold">{child.classTeacher}, class teacher</p>
+            </Card>
+          </Rise>
+        </div>
+      </div>
+    </>
+  )
+}
+
+/** Two thin lines on one axis (child and class average), direct-labelled at the end, hover for values. */
+function TrendLine({ points, hex }: { points: { term: string; average: number; classAverage: number }[]; hex: string }) {
+  const [hi, setHi] = useState<number | null>(null)
+  const W = 640, H = 200, L = 34, R = 70, T = 14, B = 28
+  const lo = 50, top = 100
+  const x = (i: number) => L + (i * (W - L - R)) / Math.max(1, points.length - 1)
+  const y = (v: number) => T + ((top - v) / (top - lo)) * (H - T - B)
+  const path = (k: 'average' | 'classAverage') => points.map((p, i) => `${i ? 'L' : 'M'}${x(i)},${y(p[k])}`).join(' ')
+  return (
+    <div className="relative">
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label={`Term averages: ${points.map((p) => `${p.term} ${p.average}%`).join(', ')}`}>
+        {[50, 60, 70, 80, 90, 100].map((g) => (
+          <g key={g}>
+            <line x1={L} x2={W - R} y1={y(g)} y2={y(g)} stroke="#e2e8f0" strokeWidth={1} />
+            <text x={L - 8} y={y(g) + 4} textAnchor="end" className="fill-slate-400 text-[10px]">{g}</text>
+          </g>
+        ))}
+        {points.map((p, i) => <text key={p.term} x={x(i)} y={H - 8} textAnchor="middle" className="fill-slate-500 text-[11px]">{p.term}</text>)}
+        <path d={path('classAverage')} fill="none" stroke="#94a3b8" strokeWidth={2} strokeDasharray="5 4" strokeLinecap="round" />
+        <path d={`${path('average')} L${x(points.length - 1)},${y(lo)} L${x(0)},${y(lo)} Z`} fill={hex} opacity={0.08} />
+        <path d={path('average')} fill="none" stroke={hex} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+        {points.map((p, i) => <circle key={i} cx={x(i)} cy={y(p.average)} r={hi === i ? 6 : 4.5} fill={hex} stroke="white" strokeWidth={2} />)}
+        <text x={x(points.length - 1) + 10} y={y(points[points.length - 1]!.average) + 4} className="fill-slate-800 text-[12px] font-bold">{points[points.length - 1]!.average}%</text>
+        <text x={x(points.length - 1) + 10} y={y(points[points.length - 1]!.classAverage) + 4} className="fill-slate-500 text-[11px]">class {points[points.length - 1]!.classAverage}</text>
+        {hi !== null && <line x1={x(hi)} x2={x(hi)} y1={T} y2={H - B} stroke="#cbd5e1" strokeWidth={1} />}
+        {points.map((_, i) => (
+          <rect key={i} x={x(i) - (W - L - R) / (2 * Math.max(1, points.length - 1))} y={0} width={(W - L - R) / Math.max(1, points.length - 1)} height={H} fill="transparent"
+            onMouseEnter={() => setHi(i)} onMouseLeave={() => setHi(null)} />
+        ))}
+      </svg>
+      {hi !== null && (
+        <div className="absolute pointer-events-none px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs shadow-lg" style={{ left: `${(x(hi) / W) * 100}%`, top: 0, transform: 'translateX(-50%)' }}>
+          <p className="font-semibold">{points[hi].term}</p>
+          <p>Average {points[hi].average}% · class {points[hi].classAverage}%</p>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function EarlyYears({ child }: { child: Child }) {
+  const counts = { Exceeding: 0, Expected: 0, Emerging: 0 }
+  EARLY_YEARS.forEach((e) => counts[e.rating]++)
+  return (
+    <>
+      <Rise><ChildBanner child={child} right={<Tag cls="bg-rose-50 text-rose-700">Early Years · rated, not scored</Tag>}>
+        <div className="flex gap-4 mt-2 text-sm">
+          {(Object.keys(counts) as (keyof typeof counts)[]).map((k) => <span key={k} className="flex items-center gap-1.5"><Icon name={RATING[k].icon} className="text-[18px] text-slate-400" /><b>{counts[k]}</b> {k.toLowerCase()}</span>)}
+        </div>
+      </ChildBanner></Rise>
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        {EARLY_YEARS.map((e, i) => {
+          const r = RATING[e.rating]
+          return (
+            <Rise key={e.area} i={i + 1}>
+              <Card className="p-5 h-full flex flex-col gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center"><Icon name={e.icon} className="text-[22px]" /></span>
+                  <p className="font-semibold text-slate-900 flex-1">{e.area}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className={`px-2.5 py-1 rounded-full text-xs font-bold ring-1 flex items-center gap-1 ${r.cls}`}><Icon name={r.icon} className="text-[14px]" />{e.rating}</span>
+                  <span className="flex gap-1 ml-auto">{[1, 2, 3].map((n) => <span key={n} className={`w-6 h-1.5 rounded-full ${n <= r.n ? 'bg-rose-500' : 'bg-slate-200'}`} />)}</span>
+                </div>
+                <p className="text-sm text-slate-600">{e.comment}</p>
+              </Card>
+            </Rise>
+          )
+        })}
+      </div>
+    </>
+  )
+}
+
+// ================================================================ Assignments & Homework
+
+const HW: Record<HomeworkStatus, { label: string; cls: string; icon: string }> = {
+  DUE: { label: 'To do', cls: 'bg-blue-50 text-blue-700', icon: 'pending_actions' },
+  OVERDUE: { label: 'Overdue', cls: 'bg-red-50 text-red-700', icon: 'assignment_late' },
+  SUBMITTED: { label: 'Handed in', cls: 'bg-violet-50 text-violet-700', icon: 'outbox' },
+  GRADED: { label: 'Marked', cls: 'bg-teal-50 text-teal-700', icon: 'grading' },
+}
+
+export function FamilyHomeworkPage() {
+  const [who, setWho] = useState<ChildId | 'ALL'>('ALL')
+  const [status, setStatus] = useState<HomeworkStatus | 'ALL'>('ALL')
+  const [open, setOpen] = useState<string | null>(null)
+  const rows = HOMEWORK.filter((h) => (who === 'ALL' || h.child === who) && (status === 'ALL' || h.status === status)).sort((a, b) => a.due.localeCompare(b.due))
+  const pager = usePagination(rows, { pageSize: 10, resetOn: [who, status] })
+  const count = (s: HomeworkStatus) => HOMEWORK.filter((h) => (who === 'ALL' || h.child === who) && h.status === s).length
+
+  return (
+    <FamilyShell title="Assignments & Homework" subtitle="Holiday work and assignments set by your children’s teachers." actions={<SampleNotice />}>
+      <Rise>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {(Object.keys(HW) as HomeworkStatus[]).map((s) => (
+            <button key={s} onClick={() => setStatus(status === s ? 'ALL' : s)}
+              className={`text-left bg-white rounded-xl ring-1 shadow-sm p-4 flex items-center gap-3 transition-all ${status === s ? 'ring-2 ring-blue-600' : 'ring-slate-200/70 hover:ring-slate-300'}`}>
+              <span className={`w-11 h-11 rounded-xl ${HW[s].cls} flex items-center justify-center`}><Icon name={HW[s].icon} className="text-[22px]" /></span>
+              <div><p className="text-2xl font-bold text-slate-900 tabular-nums leading-none"><CountUp value={count(s)} /></p><p className="text-xs text-slate-500 mt-1">{HW[s].label}</p></div>
+            </button>
+          ))}
+        </div>
+      </Rise>
+
+      <Rise i={1}>
+        <div className="flex flex-wrap items-center gap-2">
+          <ChipBtn on={who === 'ALL'} onClick={() => setWho('ALL')}>All children</ChipBtn>
+          {CHILDREN.map((c) => <ChipBtn key={c.id} on={who === c.id} onClick={() => setWho(c.id)}><ChildAvatar child={c} size="xs" />{c.firstName}</ChipBtn>)}
+          {status !== 'ALL' && <button onClick={() => setStatus('ALL')} className="ml-auto text-xs font-semibold text-blue-700 hover:underline">Clear filter: {HW[status].label}</button>}
+        </div>
+      </Rise>
+
+      <Rise i={2}>
+        <Card>
+          <ul className="divide-y divide-slate-100">
+            {pager.pageRows.map((h) => {
+              const c = childById(h.child)
+              const d = daysFrom(TODAY, h.due)
+              const m = HW[h.status]
+              const isOpen = open === h.id
+              return (
+                <li key={h.id}>
+                  <button onClick={() => setOpen(isOpen ? null : h.id)} className="w-full text-left px-5 py-4 flex items-center gap-4 hover:bg-slate-50/70">
+                    <span className={`w-11 h-11 rounded-xl ${TONE[c.tone].soft} ${TONE[c.tone].text} flex items-center justify-center shrink-0`}><Icon name={h.icon} className="text-[22px]" /></span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-slate-900 truncate">{h.title}</p>
+                      <p className="text-xs text-slate-500 truncate">{h.subject} · {h.teacher}</p>
+                    </div>
+                    <span className="hidden md:flex items-center gap-1.5 text-xs text-slate-600 w-24"><ChildAvatar child={c} size="xs" />{c.firstName}</span>
+                    <div className="text-right w-32 hidden sm:block">
+                      <p className="text-xs font-semibold text-slate-700">Due {fmt.weekday(h.due)}</p>
+                      <p className={`text-[11px] ${h.status === 'OVERDUE' ? 'text-red-600 font-semibold' : 'text-slate-400'}`}>{h.status === 'DUE' ? `in ${d} days` : h.status === 'OVERDUE' ? `${-d} days late` : h.score ? `Score ${h.score}` : '—'}</p>
+                    </div>
+                    <span className="w-28 flex justify-end"><Tag cls={m.cls}><Icon name={m.icon} className="text-[13px]" />{m.label}</Tag></span>
+                    <Icon name={isOpen ? 'expand_less' : 'expand_more'} className="text-slate-400" />
+                  </button>
+                  {isOpen && (
+                    <div className="att-slide px-5 pb-5 pl-[84px] flex flex-col gap-3">
+                      <p className="text-sm text-slate-700">{h.details}</p>
+                      <div className="flex flex-wrap gap-2 text-xs text-slate-500">
+                        <span className="flex items-center gap-1"><Icon name="event" className="text-[15px]" />Set {fmt.dayYear(h.set)}</span>
+                        <span className="flex items-center gap-1"><Icon name="flag" className="text-[15px]" />Due {fmt.dayYear(h.due)}</span>
+                      </div>
+                      {h.attachments && <div className="flex gap-2">{h.attachments.map((a) => <span key={a} className="px-3 py-1.5 rounded-lg ring-1 ring-slate-200 text-xs font-semibold text-slate-700 flex items-center gap-1.5"><Icon name="attach_file" className="text-[15px]" />{a}</span>)}</div>}
+                      {h.feedback && <div className="rounded-lg bg-teal-50 px-3 py-2 text-sm text-teal-800 flex items-start gap-2"><Icon name="rate_review" className="text-[18px]" /><span><b>{h.teacher}:</b> {h.feedback}</span></div>}
+                    </div>
+                  )}
+                </li>
+              )
+            })}
+            {rows.length === 0 && <li className="px-5 py-12 text-center text-sm text-slate-500">Nothing here.</li>}
+          </ul>
+          <TablePager pager={pager} noun="tasks" />
+        </Card>
+      </Rise>
+    </FamilyShell>
+  )
+}
+
+function ChipBtn({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button onClick={onClick} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-semibold transition-colors ${on ? 'bg-slate-900 text-white' : 'bg-white ring-1 ring-slate-200 text-slate-600 hover:bg-slate-50'}`}>{children}</button>
+  )
+}
+
+// ================================================================ Timetable & Calendar
+
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']
+const SUBJECT_HUE = ['bg-blue-50 text-blue-800', 'bg-teal-50 text-teal-800', 'bg-violet-50 text-violet-800', 'bg-amber-50 text-amber-900', 'bg-rose-50 text-rose-800', 'bg-sky-50 text-sky-800', 'bg-emerald-50 text-emerald-800', 'bg-indigo-50 text-indigo-800']
+const hueOf = (s: string) => SUBJECT_HUE[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % SUBJECT_HUE.length]
+const EVENT_KIND: Record<EventKind, { label: string; cls: string; dot: string; icon: string }> = {
+  TERM: { label: 'Term dates', cls: 'bg-blue-50 text-blue-800', dot: 'bg-blue-600', icon: 'school' },
+  HOLIDAY: { label: 'Holiday', cls: 'bg-amber-50 text-amber-900', dot: 'bg-amber-500', icon: 'beach_access' },
+  EXAM: { label: 'Tests & exams', cls: 'bg-violet-50 text-violet-800', dot: 'bg-violet-600', icon: 'quiz' },
+  EVENT: { label: 'Event', cls: 'bg-sky-50 text-sky-800', dot: 'bg-sky-500', icon: 'celebration' },
+  MEETING: { label: 'Meeting', cls: 'bg-teal-50 text-teal-800', dot: 'bg-teal-600', icon: 'groups' },
+}
+
+export function FamilyTimetablePage() {
+  const [child] = useChild()
+  const [view, setView] = useState<'week' | 'calendar'>('week')
+  return (
+    <FamilyShell title="Timetable & Calendar" perChild subtitle="The school week and the term’s key dates."
+      actions={
+        <div className="flex gap-1 bg-white rounded-full ring-1 ring-slate-200 p-1 shadow-sm">
+          {(['week', 'calendar'] as const).map((v) => <button key={v} onClick={() => setView(v)} className={`px-3.5 py-1.5 rounded-full text-sm font-semibold ${view === v ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>{v === 'week' ? 'Weekly timetable' : 'Calendar'}</button>)}
+        </div>
+      }>
+      {view === 'week' ? <WeekGrid child={child} /> : <MonthCalendar child={child} />}
+    </FamilyShell>
+  )
+}
+
+function WeekGrid({ child }: { child: Child }) {
+  if (child.id === 'dami') {
+    const routine = [['8:00', 'Arrival and free play', 'toys'], ['8:30', 'Circle time and songs', 'music_note'], ['9:15', 'Phonics and letters', 'abc'], ['10:00', 'Snack and outdoor play', 'park'], ['10:45', 'Numbers and shapes', 'shapes'], ['11:30', 'Story time', 'menu_book'], ['12:00', 'Lunch', 'restaurant'], ['12:45', 'Rest time', 'bedtime'], ['1:30', 'Art, craft or music', 'palette'], ['2:15', 'Home time', 'home']]
+    return (
+      <Rise><Card className="p-6">
+        <h3 className="text-sm font-bold text-slate-900 mb-1">{child.firstName}’s day in {child.className}</h3>
+        <p className="text-xs text-slate-500 mb-5">Early Years follow the same routine every day, with a special activity on Wednesdays (Little Explorers).</p>
+        <ol className="relative grid grid-cols-1 md:grid-cols-2 gap-x-10">
+          {routine.map(([time, what, icon], i) => (
+            <li key={time} className="flex items-center gap-4 py-2.5 att-rise" style={{ '--d': `${i * 40}ms` } as CSSProperties}>
+              <span className="w-14 text-right text-sm font-bold text-slate-500 tabular-nums">{time}</span>
+              <span className="w-10 h-10 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center"><Icon name={icon} className="text-[20px]" /></span>
+              <span className="text-sm font-medium text-slate-800">{what}</span>
+            </li>
+          ))}
+        </ol>
+      </Card></Rise>
+    )
+  }
+  const grid = TIMETABLE[child.id]
+  const now = { day: 0, period: 2 } // Monday 9:20, on resumption
+  return (
+    <Rise>
+      <Card className="overflow-hidden">
+        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+          <div><h3 className="text-sm font-bold text-slate-900">{child.arm} · weekly timetable</h3><p className="text-xs text-slate-500">From Second Term, starting {fmt.long(TERM.nextStarts)}</p></div>
+          <button className="px-3 py-1.5 rounded-lg ring-1 ring-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5"><Icon name="download" className="text-[18px]" />Download</button>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs border-separate border-spacing-1.5 p-3 min-w-[980px]">
+            <thead>
+              <tr>
+                <th className="w-24" />
+                {PERIODS.map((p) => <th key={p} className={`text-[11px] font-semibold text-slate-500 pb-1 ${p === 'Break' || p === 'Lunch' ? 'w-10' : ''}`}>{p}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {grid.map((row, d) => (
+                <tr key={d}>
+                  <td className="text-sm font-bold text-slate-700 pr-2">{DAYS[d].slice(0, 3)}</td>
+                  {row.map((s, p) => {
+                    const brk = PERIODS[p] === 'Break' || PERIODS[p] === 'Lunch'
+                    if (brk) return d === 0 ? <td key={p} rowSpan={5} className="bg-slate-50 rounded-lg text-center"><span className="[writing-mode:vertical-rl] rotate-180 text-[11px] font-semibold text-slate-400 tracking-widest uppercase">{PERIODS[p]}</span></td> : null
+                    const club = /Club|Football|Library|Assembly|Story|Show|Quiet/.test(s)
+                    return (
+                      <td key={p} className={`rounded-lg px-2 py-2.5 font-semibold leading-tight ${club ? 'bg-slate-100 text-slate-600 italic' : hueOf(s)} ${now.day === d && now.period === p ? 'ring-2 ring-blue-600' : ''}`}>{s}</td>
+                    )
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </Rise>
+  )
+}
+
+function MonthCalendar({ child }: { child: Child }) {
+  const months = ['2026-12', '2027-01', '2027-02', '2027-03']
+  const [mi, setMi] = useState(1)
+  const [y, m] = months[mi].split('-').map(Number)
+  const first = new Date(y, m - 1, 1)
+  const start = (first.getDay() + 6) % 7
+  const days = new Date(y, m, 0).getDate()
+  const cells = Array.from({ length: Math.ceil((start + days) / 7) * 7 }, (_, i) => i - start + 1)
+  const mine = EVENTS.filter((e) => !e.children || e.children.includes(child.id))
+  const on = (iso: string) => mine.filter((e) => iso >= e.date && iso <= (e.end ?? e.date))
+  const iso = (d: number) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+  const list = mine.filter((e) => e.date.startsWith(months[mi]) || (e.end ?? '').startsWith(months[mi]))
+  return (
+    <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
+      <Rise className="xl:col-span-2">
+        <Card className="p-5">
+          <div className="flex items-center justify-between mb-4">
+            <button disabled={mi === 0} onClick={() => setMi(mi - 1)} className="w-9 h-9 rounded-lg ring-1 ring-slate-200 flex items-center justify-center disabled:opacity-30 hover:bg-slate-50"><Icon name="chevron_left" /></button>
+            <h3 className="text-lg font-bold text-slate-900">{first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</h3>
+            <button disabled={mi === months.length - 1} onClick={() => setMi(mi + 1)} className="w-9 h-9 rounded-lg ring-1 ring-slate-200 flex items-center justify-center disabled:opacity-30 hover:bg-slate-50"><Icon name="chevron_right" /></button>
+          </div>
+          <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold text-slate-500 uppercase mb-1.5">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <span key={d}>{d}</span>)}</div>
+          <div className="grid grid-cols-7 gap-1.5">
+            {cells.map((d, i) => {
+              if (d < 1 || d > days) return <span key={i} />
+              const ev = on(iso(d))
+              const weekend = i % 7 >= 5
+              const today = iso(d) === TODAY
+              return (
+                <div key={i} className={`min-h-[84px] rounded-lg p-1.5 text-left flex flex-col gap-1 ${weekend ? 'bg-slate-50' : 'bg-white ring-1 ring-slate-100'} ${today ? 'ring-2 ring-blue-600' : ''}`}>
+                  <span className={`text-xs font-bold ${today ? 'text-blue-700' : weekend ? 'text-slate-400' : 'text-slate-700'}`}>{d}</span>
+                  {ev.slice(0, 2).map((e) => <span key={e.title} className={`rounded px-1 py-0.5 text-[10px] font-semibold leading-tight truncate ${EVENT_KIND[e.kind].cls}`} title={e.title}>{e.title}</span>)}
+                </div>
+              )
+            })}
+          </div>
+          <div className="flex flex-wrap gap-3 mt-4 text-xs text-slate-600">
+            {(Object.keys(EVENT_KIND) as EventKind[]).map((k) => <span key={k} className="flex items-center gap-1.5"><span className={`w-2.5 h-2.5 rounded-sm ${EVENT_KIND[k].dot}`} />{EVENT_KIND[k].label}</span>)}
+          </div>
+        </Card>
+      </Rise>
+      <Rise i={1}>
+        <Card className="h-full">
+          <div className="px-5 py-4 border-b border-slate-100"><h3 className="text-sm font-bold text-slate-900">This month</h3><p className="text-xs text-slate-500">{list.length} dates for {child.firstName}</p></div>
+          <ul className="divide-y divide-slate-100">
+            {list.map((e) => (
+              <li key={e.title} className="px-5 py-3 flex gap-3">
+                <div className="w-11 text-center shrink-0"><p className="text-[10px] font-bold uppercase text-slate-400">{fmt.weekday(e.date).split(' ')[0]}</p><p className="text-xl font-bold text-slate-900 leading-none">{new Date(e.date + 'T00:00').getDate()}</p></div>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-slate-900 flex items-center gap-1.5"><Icon name={EVENT_KIND[e.kind].icon} className="text-[16px] text-slate-400" />{e.title}</p>
+                  {e.end && <p className="text-xs text-slate-500">Until {fmt.weekday(e.end)}</p>}
+                  {e.detail && <p className="text-xs text-slate-500">{e.detail}</p>}
+                </div>
+              </li>
+            ))}
+            {list.length === 0 && <li className="px-5 py-10 text-center text-sm text-slate-500">No dates this month.</li>}
+          </ul>
+        </Card>
+      </Rise>
+    </div>
+  )
+}
+
+// ================================================================ Results & Report Cards
+
+export function FamilyResultsPage() {
+  const [child] = useChild()
+  const cards = REPORT_CARDS.filter((r) => r.child === child.id)
+  const latest = cards[0]
+  const scores = scoresOf(child.id)
+  const pager = usePagination(scores ?? [], { pageSize: 20, resetOn: [child.id] })
+  const totals = useMemo(() => scores && { ca: scores.reduce((a, s) => a + s.ca, 0), exam: scores.reduce((a, s) => a + s.exam, 0) }, [scores])
+
+  return (
+    <FamilyShell title="Results & Report Cards" perChild subtitle="Report cards appear here once the school publishes them.">
+      <div className="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-5">
+        <div className="flex flex-col gap-5 min-w-0">
+          <Rise>
+            <Card className="overflow-hidden">
+              <div className="px-6 py-5 bg-gradient-to-r from-slate-900 to-slate-700 text-white flex flex-wrap items-center gap-5">
+                <span className="w-12 h-12 rounded-xl bg-white/10 ring-1 ring-white/20 flex items-center justify-center"><Icon name="workspace_premium" className="text-[26px] text-amber-300" /></span>
+                <div className="flex-1 min-w-[200px]">
+                  <p className="text-xs uppercase tracking-wider text-slate-300 font-semibold">Report card · {latest.term} {latest.session}</p>
+                  <p className="text-lg font-bold">{child.firstName} {child.lastName} · {child.arm}</p>
+                  <p className="text-xs text-slate-300">Published {fmt.dayYear(latest.published!)} · attendance {latest.attendance}</p>
+                </div>
+                {latest.average !== null && <div className="text-right"><p className="text-xs text-slate-300 uppercase font-semibold">Average</p><p className="text-3xl font-bold tabular-nums">{latest.average}%</p></div>}
+                <button className="px-4 py-2.5 rounded-lg bg-white text-slate-900 text-sm font-semibold hover:bg-slate-100 flex items-center gap-2"><Icon name="download" className="text-[18px]" />Download PDF</button>
+              </div>
+              {scores ? (
+                <>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+                        <tr><th className="text-left px-5 py-2.5">Subject</th><th className="px-3 py-2.5 text-right">CA /40</th><th className="px-3 py-2.5 text-right">Exam /60</th><th className="px-3 py-2.5 text-right">Total</th><th className="px-3 py-2.5">Grade</th><th className="px-3 py-2.5 text-right">Class avg.</th><th className="text-left px-5 py-2.5">Remark</th></tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {pager.pageRows.map((s) => (
+                          <tr key={s.subject} className="hover:bg-slate-50/60">
+                            <td className="px-5 py-2.5"><span className="flex items-center gap-2.5 font-medium text-slate-800"><Icon name={s.icon} className="text-[18px] text-slate-400" />{s.subject}</span></td>
+                            <td className="px-3 py-2.5 text-right tabular-nums text-slate-600">{s.ca}</td>
+                            <td className="px-3 py-2.5 text-right tabular-nums text-slate-600">{s.exam}</td>
+                            <td className="px-3 py-2.5 text-right tabular-nums font-bold text-slate-900">{s.total}</td>
+                            <td className="px-3 py-2.5 text-center"><span className={`inline-block w-9 py-0.5 rounded-md text-xs font-bold ${s.total >= 75 ? 'bg-teal-50 text-teal-700' : s.total >= 60 ? 'bg-blue-50 text-blue-700' : s.total >= 50 ? 'bg-amber-50 text-amber-800' : 'bg-red-50 text-red-700'}`}>{s.grade}</span></td>
+                            <td className="px-3 py-2.5 text-right tabular-nums text-slate-500">{s.classAverage}</td>
+                            <td className="px-5 py-2.5 text-slate-600">{s.remark}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot className="bg-slate-50 font-semibold text-slate-700">
+                        <tr><td className="px-5 py-2.5">Total</td><td className="px-3 py-2.5 text-right tabular-nums">{totals!.ca}</td><td className="px-3 py-2.5 text-right tabular-nums">{totals!.exam}</td><td className="px-3 py-2.5 text-right tabular-nums">{totals!.ca + totals!.exam}</td><td colSpan={3} className="px-5 py-2.5 text-slate-500 font-normal">out of {scores.length * 100}</td></tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                  <TablePager pager={pager} noun="subjects" />
+                </>
+              ) : (
+                <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {EARLY_YEARS.map((e) => <div key={e.area} className="flex items-center gap-3 rounded-lg bg-slate-50 px-3 py-2.5"><Icon name={e.icon} className="text-rose-500 text-[20px]" /><span className="flex-1 text-sm font-medium text-slate-800">{e.area}</span><span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ring-1 ${RATING[e.rating].cls}`}>{e.rating}</span></div>)}
+                </div>
+              )}
+            </Card>
+          </Rise>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {child.id !== 'dami' && (
+              <Rise i={1}>
+                <Card className="p-5 h-full">
+                  <p className="text-xs font-bold uppercase text-slate-500 mb-3">Character and skills</p>
+                  <ul className="flex flex-col gap-2.5">
+                    {TRAITS.map((tr) => (
+                      <li key={tr.name} className="flex items-center justify-between text-sm"><span className="text-slate-700">{tr.name}</span><Dots value={tr[child.id as 'tolu' | 'ife']} tone={TONE[child.tone].bg} /></li>
+                    ))}
+                  </ul>
+                </Card>
+              </Rise>
+            )}
+            <Rise i={2} className={child.id === 'dami' ? 'md:col-span-2' : ''}>
+              <Card className="p-5 h-full flex flex-col gap-4">
+                <p className="text-xs font-bold uppercase text-slate-500">Remarks</p>
+                <div className="rounded-lg bg-blue-50/60 p-4"><p className="text-sm text-slate-800 italic">“{REMARKS[child.id].classTeacher}”</p><p className="text-xs text-slate-500 mt-2 font-semibold">{child.classTeacher}, class teacher</p></div>
+                <div className="rounded-lg bg-amber-50/60 p-4"><p className="text-sm text-slate-800 italic">“{REMARKS[child.id].head}”</p><p className="text-xs text-slate-500 mt-2 font-semibold">{REMARKS[child.id].headName}</p></div>
+                <p className="text-xs text-slate-500 flex items-center gap-1.5"><Icon name="event" className="text-[16px]" />Next term begins {fmt.long(TERM.nextStarts)}</p>
+              </Card>
+            </Rise>
+          </div>
+        </div>
+
+        <Rise i={1}>
+          <Card className="sticky top-20">
+            <div className="px-5 py-4 border-b border-slate-100"><h3 className="text-sm font-bold text-slate-900">All report cards</h3><p className="text-xs text-slate-500">{cards.length} terms for {child.firstName}</p></div>
+            <ol className="p-3 flex flex-col gap-1">
+              {cards.map((r, i) => (
+                <li key={r.term + r.session} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 ${i === 0 ? 'bg-blue-50 ring-1 ring-blue-200' : 'hover:bg-slate-50'}`}>
+                  <span className={`w-9 h-9 rounded-lg flex items-center justify-center ${i === 0 ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-500'}`}><Icon name="description" className="text-[18px]" /></span>
+                  <div className="flex-1 min-w-0"><p className="text-sm font-semibold text-slate-900">{r.term}</p><p className="text-[11px] text-slate-500">{r.session} · {r.average === null ? 'ratings' : `${r.average}%`}</p></div>
+                  <button className="w-8 h-8 rounded-lg hover:bg-white text-slate-500 hover:text-blue-700 flex items-center justify-center" aria-label={`Download ${r.term} ${r.session}`}><Icon name="download" className="text-[18px]" /></button>
+                </li>
+              ))}
+            </ol>
+            {child.average !== null && (
+              <div className="px-5 pb-5">
+                <p className="text-[11px] font-semibold uppercase text-slate-500 mb-2">Average by term</p>
+                <div className="flex items-end gap-2 h-24">
+                  {[...cards].reverse().map((r) => (
+                    <div key={r.term + r.session} className="flex-1 flex flex-col items-center gap-1" title={`${r.term} ${r.session}: ${r.average}%`}>
+                      <span className="text-[10px] font-bold text-slate-600 tabular-nums">{Math.round(r.average!)}</span>
+                      <span className="w-full rounded-t-[4px] att-grow" style={{ height: `${((r.average! - 30) / 70) * 72}px`, background: TONE[child.tone].hex }} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </Card>
+        </Rise>
+      </div>
+    </FamilyShell>
+  )
+}
+

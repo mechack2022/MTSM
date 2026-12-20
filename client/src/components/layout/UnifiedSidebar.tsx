@@ -159,6 +159,8 @@ export function UnifiedSidebar() {
       'PRINCIPAL': 'LEADERSHIP',
       'REGISTRAR': 'REGISTRY',
       'STAFF': 'OWN',
+      'GUARDIAN': 'FAMILY',
+      'PARENT': 'FAMILY',
     }
 
     return roleToScopeMap[user.roleName]
@@ -166,6 +168,7 @@ export function UnifiedSidebar() {
 
   const effectiveAccessScope = getUserAccessScope()
   const isTeacher = effectiveAccessScope === 'TEACHING'
+  const isFamily = effectiveAccessScope === 'FAMILY'
   const isLeader = effectiveAccessScope === 'LEADERSHIP'
   const teacherHome = useTeacherHome(isTeacher || isLeader)
 
@@ -259,6 +262,7 @@ export function UnifiedSidebar() {
   // Check if a path is active
   const isActive = (path?: string) => {
     if (!path) return false
+    if (path === '/family') return location.pathname === path // the family dashboard; its pages live under it
     return location.pathname === path || location.pathname.startsWith(path + '/')
   }
 
@@ -294,13 +298,13 @@ export function UnifiedSidebar() {
             <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider truncate">
               {isTenantAdmin
                 ? `Tenant Admin · ${tenant?.code || 'N/A'}`
-                : `${isTeacher ? 'Teacher' : isLeader ? (user?.roleName?.toUpperCase() === 'PRINCIPAL' ? 'Principal' : 'Head Teacher') : effectiveAccessScope === 'REGISTRY' ? 'Registrar' : effectiveAccessScope === 'OWN' ? 'Staff' : 'School Admin'} · ${selectedSchool?.code || 'CAMPUS'}`}
+                : `${isTeacher ? 'Teacher' : isLeader ? (user?.roleName?.toUpperCase() === 'PRINCIPAL' ? 'Principal' : 'Head Teacher') : effectiveAccessScope === 'REGISTRY' ? 'Registrar' : isFamily ? 'Parent / Guardian' : effectiveAccessScope === 'OWN' ? 'Staff' : 'School Admin'} · ${selectedSchool?.code || 'CAMPUS'}`}
             </span>
           </div>
         </div>
 
         {/* Platform Info (for school admin) */}
-        {!isTenantAdmin && (
+        {!isTenantAdmin && !isFamily && (
           <>
             <div className="px-4 py-2">
               <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider px-3 mb-2">
@@ -323,8 +327,31 @@ export function UnifiedSidebar() {
         <nav className="flex-1 px-4 py-2 space-y-1 overflow-y-auto">
           {filteredMenu.map((item) => (
             <div key={item.id}>
-              {/* Collapsible Section Header */}
-              {item.collapsible ? (
+              {/* Always-open labelled group */}
+              {item.heading ? (
+                <div className="pt-3 first:pt-0">
+                  {!(item.children?.length === 1 && item.children[0].label === item.label) && (
+                    <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-gray-400">{item.label}</p>
+                  )}
+                  <div className="space-y-0.5">
+                    {item.children?.map((child) => (
+                      <button
+                        key={child.id}
+                        onClick={() => child.path && navigate(child.path)}
+                        className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all font-medium text-sm text-left ${
+                          isActive(child.path) ? 'bg-blue-50 text-blue-700' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+                        }`}
+                      >
+                        {child.symbol ? <span className="material-symbols-outlined text-[19px]">{child.symbol}</span> : renderIcon(child.icon, 'sm')}
+                        <span>{child.label}</span>
+                        {child.badge && (
+                          <span className="ml-auto px-2 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-bold">{child.badge}</span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : item.collapsible ? (
                 <>
                   <button
                     onClick={() => toggleSection(item.id)}
@@ -376,7 +403,7 @@ export function UnifiedSidebar() {
                       : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
                   }`}
                 >
-                  {renderIcon(item.icon)}
+                  {item.symbol ? <span className="material-symbols-outlined text-[20px]">{item.symbol}</span> : renderIcon(item.icon)}
                   <span>{item.label}</span>
                   {item.badge && (
                     <span className="ml-auto px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-xs font-bold">

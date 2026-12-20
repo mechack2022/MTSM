@@ -791,7 +791,7 @@ export default function ClassStreamConfigurationPage() {
 
           <nav className="flex-1 px-4 py-2 space-y-1 overflow-y-auto">
             <button
-              onClick={() => navigate('/school-admin-dashboard')}
+              onClick={() => navigate('/dashboard')}
               className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition-all font-medium text-sm text-left"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

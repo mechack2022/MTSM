@@ -70,6 +70,13 @@ import { MyLessonNotePage, ViewLessonNotePage } from '@/pages/lesson-note'
 import LessonNoteReviewPage from '@/pages/lesson-note-review'
 import LessonNoteTemplatePage from '@/pages/lesson-note-template'
 import SchemeOfWorkPage, { SchemeSubjectPage } from '@/pages/scheme-of-work'
+import FamilyDashboardPage from '@/pages/family-dashboard'
+import { FamilyChildrenPage, FamilyChildProfilePage } from '@/pages/family-children'
+import { FamilyPerformancePage, FamilyHomeworkPage, FamilyTimetablePage, FamilyResultsPage } from '@/pages/family-academics'
+import { FamilyAttendancePage, FamilyHealthPage, FamilyMealsPage, FamilyTransportPage, FamilyActivitiesPage } from '@/pages/family-school-life'
+import { FamilyFeesPage, FamilyPaymentsPage } from '@/pages/family-finance'
+import { FamilyMessagesPage, FamilyAnnouncementsPage, FamilyMeetingsPage, FamilyRequestsPage } from '@/pages/family-communication'
+import { FamilyAccountPage, FamilySettingsPage } from '@/pages/family-account'
 import ResultsPage from '@/pages/results'
 import ClassResultsPage from '@/pages/class-results'
 import ImportPastResultsPage from '@/pages/import-past-results'
@@ -474,6 +481,27 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       />
+      {/* Parents & guardians (sample data for now) */}
+      <Route path="/family" element={<ProtectedRoute><FamilyDashboardPage /></ProtectedRoute>} />
+      <Route path="/family/children" element={<ProtectedRoute><FamilyChildrenPage /></ProtectedRoute>} />
+      <Route path="/family/profile" element={<ProtectedRoute><FamilyChildProfilePage /></ProtectedRoute>} />
+      <Route path="/family/performance" element={<ProtectedRoute><FamilyPerformancePage /></ProtectedRoute>} />
+      <Route path="/family/homework" element={<ProtectedRoute><FamilyHomeworkPage /></ProtectedRoute>} />
+      <Route path="/family/timetable" element={<ProtectedRoute><FamilyTimetablePage /></ProtectedRoute>} />
+      <Route path="/family/results" element={<ProtectedRoute><FamilyResultsPage /></ProtectedRoute>} />
+      <Route path="/family/attendance" element={<ProtectedRoute><FamilyAttendancePage /></ProtectedRoute>} />
+      <Route path="/family/health" element={<ProtectedRoute><FamilyHealthPage /></ProtectedRoute>} />
+      <Route path="/family/meals" element={<ProtectedRoute><FamilyMealsPage /></ProtectedRoute>} />
+      <Route path="/family/transport" element={<ProtectedRoute><FamilyTransportPage /></ProtectedRoute>} />
+      <Route path="/family/activities" element={<ProtectedRoute><FamilyActivitiesPage /></ProtectedRoute>} />
+      <Route path="/family/fees" element={<ProtectedRoute><FamilyFeesPage /></ProtectedRoute>} />
+      <Route path="/family/payments" element={<ProtectedRoute><FamilyPaymentsPage /></ProtectedRoute>} />
+      <Route path="/family/messages" element={<ProtectedRoute><FamilyMessagesPage /></ProtectedRoute>} />
+      <Route path="/family/announcements" element={<ProtectedRoute><FamilyAnnouncementsPage /></ProtectedRoute>} />
+      <Route path="/family/meetings" element={<ProtectedRoute><FamilyMeetingsPage /></ProtectedRoute>} />
+      <Route path="/family/requests" element={<ProtectedRoute><FamilyRequestsPage /></ProtectedRoute>} />
+      <Route path="/family/account" element={<ProtectedRoute><FamilyAccountPage /></ProtectedRoute>} />
+      <Route path="/family/settings" element={<ProtectedRoute><FamilySettingsPage /></ProtectedRoute>} />
       <Route
         path="/lesson-notes"
         element={

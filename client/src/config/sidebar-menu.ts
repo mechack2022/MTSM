@@ -7,7 +7,7 @@
 // TEACHING: teachers (Teacher, Class Teacher, Subject Teacher) - their own work only
 // LEADERSHIP: Head Teacher, Principal - the school's day, staff, learners, admissions (no settings, no audit)
 // REGISTRY: Registrar - admissions, own sign-in and profile. OWN: non-teaching staff - own sign-in and profile
-export type AccessScope = 'SYSTEM' | 'TENANT' | 'ASSIGNED_SCHOOLS' | 'OWN' | 'TEACHING' | 'LEADERSHIP' | 'REGISTRY'
+export type AccessScope = 'SYSTEM' | 'TENANT' | 'ASSIGNED_SCHOOLS' | 'OWN' | 'TEACHING' | 'LEADERSHIP' | 'REGISTRY' | 'FAMILY'
 
 // Icon type - stores the icon name which will be rendered by the component
 export type IconName =
@@ -38,6 +38,8 @@ export interface MenuItem {
   id: string
   label: string
   icon: IconName  // Icon name that will be rendered by the component
+  /** A Material Symbols icon name; used instead of `icon` when set */
+  symbol?: string
   path?: string
 
   // Role-based access control
@@ -50,6 +52,7 @@ export interface MenuItem {
 
   // UI behavior
   collapsible?: boolean // Can this menu be collapsed?
+  heading?: boolean // A labelled group whose children are always shown (no collapsing)
   defaultOpen?: boolean // Should it be open by default?
   badge?: string | number // Optional badge (e.g., notification count)
 }
@@ -62,6 +65,59 @@ export const TEACHER_CLASS_MENU = 'teacher-my-class'
 // ============================================================================
 
 export const SIDEBAR_MENU: MenuItem[] = [
+  // ========== PARENTS & GUARDIANS ==========
+  // One menu for a parent or guardian, covering all of their children.
+  { id: 'family-dashboard', label: 'Dashboard', icon: 'dashboard', symbol: 'space_dashboard', path: '/family', accessScopes: ['FAMILY'] },
+  {
+    id: 'family-children', label: 'My Children', icon: 'students', heading: true, accessScopes: ['FAMILY'],
+    children: [
+      { id: 'family-children-list', label: 'My Children', icon: 'students', symbol: 'family_restroom', path: '/family/children' },
+      { id: 'family-child-profile', label: 'Child Profile', icon: 'students', symbol: 'badge', path: '/family/profile' },
+    ],
+  },
+  {
+    id: 'family-academics', label: 'Academics', icon: 'book', heading: true, accessScopes: ['FAMILY'],
+    children: [
+      { id: 'family-performance', label: 'Academic Performance', icon: 'book', symbol: 'trending_up', path: '/family/performance' },
+      { id: 'family-homework', label: 'Assignments & Homework', icon: 'book', symbol: 'assignment', path: '/family/homework' },
+      { id: 'family-timetable', label: 'Timetable & Calendar', icon: 'calendar', symbol: 'calendar_month', path: '/family/timetable' },
+      { id: 'family-results', label: 'Results & Report Cards', icon: 'academicRecords', symbol: 'workspace_premium', path: '/family/results' },
+    ],
+  },
+  {
+    id: 'family-school-life', label: 'School Life', icon: 'house', heading: true, accessScopes: ['FAMILY'],
+    children: [
+      { id: 'family-attendance', label: 'Attendance', icon: 'attendance', symbol: 'event_available', path: '/family/attendance' },
+      { id: 'family-health', label: 'Health & Wellbeing', icon: 'checkCircle', symbol: 'favorite', path: '/family/health' },
+      { id: 'family-meals', label: 'Meals & Nutrition', icon: 'house', symbol: 'restaurant', path: '/family/meals' },
+      { id: 'family-transport', label: 'Transport', icon: 'house', symbol: 'directions_bus', path: '/family/transport' },
+      { id: 'family-activities', label: 'Activities & Events', icon: 'calendar', symbol: 'celebration', path: '/family/activities' },
+    ],
+  },
+  {
+    id: 'family-finance', label: 'Finance', icon: 'money', heading: true, accessScopes: ['FAMILY'],
+    children: [
+      { id: 'family-fees', label: 'Fees & Payments', icon: 'money', symbol: 'account_balance_wallet', path: '/family/fees' },
+      { id: 'family-payments', label: 'Payment History', icon: 'billing', symbol: 'receipt_long', path: '/family/payments' },
+    ],
+  },
+  {
+    id: 'family-communication', label: 'Communication', icon: 'document', heading: true, accessScopes: ['FAMILY'],
+    children: [
+      { id: 'family-messages', label: 'Messages', icon: 'document', symbol: 'forum', path: '/family/messages', badge: 2 },
+      { id: 'family-announcements', label: 'Announcements', icon: 'document', symbol: 'campaign', path: '/family/announcements' },
+      { id: 'family-meetings', label: 'Meetings & Appointments', icon: 'calendar', symbol: 'event', path: '/family/meetings' },
+      { id: 'family-requests', label: 'Requests & Applications', icon: 'document', symbol: 'inbox', path: '/family/requests' },
+    ],
+  },
+  {
+    id: 'family-account', label: 'Account', icon: 'settings', heading: true, accessScopes: ['FAMILY'],
+    children: [
+      { id: 'family-my-account', label: 'My Account', icon: 'staff', symbol: 'account_circle', path: '/family/account' },
+      { id: 'family-settings', label: 'Settings', icon: 'settings', symbol: 'settings', path: '/family/settings' },
+    ],
+  },
+
   // ========== TEACHERS ==========
   // One menu for every teacher. "My Class" is filled in by the sidebar from the
   // class arms the teacher leads, and is hidden when they lead none.
@@ -78,7 +134,7 @@ export const SIDEBAR_MENU: MenuItem[] = [
     id: 'dashboard',
     label: 'Dashboard',
     icon: 'dashboard',
-    path: '/school-admin-dashboard',
+    path: '/dashboard',
     accessScopes: ['ASSIGNED_SCHOOLS'],
   },
 
@@ -87,7 +143,7 @@ export const SIDEBAR_MENU: MenuItem[] = [
     id: 'tenant-dashboard',
     label: 'Dashboard',
     icon: 'dashboard',
-    path: '/tenant-admin-dashboard',
+    path: '/tenant-admin/dashboard',
     accessScopes: ['TENANT'],
   },
 

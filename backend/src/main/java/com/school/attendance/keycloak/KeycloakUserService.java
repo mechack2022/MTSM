@@ -253,6 +253,16 @@ public class KeycloakUserService {
         log.info("Updated Keycloak profile for user {} (email changed: {})", userId, emailChanged);
     }
 
+    /**
+     * True once the person has signed in and replaced their temporary password: Keycloak
+     * keeps the UPDATE_PASSWORD action on a login until its first sign-in.
+     */
+    public boolean hasCompletedFirstSignIn(String userId) {
+        UserRepresentation user = keycloak.realm(config.getRealm()).users().get(userId).toRepresentation();
+        List<String> pending = user.getRequiredActions();
+        return Boolean.TRUE.equals(user.isEnabled()) && (pending == null || !pending.contains("UPDATE_PASSWORD"));
+    }
+
     public boolean isUserEnabled(String userId) {
         RealmResource realmResource = keycloak.realm(config.getRealm());
         return Boolean.TRUE.equals(realmResource.users().get(userId).toRepresentation().isEnabled());

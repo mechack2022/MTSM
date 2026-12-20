@@ -4,6 +4,7 @@ import com.school.attendance.common.exception.BusinessException;
 import com.school.attendance.common.exception.DuplicateResourceException;
 import com.school.attendance.user.entity.User;
 import com.school.attendance.user.repository.UserRepository;
+import com.school.attendance.user.repository.UserRoleRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +27,7 @@ import java.util.UUID;
 public class UserContactRules {
 
     private final UserRepository userRepository;
+    private final UserRoleRepository userRoleRepository;
 
     /**
      * Refuses a phone already used by another account. {@code exceptUserId}: the account being
@@ -42,8 +44,12 @@ public class UserContactRules {
     /**
      * Why this guardian could not get (or be linked to) a portal account at enrolment, or empty
      * when they can. Mirrors {@code GuardianAccountService.findOrCreate}: an existing account with
-     * the same email in this tenant is reused (e.g. a sibling is enrolled), so its phone is not
-     * a clash; otherwise the phone must not belong to anyone else.
+     * the same email is reused, so its phone is not a clash; otherwise the phone must not belong
+     * to anyone else.
+     *
+     * <p>One parent, one login: an account from this tenant is always reused (a sibling, or a
+     * staff member who is also a parent here). An account from another tenant is reused only if
+     * it is a guardian account; a staff or admin login of another organisation is refused.</p>
      */
     public Optional<String> guardianProblem(UUID tenantId, String rawEmail, String phone) {
         String email = rawEmail == null ? "" : rawEmail.trim().toLowerCase(Locale.ROOT);
@@ -51,7 +57,8 @@ public class UserContactRules {
         if (byEmail.isPresent()) {
             User user = byEmail.get();
             if (user.isDeleted()) return Optional.of("The account for " + email + " has been deactivated. Use a different guardian email.");
-            if (Boolean.TRUE.equals(user.getIsPlatformAdmin()) || !tenantId.equals(user.getTenantId())) {
+            if (Boolean.TRUE.equals(user.getIsPlatformAdmin())
+                    || (!tenantId.equals(user.getTenantId()) && !isGuardianAccount(user))) {
                 return Optional.of("The email " + email + " is already registered to another organisation. Use the guardian's own email.");
             }
             return Optional.empty();
@@ -62,6 +69,14 @@ public class UserContactRules {
         }
         return Optional.empty();
     }
+
+    /** A parent's login: it has held the GUARDIAN role and never any other (active or revoked). */
+    public boolean isGuardianAccount(User user) {
+        var roles = userRoleRepository.findByUserId(user.getId());
+        return !roles.isEmpty() && roles.stream().allMatch(r -> GUARDIAN_ROLE.equals(r.getRole()));
+    }
+
+    private static final String GUARDIAN_ROLE = "GUARDIAN";
 
     public void requireGuardianUsable(UUID tenantId, String email, String phone) {
         guardianProblem(tenantId, email, phone).ifPresent(msg -> {

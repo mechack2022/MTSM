@@ -1,0 +1,281 @@
+package com.school.attendance.family.service;
+
+import com.school.attendance.academiccalendar.entity.AcademicSession;
+import com.school.attendance.academiccalendar.entity.AcademicTerm;
+import com.school.attendance.academiccalendar.entity.SessionStatus;
+import com.school.attendance.academiccalendar.repository.AcademicSessionRepository;
+import com.school.attendance.academiccalendar.repository.AcademicTermRepository;
+import com.school.attendance.attendance.service.SchoolDays;
+import com.school.attendance.classmanagement.entity.ArmName;
+import com.school.attendance.classmanagement.entity.ClassArm;
+import com.school.attendance.classmanagement.entity.ClassName;
+import com.school.attendance.classmanagement.repository.ClassArmRepository;
+import com.school.attendance.codeset.service.CodeSetLookupService;
+import com.school.attendance.common.exception.ResourceNotFoundException;
+import com.school.attendance.family.dto.FamilyDtos.ChildProfile;
+import com.school.attendance.family.dto.FamilyDtos.ChildSummary;
+import com.school.attendance.school.entity.School;
+import com.school.attendance.school.repository.SchoolRepository;
+import com.school.attendance.security.TenantContext;
+import com.school.attendance.storage.service.StorageService;
+import com.school.attendance.student.entity.Student;
+import com.school.attendance.student.entity.StudentGuardian;
+import com.school.attendance.student.repository.StudentGuardianRepository;
+import com.school.attendance.student.repository.StudentRepository;
+import com.school.attendance.student.service.GuardianAccountService;
+import com.school.attendance.user.entity.SchoolSection;
+import com.school.attendance.user.entity.Staff;
+import com.school.attendance.user.entity.StaffRole;
+import com.school.attendance.user.entity.User;
+import com.school.attendance.user.repository.StaffRepository;
+import com.school.attendance.user.repository.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
+import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.containers.PostgreSQLContainer;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+
+/** The parent pages: one login, every linked active child in any school or tenant, and nobody else's. */
+@DataJpaTest
+@ActiveProfiles("test")
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Import({FamilyService.class, SchoolDays.class})
+class FamilyServiceIT {
+
+    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
+
+    static {
+        POSTGRES.start();
+    }
+
+    @DynamicPropertySource
+    static void datasource(DynamicPropertyRegistry r) {
+        r.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+        r.add("spring.datasource.username", POSTGRES::getUsername);
+        r.add("spring.datasource.password", POSTGRES::getPassword);
+        r.add("spring.jpa.hibernate.ddl-auto", () -> "create-drop");
+        r.add("spring.flyway.enabled", () -> "false");
+    }
+
+    @MockBean TenantContext tenantContext;
+    @MockBean SchoolRepository schoolRepository;
+    @MockBean CodeSetLookupService codeSets;
+    @MockBean StorageService storageService;
+    @MockBean GuardianAccountService guardianAccounts;
+
+    @Autowired FamilyService family;
+    @Autowired AcademicSessionRepository sessions;
+    @Autowired AcademicTermRepository terms;
+    @Autowired ClassArmRepository arms;
+    @Autowired StudentRepository students;
+    @Autowired StaffRepository staff;
+    @Autowired UserRepository users;
+    @Autowired StudentGuardianRepository links;
+
+    final UUID tenantId = UUID.randomUUID();
+    final UUID college = UUID.randomUUID();
+    final UUID primary = UUID.randomUUID();
+    final LocalDate today = SchoolDays.today();
+
+    User mother, father;
+    Student tolu, ife, archived, unlinked, neighbour, foreign, mismatched;
+    UUID kings;
+
+    @BeforeEach
+    void family() {
+        when(schoolRepository.findAllById(any())).thenReturn(List.of(school(college, "Bright Future College"), school(primary, "Bright Future Primary")));
+        when(schoolRepository.findById(college)).thenReturn(Optional.of(school(college, "Bright Future College")));
+        when(schoolRepository.findById(primary)).thenReturn(Optional.of(school(primary, "Bright Future Primary")));
+        when(codeSets.labels(any(), any(), any())).thenReturn(Map.of(
+                "GENDER", Map.of("FEMALE", "Female", "MALE", "Male"),
+                "RELATIONSHIP", Map.of("MOTHER", "Mother", "FATHER", "Father"),
+                "ALLERGY", Map.of("GROUNDNUT", "Groundnuts"),
+                "BLOOD_GROUP", Map.of("O_POS", "O+")));
+
+        AcademicSession session = sessions.save(AcademicSession.builder().tenantId(tenantId).name("2026/2027").label("2026/2027 session")
+                .startDate(today.minusDays(60)).endDate(today.plusDays(200)).status(SessionStatus.CURRENT).inheritStatutoryHolidays(false)
+                .revision(0L).build());
+        AcademicTerm term = terms.save(AcademicTerm.builder().sessionId(session.getId()).tenantId(tenantId).sequence(1).name("First Term")
+                .startDate(today.minusDays(40)).endDate(today.plusDays(40)).build());
+
+        Staff ngozi = staff.save(Staff.builder().schoolId(college).tenantId(tenantId).userId(UUID.randomUUID()).email("ngozi@school.ng")
+                .phone("+2348095550101").firstName("Ngozi").lastName("Okeke").schoolSection(SchoolSection.JUNIOR_SECONDARY)
+                .primaryRole(StaffRole.FORM_TUTOR).trcnVerified(false).accountProvisioned(true).build());
+        ClassArm gold = arms.save(ClassArm.builder().tenantId(tenantId).schoolId(college).schoolSection(SchoolSection.JUNIOR_SECONDARY)
+                .className(ClassName.JSS_1).armName(ArmName.SUNSHINE).fullName("JSS 1 Sunshine").capacity(30).currentEnrollment(0)
+                .leadCaregiverId(ngozi.getId()).isActive(true).build());
+        ClassArm p4 = arms.save(ClassArm.builder().tenantId(tenantId).schoolId(primary).schoolSection(SchoolSection.PRIMARY)
+                .className(ClassName.PRIMARY_4).armName(ArmName.RAINBOW).fullName("Primary 4 Rainbow").capacity(30).currentEnrollment(0)
+                .isActive(true).build());
+
+        mother = users.save(user("Folake", "Adeyemi"));
+        father = users.save(user("Kunle", "Adeyemi"));
+        User otherParent = users.save(user("Ada", "Obi"));
+
+        tolu = students.save(student("Tolulope", college, gold, session, term, LocalDate.of(2014, 3, 12)));
+        tolu.setAllergies(List.of("GROUNDNUT"));
+        tolu.setBloodGroup("O_POS");
+        tolu.setResidentialAddress("14 Palm Grove Close, Lekki");
+        students.save(tolu);
+        ife = students.save(student("Ifeoluwa", primary, p4, session, term, LocalDate.of(2017, 8, 2)));
+        archived = student("Old", college, gold, session, term, LocalDate.of(2010, 1, 1));
+        archived.setStatus("ARCHIVED");
+        archived = students.save(archived);
+        unlinked = students.save(student("Gone", college, gold, session, term, LocalDate.of(2012, 1, 1)));
+        neighbour = students.save(student("Chidi", college, gold, session, term, LocalDate.of(2014, 1, 1)));
+
+        link(tolu, mother, "MOTHER", true);
+        link(tolu, father, "FATHER", false);
+        link(ife, mother, "MOTHER", true);
+        link(archived, mother, "MOTHER", true);
+        StudentGuardian old = link(unlinked, mother, "MOTHER", true);
+        old.setUnlinkedAt(LocalDateTime.now());
+        links.save(old);
+        link(neighbour, otherParent, "MOTHER", true);
+
+        // The same mother also has a child at a school of ANOTHER tenant (one login for all her schools)
+        UUID otherTenant = UUID.randomUUID();
+        kings = UUID.randomUUID();
+        when(schoolRepository.findById(kings)).thenReturn(Optional.of(school(kings, "Kings College")));
+        foreign = student("Ada", kings, gold, session, term, LocalDate.of(2015, 6, 1));
+        foreign.setTenantId(otherTenant);
+        foreign = students.save(foreign);
+        links.save(StudentGuardian.builder().tenantId(otherTenant).schoolId(kings).studentId(foreign.getId())
+                .guardianUserId(mother.getId()).relationship("MOTHER").isPrimary(true).linkedAt(LocalDateTime.now()).build());
+
+        // Bad data: a link whose tenant is not the child's. Must never show.
+        mismatched = students.save(student("Mismatch", college, gold, session, term, LocalDate.of(2013, 2, 2)));
+        links.save(StudentGuardian.builder().tenantId(otherTenant).schoolId(college).studentId(mismatched.getId())
+                .guardianUserId(mother.getId()).relationship("MOTHER").isPrimary(true).linkedAt(LocalDateTime.now()).build());
+
+        signIn(mother);
+    }
+
+    @Test
+    void listsOnlyMyActiveLinkedChildren_acrossSchoolsAndTenants_oldestFirst() {
+        List<ChildSummary> kids = family.children();
+
+        assertThat(kids).extracting(ChildSummary::firstName).containsExactly("Tolulope", "Ada", "Ifeoluwa");
+        ChildSummary t = kids.get(0);
+        assertThat(t.schoolName()).isEqualTo("Bright Future College");
+        assertThat(t.section()).isEqualTo("Junior Secondary");
+        assertThat(t.classArm()).isEqualTo("JSS 1 Sunshine");
+        assertThat(t.gender()).isEqualTo("Female");
+        assertThat(t.relationship()).isEqualTo("Mother");
+        assertThat(t.primaryContact()).isTrue();
+        assertThat(kids.get(2).schoolName()).isEqualTo("Bright Future Primary");
+    }
+
+    @Test
+    void profileShowsLabelsTeacherFamilyAndTerm() {
+        ChildProfile p = family.profile(tolu.getId());
+
+        assertThat(p.about().fullName()).isEqualTo("Tolulope Adeyemi");
+        assertThat(p.about().homeAddress()).isEqualTo("14 Palm Grove Close, Lekki");
+        assertThat(p.health().allergies()).containsExactly("Groundnuts");
+        assertThat(p.health().bloodGroup()).isEqualTo("O+");
+        assertThat(p.school().classTeacher().name()).isEqualTo("Ngozi Okeke");
+        assertThat(p.school().classTeacher().phone()).isEqualTo("+2348095550101");
+        assertThat(p.school().enrolledOn()).isNotNull();
+        assertThat(p.family().guardians()).hasSize(2);
+        assertThat(p.family().guardians()).filteredOn(g -> g.you()).singleElement()
+                .satisfies(g -> {
+                    assertThat(g.name()).isEqualTo("Folake Adeyemi");
+                    assertThat(g.primary()).isTrue();
+                });
+        assertThat(p.family().guardians()).filteredOn(g -> !g.you()).singleElement()
+                .satisfies(g -> assertThat(g.relationship()).isEqualTo("Father"));
+        assertThat(p.term().term()).isEqualTo("First Term");
+        assertThat(p.term().session()).isEqualTo("2026/2027");
+        assertThat(p.term().attendance().rate()).isNull(); // no register marked yet
+    }
+
+    @Test
+    void otherPeoplesChildren_archived_andUnlinked_areNotFound() {
+        for (Student s : List.of(neighbour, archived, unlinked)) {
+            assertThatThrownBy(() -> family.profile(s.getId())).isInstanceOf(ResourceNotFoundException.class);
+        }
+        assertThatThrownBy(() -> family.profile(UUID.randomUUID())).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void oneLogin_childrenInEverySchoolAndTenantShow_eachFromItsOwnSchool() {
+        assertThat(family.children()).extracting(ChildSummary::schoolId).containsExactly(college, kings, primary);
+        assertThat(family.profile(ife.getId()).school().schoolName()).isEqualTo("Bright Future Primary");
+        assertThat(family.profile(foreign.getId()).school().schoolName()).isEqualTo("Kings College");
+    }
+
+    @Test
+    void aLinkWhoseTenantIsNotTheChildsIsIgnored() {
+        assertThat(family.children()).extracting(ChildSummary::id).doesNotContain(mismatched.getId());
+        assertThatThrownBy(() -> family.profile(mismatched.getId())).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void secondGuardianSeesOnlyTheSharedChild() {
+        signIn(father);
+        assertThat(family.children()).extracting(ChildSummary::firstName).containsExactly("Tolulope");
+        assertThat(family.children().get(0).primaryContact()).isFalse();
+    }
+
+    @Test
+    void aLoginWithNoUserRecord_isRefused() {
+        when(tenantContext.getCurrentUserId()).thenReturn(Optional.of(UUID.randomUUID().toString()));
+        assertThatThrownBy(() -> family.children()).isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void myAccountShowsMyOwnDetails() {
+        assertThat(family.me().fullName()).isEqualTo("Folake Adeyemi");
+        assertThat(family.me().email()).isEqualTo(mother.getEmail());
+    }
+
+    // ---- helpers ----------------------------------------------------------------------------
+
+    private void signIn(User u) {
+        when(tenantContext.getCurrentUserId()).thenReturn(Optional.of(u.getKeycloakId()));
+        when(tenantContext.getCurrentTenantId()).thenReturn(Optional.of(tenantId));
+    }
+
+    private School school(UUID id, String name) {
+        School s = School.builder().name(name).tenantId(tenantId).build();
+        s.setId(id);
+        return s;
+    }
+
+    private User user(String first, String last) {
+        return User.builder().email(first.toLowerCase() + "." + UUID.randomUUID().toString().substring(0, 8) + "@example.com")
+                .firstName(first).lastName(last).phone("+23480" + String.format("%08d", (long) (Math.random() * 100_000_000L)))
+                .keycloakId(UUID.randomUUID().toString()).tenantId(tenantId).isPlatformAdmin(false).build();
+    }
+
+    private Student student(String first, UUID schoolId, ClassArm arm, AcademicSession session, AcademicTerm term, LocalDate dob) {
+        return Student.builder().tenantId(tenantId).schoolId(schoolId).admissionNumber("BF/" + first + "/" + UUID.randomUUID().toString().substring(0, 4))
+                .schoolSection(arm.getSchoolSection()).classArmId(arm.getId()).academicSessionId(session.getId()).academicTermId(term.getId())
+                .firstName(first).lastName("Adeyemi").dateOfBirth(dob).gender("FEMALE").guardianUserId(UUID.randomUUID()).status("ACTIVE").build();
+    }
+
+    private StudentGuardian link(Student s, User g, String relationship, boolean isPrimary) {
+        return links.save(StudentGuardian.builder().tenantId(tenantId).schoolId(s.getSchoolId()).studentId(s.getId()).guardianUserId(g.getId())
+                .relationship(relationship).isPrimary(isPrimary).linkedAt(LocalDateTime.now()).build());
+    }
+}

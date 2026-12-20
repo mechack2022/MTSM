@@ -236,6 +236,11 @@ public class StudentGuardianService {
                 .add("email", "Email (login)", user.getEmail(), req.getEmail().trim().toLowerCase(Locale.ROOT))
                 .add("phone", "Phone", user.getPhone(), guardianAccountService.normalizePhone(req.getPhone()));
         if (changes.isEmpty()) return toSummary(link, user, false);
+        // One login for all their schools: once the parent has signed in, only they change their details
+        if (guardianAccountService.hasSignedIn(user)) {
+            throw new BusinessException(user.getFullName() + " has signed in to the parent pages, so their name, phone and email "
+                    + "are now theirs to change. Ask them to update their details on their account page.");
+        }
         boolean emailChange = changes.list().stream().anyMatch(c -> c.field().equals("email"));
         if (emailChange && blankToNull(req.getReason()) == null) {
             throw new BusinessException("A reason is required to change a guardian's login email.");
@@ -326,6 +331,7 @@ public class StudentGuardianService {
                 .relationship(l.getRelationship())
                 .emailVerified(u != null && Boolean.TRUE.equals(u.getEmailVerified()))
                 .accountCreated(created)
+                .managesOwnDetails(u != null && u.getFirstSignedInAt() != null)
                 .build();
     }
 

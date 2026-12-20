@@ -67,6 +67,25 @@ public class CodeSetLookupService {
         return build(sets, tenantId, schoolId, includeRetired);
     }
 
+    /**
+     * Code → label for each of the given code sets, as one school sees them (retired values
+     * included, so old records still read well). For read-only screens that show stored codes
+     * to people who have no code-set bundle, e.g. guardians. Does not read the session's school:
+     * the caller passes the school the record belongs to.
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Map<String, String>> labels(UUID tenantId, UUID schoolId, Collection<String> codeSetCodes) {
+        List<CodeSet> sets = codeSetRepository.findByTenantIdAndCodeInAndStatusAndDeletedAtIsNull(
+                tenantId, new HashSet<>(codeSetCodes), CodeSetStatus.PUBLISHED);
+        Map<String, Map<String, String>> out = new HashMap<>();
+        build(sets, tenantId, schoolId, true).forEach((set, response) -> {
+            Map<String, String> byCode = new HashMap<>();
+            response.getOptions().forEach(o -> byCode.putIfAbsent(o.getCode(), o.getLabel()));
+            out.put(set, byCode);
+        });
+        return out;
+    }
+
     // =========================================================================
     // Bundle: all published code sets in one cacheable payload
     // =========================================================================

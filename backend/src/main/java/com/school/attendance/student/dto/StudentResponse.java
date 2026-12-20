@@ -87,5 +87,7 @@ public class StudentResponse {
         private Boolean emailVerified;
         /** true when this enrollment created the guardian's account (verification email sent). */
         private Boolean accountCreated;
+        /** The guardian has signed in, so only they can change their name, phone and email. */
+        private Boolean managesOwnDetails;
     }
 }

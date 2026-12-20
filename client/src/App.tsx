@@ -13,12 +13,13 @@
 import * as React from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import { queryClient } from '@/lib/query-client'
 import { useSyncManager, NetworkStatusIndicator } from '@/lib/sync-manager'
 import { useAuth } from '@/store'
 import { KeycloakProvider } from '@/lib/keycloak-provider'
+import { accessScopeOf, canOpen } from '@/config/route-access'
 
 // ============================================================================
 // PAGES (Placeholder imports - to be created)
@@ -126,8 +127,31 @@ import { usePrefetchCodeSetBundle } from '@/hooks/use-application-code-sets'
 // PROTECTED ROUTE COMPONENT
 // ============================================================================
 
+/** Shown when a signed-in user opens a page their role may not use. */
+function NoAccessPage() {
+  const navigate = useNavigate()
+  return (
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center px-6">
+      <div className="max-w-md w-full bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 p-8 text-center">
+        <span className="material-symbols-outlined text-[40px] text-rose-500">lock</span>
+        <h1 className="text-xl font-bold text-slate-900 mt-2">You don’t have access to this page</h1>
+        <p className="text-sm text-slate-600 mt-2">
+          This page isn’t part of your account. If you think you should be able to see it, ask your school administrator.
+        </p>
+        <button
+          onClick={() => navigate('/dashboard', { replace: true })}
+          className="mt-6 px-4 py-2.5 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700"
+        >
+          Go to my home page
+        </button>
+      </div>
+    </div>
+  )
+}
+
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, token } = useAuth()
+  const location = useLocation()
   const [isHydrated, setIsHydrated] = React.useState(false)
 
   // Wait for Zustand to hydrate from localStorage
@@ -156,6 +180,11 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
       token: token ? 'exists' : 'null'
     })
     return <Navigate to="/" replace />
+  }
+
+  // Signed in is not enough: the user's role must be allowed on this page
+  if (!canOpen(location.pathname, accessScopeOf(user))) {
+    return <NoAccessPage />
   }
 
   console.log('✅ ProtectedRoute: AUTHENTICATED as', user.fullName, 'role:', user.roleName)

@@ -8,7 +8,8 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth, useCurrentContext } from '@/store'
 import { useLogout } from '@/hooks/use-auth'
-import { SIDEBAR_MENU, TEACHER_CLASS_MENU, type MenuItem, type IconName, type AccessScope } from '@/config/sidebar-menu'
+import { SIDEBAR_MENU, TEACHER_CLASS_MENU, type MenuItem, type IconName } from '@/config/sidebar-menu'
+import { accessScopeOf } from '@/config/route-access'
 import { useTeacherHome } from '@/hooks/use-teacher'
 import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
@@ -140,33 +141,8 @@ export function UnifiedSidebar() {
   const { selectedSchool } = useCurrentContext()
   const { mutate: logout } = useLogout()
 
-  // Derive accessScope from roleName if not set
-  const getUserAccessScope = (): AccessScope | undefined => {
-    // If accessScope is explicitly set, use it
-    if (user?.accessScope) return user.accessScope
-
-    // Otherwise, derive from roleName
-    if (!user?.roleName) return undefined
-
-    const roleToScopeMap: Record<string, AccessScope> = {
-      'SCHOOL_ADMIN': 'ASSIGNED_SCHOOLS',
-      'TENANT_ADMIN': 'TENANT',
-      'PLATFORM_ADMIN': 'SYSTEM',
-      'TEACHER': 'TEACHING',
-      'CLASS_TEACHER': 'TEACHING',
-      'SUBJECT_TEACHER': 'TEACHING',
-      'HEAD_TEACHER': 'LEADERSHIP',
-      'PRINCIPAL': 'LEADERSHIP',
-      'REGISTRAR': 'REGISTRY',
-      'STAFF': 'OWN',
-      'GUARDIAN': 'FAMILY',
-      'PARENT': 'FAMILY',
-    }
-
-    return roleToScopeMap[user.roleName]
-  }
-
-  const effectiveAccessScope = getUserAccessScope()
+  // The same role → scope mapping the route guard uses (config/route-access.ts)
+  const effectiveAccessScope = accessScopeOf(user)
   const isTeacher = effectiveAccessScope === 'TEACHING'
   const isFamily = effectiveAccessScope === 'FAMILY'
   const isLeader = effectiveAccessScope === 'LEADERSHIP'

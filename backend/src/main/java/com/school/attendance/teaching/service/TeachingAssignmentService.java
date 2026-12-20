@@ -266,6 +266,50 @@ public class TeachingAssignmentService {
     }
 
     /** The term before this one: earlier in the session, else the last term of the session before. */
+    /**
+     * Every term the school has had (earlier sessions included) plus this session's terms, oldest first.
+     * Terms of later sessions are left out until they start.
+     */
+    @Transactional(readOnly = true)
+    public List<TermRef> allTerms() {
+        UUID tenant = tenantId();
+        UUID school = schoolId();
+        LocalDate today = SchoolDays.today();
+        Map<UUID, String> names = new HashMap<>();
+        Stream.concat(sessions.findByScope(tenant, school).stream(), sessions.findByScope(tenant, null).stream())
+                .forEach(x -> names.putIfAbsent(x.getId(), x.getName()));
+        Map<UUID, TermRef> out = new LinkedHashMap<>();
+        if (!names.isEmpty()) {
+            terms.findBySessionIdInOrderBySequenceAsc(names.keySet()).stream()
+                    .filter(t -> t.getStartDate() != null && t.getEndDate() != null && !t.getStartDate().isAfter(today))
+                    .forEach(t -> out.put(t.getId(), ref(t, names.get(t.getSessionId()), today)));
+        }
+        terms().forEach(t -> out.putIfAbsent(t.id(), t));
+        List<TermRef> list = new ArrayList<>(out.values());
+        list.sort(Comparator.comparing(TermRef::start));
+        return list;
+    }
+
+    /** The term with the same place (First, Second, Third) in the session before this term's session. */
+    @Transactional(readOnly = true)
+    public Optional<TermRef> sameTermLastSession(TermRef term) {
+        UUID tenant = tenantId();
+        UUID school = schoolId();
+        Optional<AcademicTerm> now = terms.findById(term.id());
+        if (now.isEmpty() || now.get().getSequence() == null) return Optional.empty();
+        List<AcademicSession> all = Stream.concat(sessions.findByScope(tenant, school).stream(), sessions.findByScope(tenant, null).stream()).toList();
+        Optional<AcademicSession> mine = all.stream().filter(x -> x.getId().equals(now.get().getSessionId())).findFirst();
+        if (mine.isEmpty() || mine.get().getStartDate() == null) return Optional.empty();
+        Optional<AcademicSession> before = all.stream()
+                .filter(x -> x.getStartDate() != null && x.getStartDate().isBefore(mine.get().getStartDate()))
+                .max(Comparator.comparing(AcademicSession::getStartDate));
+        if (before.isEmpty()) return Optional.empty();
+        LocalDate today = SchoolDays.today();
+        return terms.findBySessionIdOrderBySequenceAsc(before.get().getId()).stream()
+                .filter(t -> now.get().getSequence().equals(t.getSequence()) && t.getStartDate() != null && t.getEndDate() != null)
+                .findFirst().map(t -> ref(t, before.get().getName(), today));
+    }
+
     private TermRef previousTerm(UUID tenant, UUID school, AcademicSession session, List<AcademicTerm> sessionTerms,
                                  TermRef term, LocalDate today) {
         Optional<AcademicTerm> earlier = sessionTerms.stream().filter(t -> t.getStartDate().isBefore(term.start()))

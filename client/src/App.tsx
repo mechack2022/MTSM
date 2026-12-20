@@ -65,6 +65,11 @@ import TenantConfigAssessmentPage from '@/pages/tenant-config-assessment'
 import SchoolAssessmentPage from '@/pages/school-assessment'
 import ScoreSheetPage from '@/pages/score-sheet'
 import ScoreEntryPage from '@/pages/score-entry'
+import LessonNotesPage from '@/pages/lesson-notes'
+import { MyLessonNotePage, ViewLessonNotePage } from '@/pages/lesson-note'
+import LessonNoteReviewPage from '@/pages/lesson-note-review'
+import LessonNoteTemplatePage from '@/pages/lesson-note-template'
+import SchemeOfWorkPage, { SchemeSubjectPage } from '@/pages/scheme-of-work'
 import ResultsPage from '@/pages/results'
 import ClassResultsPage from '@/pages/class-results'
 import ImportPastResultsPage from '@/pages/import-past-results'
@@ -466,6 +471,62 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <ClassResultsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/lesson-notes"
+        element={
+          <ProtectedRoute>
+            <LessonNotesPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/lesson-notes/review"
+        element={
+          <ProtectedRoute>
+            <LessonNoteReviewPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/lesson-notes/template"
+        element={
+          <ProtectedRoute>
+            <LessonNoteTemplatePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/lesson-notes/view/:id"
+        element={
+          <ProtectedRoute>
+            <ViewLessonNotePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/lesson-notes/:termId/:className/:subjectId/:week"
+        element={
+          <ProtectedRoute>
+            <MyLessonNotePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/scheme-of-work"
+        element={
+          <ProtectedRoute>
+            <SchemeOfWorkPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/scheme-of-work/:termId/:className/:subjectId"
+        element={
+          <ProtectedRoute>
+            <SchemeSubjectPage />
           </ProtectedRoute>
         }
       />

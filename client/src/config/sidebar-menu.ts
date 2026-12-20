@@ -69,6 +69,8 @@ export const SIDEBAR_MENU: MenuItem[] = [
   { id: 'leader-overview', label: 'School Overview', icon: 'dashboard', path: '/school-overview', accessScopes: ['LEADERSHIP'] },
   { id: TEACHER_CLASS_MENU, label: 'My Class', icon: 'classes', collapsible: true, accessScopes: ['TEACHING', 'LEADERSHIP'], children: [] },
   { id: 'teacher-teaching', label: 'My Teaching', icon: 'book', path: '/teacher/teaching', accessScopes: ['TEACHING', 'LEADERSHIP'] },
+  { id: 'teacher-lesson-notes', label: 'My Lesson Notes', icon: 'document', path: '/lesson-notes', accessScopes: ['TEACHING'] },
+  { id: 'teacher-scheme', label: 'Scheme of Work', icon: 'clipboard', path: '/scheme-of-work', accessScopes: ['TEACHING'] },
   { id: 'teacher-attendance', label: 'My Attendance', icon: 'attendance', path: '/staff-attendance', accessScopes: ['TEACHING', 'REGISTRY', 'OWN'] },
 
   // ========== DASHBOARD ==========
@@ -184,6 +186,20 @@ export const SIDEBAR_MENU: MenuItem[] = [
       { id: 'score-entry', label: 'Score Entry', icon: 'clipboard', path: '/score-entry' },
       { id: 'results', label: 'Results', icon: 'academicRecords', path: '/results' },
       { id: 'import-past-results', label: 'Import Past Results', icon: 'upload', path: '/results/import', accessScopes: ['ASSIGNED_SCHOOLS'] },
+    ],
+  },
+
+  // ========== LESSON NOTES (Head Teacher / Principal approve; School Admin too) ==========
+  {
+    id: 'lesson-notes',
+    label: 'Lesson Notes',
+    icon: 'document',
+    collapsible: true,
+    accessScopes: ['ASSIGNED_SCHOOLS', 'LEADERSHIP'],
+    children: [
+      { id: 'lesson-notes-review', label: 'Review Notes', icon: 'checkCircle', path: '/lesson-notes/review' },
+      { id: 'lesson-notes-scheme', label: 'Scheme of Work', icon: 'clipboard', path: '/scheme-of-work' },
+      { id: 'lesson-notes-template', label: 'Note Template', icon: 'settings', path: '/lesson-notes/template' },
     ],
   },
 

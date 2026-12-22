@@ -215,6 +215,9 @@ function IntakeDialog({ intake, onClose }: { intake: Intake | null; onClose: () 
   const isNew = !intake
   const { data: allSessions = [], isLoading: sessionsLoading } = useAcademicSessions()
   const save = useSaveIntake()
+  // The school's other intakes: their names (to warn before saving) and the terms they join
+  const { data: allIntakes = [] } = useIntakes()
+  const others = allIntakes.filter((i) => i.id !== intake?.id)
   // Only the tiers this school offers (its topology). Until the school has loaded, all tiers
   // show and the server still refuses one the school doesn't offer.
   const schoolTiers = useSchoolTiers()
@@ -253,7 +256,10 @@ function IntakeDialog({ intake, onClose }: { intake: Intake | null; onClose: () 
 
   const earliest = session && term ? earliestOpening(allSessions, session, term.startDate) : null
   const errors: Record<string, string> = {}
-  if (cleanLabel.length > 60) errors.label = 'Keep the label under 60 characters'
+  const clash = builtName ? others.find((o) => o.name.toLowerCase() === builtName.toLowerCase()) : undefined
+  if (clash)
+    errors.label = `Another intake is already called "${clash.name}" (same session and joining term). Pick a different joining term, or add a label to tell them apart, e.g. Second batch.`
+  else if (cleanLabel.length > 60) errors.label = 'Keep the label under 60 characters'
   else if (/\d{4}\s*\/\s*\d{4}/.test(cleanLabel)) errors.label = "Leave the session out of the label: it's added from the calendar."
   else if (term && cleanLabel.toLowerCase().includes(term.name.toLowerCase()))
     errors.label = "Leave the term out of the label: it's added from the joining term."
@@ -282,7 +288,8 @@ function IntakeDialog({ intake, onClose }: { intake: Intake | null; onClose: () 
     else next[level] = Number(raw)
     setSeats(next)
   }
-  const err = (k: string) => serverErrors[k] ?? (tried ? errors[k] : undefined)
+  // A name clash shows straight away, not only after "Save"
+  const err = (k: string) => serverErrors[k] ?? (tried || (k === 'label' && clash) ? errors[k] : undefined)
 
   const submit = () => {
     setTried(true)
@@ -405,11 +412,15 @@ function IntakeDialog({ intake, onClose }: { intake: Intake | null; onClose: () 
               }}
               className={inputCls}
             >
-              {terms.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name} · {fmtDate(t.startDate)} – {fmtDate(t.endDate)}
-                </option>
-              ))}
+              {terms.map((t) => {
+                const used = others.filter((o) => o.termId === t.id && !o.label).map((o) => o.name)
+                return (
+                  <option key={t.id} value={t.id}>
+                    {t.name} · {fmtDate(t.startDate)} – {fmtDate(t.endDate)}
+                    {used.length ? ' · has an intake already' : ''}
+                  </option>
+                )
+              })}
             </select>
             <FieldError msg={err('termId')} />
           </div>

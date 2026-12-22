@@ -257,9 +257,10 @@ public class AdmissionIntakeService {
         }
         String name = nameFor(session.getName(), term.getName(), legacy, label);
         boolean taken = repository.findBySchoolIdOrderByOpensOnDesc(intake.getSchoolId()).stream()
-                .anyMatch(o -> !o.getId().equals(intake.getId()) && o.getName().equalsIgnoreCase(name));
+                .anyMatch(o -> !Objects.equals(o.getId(), intake.getId()) && o.getName().equalsIgnoreCase(name));
         if (taken) {
-            errors.put("label", "\"" + name + "\" already exists. Add a label to tell them apart, e.g. Second batch.");
+            errors.put("label", "Another intake is already called \"" + name + "\" (same session and joining term). "
+                    + "Pick a different joining term, or add a label to tell them apart, e.g. Second batch.");
         }
         if (!errors.isEmpty()) throw new FieldValidationException(errors);
 

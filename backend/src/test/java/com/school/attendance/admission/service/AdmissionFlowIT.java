@@ -590,10 +590,13 @@ class AdmissionFlowIT {
         assertThat(intake.getSession()).isEqualTo("2027/2028");
         // The name is built from the session and joining term, so it always says what the intake is for
         assertThat(intake.getName()).isEqualTo("2027/2028 First Term Intake");
+        // Editing an intake without changing its session or term keeps its name (it doesn't clash with itself)
+        assertThat(intakes.update(intake.getId(), schoolId, save(null, nextSession.getId(), firstTerm.getId(),
+                LocalDate.now(), LocalDate.now().plusDays(25), null, null), admin).getName()).isEqualTo("2027/2028 First Term Intake");
         // A second intake for the same term needs a label to tell it apart
         assertThatThrownBy(() -> intakes.create(tenantId, schoolId, save(null, nextSession.getId(), null,
                 LocalDate.now(), LocalDate.now().plusDays(30), null, null), admin))
-                .hasMessageContaining("already exists. Add a label");
+                .hasMessageContaining("Another intake is already called");
         assertThat(intakes.create(tenantId, schoolId, save("second batch", nextSession.getId(), null,
                 LocalDate.now(), LocalDate.now().plusDays(30), null, null), admin).getName())
                 .isEqualTo("2027/2028 First Term Intake – second batch");

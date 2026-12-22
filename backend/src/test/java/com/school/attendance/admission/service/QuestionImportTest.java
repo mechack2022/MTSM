@@ -98,7 +98,8 @@ class QuestionImportTest {
         UUID tenant = UUID.randomUUID();
         AdmissionQuestion existing = AdmissionQuestion.builder().section(SchoolSection.PRIMARY).level("Primary 2").subject("ENG").text("Already  here").build();
         when(repo.findByTenantIdOrderByCreatedAtDesc(tenant)).thenReturn(List.of(existing));
-        QuestionImportService service = new QuestionImportService(repo, mock(SchoolRepository.class));
+        SchoolRepository schoolRepo = mock(SchoolRepository.class);
+        QuestionImportService service = new QuestionImportService(repo, schoolRepo, new com.school.attendance.school.service.SchoolTiers(schoolRepo));
         Actor actor = new Actor(UUID.randomUUID(), "Tenant", false);
         List<QuestionWorkbook.Row> rows = List.of(
                 row("ENG", "Primary", "Primary 2", "", "already here", "a", "b", "", "", "", "", "A"),
@@ -121,5 +122,25 @@ class QuestionImportTest {
             list.forEach(l::add);
             return l.size() == 2 && l.stream().allMatch(q -> q.getStatus() == AdmissionQuestion.Status.APPROVED);
         }));
+    }
+
+    @Test
+    void aSchoolImportsOnlyForTheTiersItOffers() {
+        AdmissionQuestionRepository repo = mock(AdmissionQuestionRepository.class);
+        SchoolRepository schoolRepo = mock(SchoolRepository.class);
+        UUID tenant = UUID.randomUUID(), schoolId = UUID.randomUUID();
+        com.school.attendance.school.entity.School school = new com.school.attendance.school.entity.School();
+        school.setName("Secondary Only");
+        school.setEducationalTiers(new java.util.HashSet<>(java.util.Set.of(
+                com.school.attendance.school.enums.EducationalTier.JUNIOR_SECONDARY,
+                com.school.attendance.school.enums.EducationalTier.SENIOR_SECONDARY)));
+        when(schoolRepo.findById(schoolId)).thenReturn(java.util.Optional.of(school));
+        QuestionImportService service = new QuestionImportService(repo, schoolRepo, new com.school.attendance.school.service.SchoolTiers(schoolRepo));
+        var result = service.importRows(tenant, schoolId, List.of(
+                row("ENG", "Junior Secondary", "JSS 1", "", "Junior question", "a", "b", "", "", "", "", "A"),
+                row("ENG", "Primary", "Primary 2", "", "Primary question", "a", "b", "", "", "", "", "A")),
+                true, false, new Actor(UUID.randomUUID(), "Registrar", false));
+        assertThat(result.rows()).extracting(r -> r.action().name()).containsExactly("READY", "ERROR");
+        assertThat(result.rows().get(1).message()).contains("Secondary Only does not offer the Primary tier");
     }
 }

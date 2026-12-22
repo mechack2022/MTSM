@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { useApplication } from '@/hooks/use-admissions'
+import { useApplication, useIntakes } from '@/hooks/use-admissions'
 import toast from 'react-hot-toast'
 import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
 import { useCurrentSchool } from '@/hooks/use-schools'
@@ -112,6 +112,12 @@ export default function EnrollStudentPage() {
   const applicationId = searchParams.get('application')
   const { data: applicationDetail } = useApplication(applicationId)
   const application = applicationDetail?.application
+  // The learner joins the session (and term) their intake was for
+  const { data: intakes = [] } = useIntakes()
+  const admittedIntake = application ? intakes.find((i) => i.id === application.intakeId) : undefined
+  const admittedFor = admittedIntake?.sessionId
+    ? { sessionId: admittedIntake.sessionId, termId: admittedIntake.termId, intakeName: admittedIntake.name }
+    : undefined
   /** Details from the admission application are fixed: they are what the guardian applied with and accepted. */
   const locked = !!application
   useEffect(() => {
@@ -552,6 +558,7 @@ export default function EnrollStudentPage() {
                     value={placement}
                     onChange={setPlacement}
                     levelLocked={locked}
+                    admittedFor={admittedFor}
                   />
                   <div data-field="placement" className="-mt-4">
                     <FieldError k="placement" />
@@ -602,6 +609,7 @@ export default function EnrollStudentPage() {
                     value={placement}
                     onChange={setPlacement}
                     levelLocked={locked}
+                    admittedFor={admittedFor}
                   />
                   <div data-field="placement" className="-mt-4">
                     <FieldError k="placement" />
@@ -643,6 +651,7 @@ export default function EnrollStudentPage() {
                     value={placement}
                     onChange={setPlacement}
                     levelLocked={locked}
+                    admittedFor={admittedFor}
                   />
                   <div data-field="placement" className="-mt-4">
                     <FieldError k="placement" />
@@ -759,6 +768,7 @@ export default function EnrollStudentPage() {
                     value={placement}
                     onChange={setPlacement}
                     levelLocked={locked}
+                    admittedFor={admittedFor}
                   />
                   <div data-field="placement" className="-mt-4">
                     <FieldError k="placement" />

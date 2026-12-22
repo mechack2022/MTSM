@@ -9,6 +9,7 @@
 // sittings and lists what still stops a draft from being scheduled.
 // ============================================================================
 
+import { PaperDateField, PaperLabelField } from '@/components/admissions/PaperFields'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
@@ -60,6 +61,7 @@ import {
   type Candidate,
   type PaperStatus,
   type Question,
+  type Intake,
   type SavePaperInput,
   type TestPaper,
   type TestSection,
@@ -71,7 +73,7 @@ type Tab = 'setup' | 'subjects' | 'candidates' | 'marking' | 'results'
 
 const toInput = (p: TestPaper): SavePaperInput => ({
   intakeId: p.intakeId,
-  name: p.name,
+  label: p.label ?? '',
   section: p.section,
   level: p.level,
   mode: p.mode,
@@ -99,6 +101,7 @@ export default function EntranceTestDetailPage() {
   const { data: paper, isLoading, error } = usePaper(id)
   const { data: candidates = [] } = useCandidates(id)
   const { data: intakes = [] } = useIntakes()
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const { data: questions = [] } = useQuestions()
   const setStatus = useSetPaperStatus(id ?? '')
   const publish = usePublishResults(id ?? '')
@@ -162,8 +165,19 @@ export default function EntranceTestDetailPage() {
 
   const saveChanges = () =>
     save.mutate(
-      { id: paper.id, input: { ...draftInput, name: draftInput.name.trim() } },
-      { onSuccess: () => toast.success('Paper saved'), onError: (e) => toast.error(errorText(e, 'Could not save the paper')) },
+      { id: paper.id, input: { ...draftInput, label: draftInput.label?.trim() || null } },
+      {
+        onSuccess: () => {
+          setFieldErrors({})
+          toast.success('Paper saved')
+        },
+        // Field problems go beside their fields
+        onError: (e) => {
+          const details = (e as { details?: Record<string, string> } | null)?.details
+          if (details) setFieldErrors(details)
+          else toast.error(errorText(e, 'Could not save the paper'))
+        },
+      },
     )
 
   const statusAction = () => {
@@ -295,7 +309,18 @@ export default function EntranceTestDetailPage() {
       />
 
       {tab === 'setup' && (
-        <SetupTab paper={paper} input={draftInput} onChange={(x) => setDraftInput({ ...draftInput, ...x })} locked={locked} dirty={dirty} />
+        <SetupTab
+          paper={paper}
+          input={draftInput}
+          intake={intakes.find((i) => i.id === draftInput.intakeId)}
+          serverErrors={fieldErrors}
+          onChange={(x) => {
+            setFieldErrors({})
+            setDraftInput({ ...draftInput, ...x })
+          }}
+          locked={locked}
+          dirty={dirty}
+        />
       )}
       {tab === 'subjects' && (
         <SubjectsTab paper={paper} input={draftInput} questions={questions} onChange={(sections) => setDraftInput({ ...draftInput, sections })} locked={locked} />
@@ -380,8 +405,12 @@ function SetupTab({
   onChange: set,
   locked,
   dirty,
+  intake,
+  serverErrors,
 }: {
   paper: TestPaper
+  intake: Intake | undefined
+  serverErrors: Record<string, string>
   input: SavePaperInput
   onChange: (x: Partial<SavePaperInput>) => void
   locked: boolean
@@ -393,8 +422,7 @@ function SetupTab({
         <CardHeader icon="tune" title="Paper settings" subtitle={locked ? 'Locked once the paper is scheduled.' : 'Use “Save changes” when you are done.'} />
         <div className="p-5 grid sm:grid-cols-2 gap-4">
           <div className="sm:col-span-2">
-            <label className={labelCls}>Name</label>
-            <input disabled={locked} value={input.name} onChange={(e) => set({ name: e.target.value })} className={inputCls} />
+            <PaperLabelField label={input.label ?? ''} level={input.level} intake={intake} disabled={locked} onChange={(label) => set({ label })} error={serverErrors.label} />
           </div>
           <div>
             <label className={labelCls}>Class</label>
@@ -431,10 +459,14 @@ function SetupTab({
               )}
             </>
           )}
-          <div>
-            <label className={labelCls}>Date</label>
-            <input type="date" disabled={locked} value={input.testDate} onChange={(e) => set({ testDate: e.target.value })} className={inputCls} />
-          </div>
+          {locked ? (
+            <div>
+              <label className={labelCls}>Date</label>
+              <input type="date" disabled value={input.testDate} className={inputCls} />
+            </div>
+          ) : (
+            <PaperDateField value={input.testDate} intake={intake} onChange={(testDate) => set({ testDate })} showError={false} serverError={serverErrors.testDate} />
+          )}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className={labelCls}>Start</label>

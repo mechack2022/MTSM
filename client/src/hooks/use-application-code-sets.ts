@@ -21,7 +21,6 @@ import type {
   CodeSetStatus,
   CreateCodeSetInput,
   CreateCodeValueInput,
-  SeedDefaultsResult,
   UpdateCodeSetInput,
   UpdateCodeValueInput,
 } from '@/types'
@@ -304,14 +303,6 @@ export const useReorderCodeValues = () =>
   useCodeSetMutation(({ setId, valueIds }: { setId: string; valueIds: string[] }) =>
     put(`${BASE}/${setId}/values/order`, { valueIds })
   )
-
-export function useSeedDefaultCodeSets() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: async () => (await api.post<SeedDefaultsResult>(`${BASE}/seed-defaults`)).data,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: codeSetKeys.all }),
-  })
-}
 
 // ----------------------------------------------------------------------------
 // Excel import / export

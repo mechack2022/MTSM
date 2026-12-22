@@ -10,9 +10,10 @@ import java.util.UUID;
 /**
  * An academic session (e.g. 2026/2027) of a tenant's calendar.
  *
- * <p>{@code schoolId == null} → the tenant's default calendar, inherited by all
- * schools. A non-null {@code schoolId} is reserved for school-specific calendars
- * (configuration inheritance); v1 endpoints manage the tenant calendar.</p>
+ * <p>{@code schoolId == null} → the tenant's default calendar, used by every school that
+ * has no session of its own for those dates. A non-null {@code schoolId} is that school's
+ * own session, managed by its school admin. {@link com.school.attendance.academiccalendar.service.CalendarScope}
+ * decides which sessions a school uses.</p>
  *
  * <p>The session id is what other modules reference as "academic year"
  * (e.g. {@code class_arms.academic_year_id}).</p>
@@ -74,6 +75,20 @@ public class AcademicSession {
     @Column(name = "archived_by", length = 64)
     private String archivedBy;
 
+    /**
+     * School sessions only: the day the school went back to the tenant calendar. Such a
+     * session is kept for its records but no longer counts as the school's calendar.
+     */
+    @Column(name = "returned_to_tenant_on")
+    private LocalDate returnedToTenantOn;
+
+    /**
+     * A past session added for records from before the system (migration). It is archived from
+     * the start, never current, has no generated holidays, and stays editable to fix mistakes.
+     */
+    @Column(name = "historical")
+    private Boolean historical;
+
     /** Bumped on every change (session, terms or holidays) for replica sync. */
     @Column(name = "revision", nullable = false)
     private Long revision;
@@ -117,6 +132,15 @@ public class AcademicSession {
 
     public boolean isArchived() {
         return status == SessionStatus.ARCHIVED;
+    }
+
+    public boolean isHistorical() {
+        return Boolean.TRUE.equals(historical);
+    }
+
+    /** A school session the school has given up for the tenant calendar. */
+    public boolean isReturnedToTenant() {
+        return returnedToTenantOn != null;
     }
 
     public boolean wasEverActivated() {

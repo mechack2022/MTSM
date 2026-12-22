@@ -82,7 +82,7 @@ public class AdmissionViews {
     public AdmissionResponses.Paper paper(EntranceTestPaper p, boolean showPin) {
         long candidates = sittingRepository.findByPaperId(p.getId()).size();
         List<String> problems = p.getStatus() == EntranceTestPaper.Status.DRAFT ? tests.problems(p) : List.of();
-        return new AdmissionResponses.Paper(p.getId(), p.getIntakeId(), p.getName(), p.getSection(), p.getLevel(), p.getMode(), p.getVenue(),
+        return new AdmissionResponses.Paper(p.getId(), p.getIntakeId(), p.getName(), p.getLabel(), p.getSection(), p.getLevel(), p.getMode(), p.getVenue(),
                 p.getTestDate(), p.getStartTime(), p.getDurationMinutes(), p.getInstructions(), p.getPassMark(), p.isShuffle(),
                 p.getStatus(), showPin ? p.getInvigilatorPin() : null, p.getSections(), tests.maxMarks(p), candidates, problems,
                 p.getResultsPublishedAt(), p.getResultsPublishedBy());

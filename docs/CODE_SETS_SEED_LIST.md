@@ -1,91 +1,66 @@
 # Application Code Sets — Seed List
 
-> Reference for setting up a tenant's application code sets in
+> Reference for the application code sets: the general lists every school shares, and a tenant's own lists in
 > **Tenant Settings → Code Sets Hub → Application Code Sets**.
 > Spec and rules: [`APPLICATION_CODE_SETS.md`](./APPLICATION_CODE_SETS.md).
 
 ---
 
-## How to add these through the UI
+## Every built-in list is general: nothing to set up
 
-These 32 code sets are **built-in**, so their codes (`GENDER`, `BLOOD_GROUP`, …) are reserved:
-forms look them up by these exact codes. That means **"New Code Set" will refuse them**
-("reserved for a built-in code set"). Use one of these instead:
+All 27 built-in lists exist **once** for the whole system. They are created when the backend
+starts, and only the **platform admin** changes them (**Platform → General Code Sets**). Every
+tenant and school simply picks from them; a tenant can't edit, import or re-create them. If a
+value is missing, ask the platform admin to add it for everyone.
 
-| Option | Steps | Result |
-|---|---|---|
-| **A. Seed defaults** (fastest) | Click **Seed defaults** | All 32 sets below are created, published, with the values listed. Existing sets are never overwritten. |
-| **B. Upload the ready-made file** | **Import Excel / CSV** → upload [`code-sets-seed.csv`](./code-sets-seed.csv) (this whole list + the 3 custom sets) → check the preview → **Import** | Built-in sets are created from the platform defaults, the custom sets are created and published. Re-uploading is safe: nothing is duplicated. |
-| **C. Your own Excel / CSV** | **Import Excel / CSV** → *Download template* → fill in → upload | Any built-in set you don't have is created from the platform default, then your extra values are added. Re-uploading is safe. |
+| Name | Code | Category | Values |
+|---|---|---|---|
+| Gender | `GENDER` | Other Trust Defaults | 2 |
+| Religion | `RELIGION` | Other Trust Defaults | 5 |
+| Nationality | `NATIONALITY` | Other Trust Defaults | 8 |
+| Relationship | `RELATIONSHIP` | Other Trust Defaults | 12 |
+| Exit Reason | `EXIT_REASON` | Other Trust Defaults | 6 (Graduated, Transferred, Relocated, Withdrawn by Parent, Expelled, Other) |
+| Blood Group | `BLOOD_GROUP` | Early Years & Child Health | 9 |
+| Genotype | `GENOTYPE` | Early Years & Child Health | 6 |
+| Immunization | `IMMUNIZATION` | Early Years & Child Health | 7 |
+| Medical Condition | `MEDICAL_CONDITION` | Early Years & Child Health | 8 |
+| Allergy | `ALLERGY` | Early Years & Child Health | 8 |
+| Attendance Schedule | `ATTENDANCE_SCHEDULE` | Early Years & Child Health | 2 |
+| Meal Plan | `MEAL_PLAN` | Early Years & Child Health | 4 |
+| Nap Schedule | `NAP_SCHEDULE` | Early Years & Child Health | 3 |
+| Residency Status | `RESIDENCY_STATUS` | Campus Operations & Logistics | 3 |
+| Transport Mode | `TRANSPORT_MODE` | Campus Operations & Logistics | 3 |
+| Document Type | `DOCUMENT_TYPE` | Campus Operations & Logistics | 10 |
+| Room Type | `ROOM_TYPE` | Campus Operations & Logistics | 6 |
+| Absence Reason | `ABSENCE_REASON` | Campus Operations & Logistics | 7 |
+| SSS Department | `SSS_DEPARTMENT` | Academic & Curriculum Standards | 4 |
+| Admission Type | `ADMISSION_TYPE` | Academic & Curriculum Standards | 4 |
+| Incident Type | `INCIDENT_TYPE` | Pastoral Care & Discipline | 9 |
+| Incident Severity | `INCIDENT_SEVERITY` | Pastoral Care & Discipline | 3 |
+| Sanction Type | `SANCTION_TYPE` | Pastoral Care & Discipline | 6 |
+| Merit Type | `MERIT_TYPE` | Pastoral Care & Discipline | 5 |
+| Staff Department | `STAFF_DEPARTMENT` | Staff & HR | 10 |
+| Qualification | `QUALIFICATION` | Staff & HR | 8 |
+| Employment Type | `EMPLOYMENT_TYPE` | Staff & HR | 4 |
 
-> `code-sets-seed.csv` is generated from this document — if you change the tables here, regenerate it (or edit the CSV directly in Excel).
-
-After seeding, open any set (click its name) to:
-
-- paste in a **Description** where it's blank (suggested text below),
-- add, rename, reorder or retire **values**,
-- switch **Policy** between *Enforced* and *Schools may add* (not for System sets).
-
-**Category** names as shown in the UI:
-Academic & Curriculum Standards · Early Years & Child Health · Campus Operations & Logistics ·
-Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
-
-**Policy**: *Enforced* = every school uses exactly this list · *Schools may add* = schools can append their own values.
-
-**Checklist**
-
-- [ ] Click **Seed defaults** (or import the Excel file)
-- [ ] Fill in blank descriptions (marked ✏️ below)
-- [ ] Review values for your trust (add / retire as needed)
-- [ ] Add bus routes to **Transport Mode** (schools can also add their own)
-- [ ] Create your trust's own custom code sets (last section)
+All are *Enforced*: schools choose from the list rather than add to it.
 
 ---
 
-## Summary
+## Your own lists
 
-| # | Name | Code | Category | Policy | Values |
-|---|---|---|---|---|---|
-| 1 | Gender | `GENDER` | Other Trust Defaults | Enforced | 2 |
-| 2 | Religion | `RELIGION` | Other Trust Defaults | Enforced | 5 |
-| 3 | Nationality | `NATIONALITY` | Other Trust Defaults | Enforced | 8 |
-| 4 | Relationship | `RELATIONSHIP` | Other Trust Defaults | Enforced | 12 |
-| 5 | Blood Group | `BLOOD_GROUP` | Early Years & Child Health | Enforced | 9 |
-| 6 | Genotype | `GENOTYPE` | Early Years & Child Health | Enforced | 6 |
-| 7 | Immunization | `IMMUNIZATION` | Early Years & Child Health | Enforced | 7 |
-| 8 | Medical Condition | `MEDICAL_CONDITION` | Early Years & Child Health | Schools may add | 8 |
-| 9 | Allergy | `ALLERGY` | Early Years & Child Health | Schools may add | 8 |
-| 10 | Attendance Schedule | `ATTENDANCE_SCHEDULE` | Early Years & Child Health | Schools may add | 2 |
-| 11 | Meal Plan | `MEAL_PLAN` | Early Years & Child Health | Schools may add | 4 |
-| 12 | Nap Schedule | `NAP_SCHEDULE` | Early Years & Child Health | Schools may add | 3 |
-| 13 | Residency Status | `RESIDENCY_STATUS` | Campus Operations & Logistics | Enforced | 3 |
-| 14 | Transport Mode | `TRANSPORT_MODE` | Campus Operations & Logistics | Schools may add | 3 |
-| 15 | Document Type | `DOCUMENT_TYPE` | Campus Operations & Logistics | Schools may add | 10 |
-| 16 | Room Type | `ROOM_TYPE` | Campus Operations & Logistics | Schools may add | 6 |
-| 17 | Attendance Status | `ATTENDANCE_STATUS` | Campus Operations & Logistics | Enforced (System) | 4 |
-| 18 | Absence Reason | `ABSENCE_REASON` | Campus Operations & Logistics | Schools may add | 7 |
-| 19 | SSS Department | `SSS_DEPARTMENT` | Academic & Curriculum Standards | Enforced | 4 |
-| 20 | Admission Type | `ADMISSION_TYPE` | Academic & Curriculum Standards | Enforced | 4 |
-| 21 | Assessment Type | `ASSESSMENT_TYPE` | Academic & Curriculum Standards | Enforced | 3 |
-| 22 | Grade Scale | `GRADE_SCALE` | Academic & Curriculum Standards | Enforced | 9 |
-| 23 | Incident Type | `INCIDENT_TYPE` | Pastoral Care & Discipline | Schools may add | 9 |
-| 24 | Incident Severity | `INCIDENT_SEVERITY` | Pastoral Care & Discipline | Enforced | 3 |
-| 25 | Sanction Type | `SANCTION_TYPE` | Pastoral Care & Discipline | Schools may add | 6 |
-| 26 | Merit Type | `MERIT_TYPE` | Pastoral Care & Discipline | Schools may add | 5 |
-| 27 | Staff Department | `STAFF_DEPARTMENT` | Staff & HR | Schools may add | 10 |
-| 28 | Qualification | `QUALIFICATION` | Staff & HR | Enforced | 8 |
-| 29 | Employment Type | `EMPLOYMENT_TYPE` | Staff & HR | Enforced | 4 |
-| 30 | Staff Category | `STAFF_CATEGORY` | Staff & HR | Enforced | 3 |
-| 31 | Designation | `DESIGNATION` | Staff & HR | Schools may add | 8 |
-| 32 | Assignment Type | `ASSIGNMENT_TYPE` | Staff & HR | Enforced | 4 |
+A tenant creates a list only for something its schools have that others don't (clubs,
+scholarships, …): **New Code Set**, or **Import Excel / CSV** with your own file or the example
+[`code-sets-seed.csv`](./code-sets-seed.csv) (CCA Clubs and Scholarship Type; see the last section).
+Re-uploading is safe. Rows for a built-in list are refused.
 
-✏️ = seeded **without** a description; paste the suggested text into the set's Description.
+The sections below describe each built-in list's values.
 
 ---
 
 ## Personal & health
 
-### 1. Gender — `GENDER`
+### 1. Gender — `GENDER` 🌐 General
 - **Category:** Other Trust Defaults · **Policy:** Enforced
 - **Description:** Learner and staff gender
 - **Used by:** Enroll Student, Add / Edit Staff, Staff Onboarding
@@ -95,7 +70,7 @@ Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
 | Male | `MALE` |
 | Female | `FEMALE` |
 
-### 2. Religion — `RELIGION`
+### 2. Religion — `RELIGION` 🌐 General
 - **Category:** Other Trust Defaults · **Policy:** Enforced
 - **Description:** Drives CRS / IRS subject allocation
 
@@ -107,7 +82,7 @@ Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
 | Other | `OTHER` |
 | Prefer not to say | `PREFER_NOT_TO_SAY` |
 
-### 3. Nationality — `NATIONALITY`
+### 3. Nationality — `NATIONALITY` 🌐 General
 - **Category:** Other Trust Defaults · **Policy:** Enforced
 - **Description:** Country of citizenship (ISO alpha-2 codes)
 
@@ -122,7 +97,7 @@ Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
 | American | `US` |
 | Other | `OTHER` |
 
-### 4. Relationship — `RELATIONSHIP`
+### 4. Relationship — `RELATIONSHIP` 🌐 General
 - **Category:** Other Trust Defaults · **Policy:** Enforced
 - **Description:** Guardians, emergency contacts, pickups and staff next of kin
 
@@ -141,7 +116,7 @@ Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
 | Driver | `DRIVER` |
 | Other | `OTHER` |
 
-### 5. Blood Group — `BLOOD_GROUP` ✏️
+### 5. Blood Group — `BLOOD_GROUP` 🌐 General
 - **Category:** Early Years & Child Health · **Policy:** Enforced
 - **Description:** Learner blood group for clinic and emergency records
 - **Used by:** Enroll Student
@@ -158,7 +133,7 @@ Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
 | AB− | `AB_NEG` |
 | Not yet tested | `UNKNOWN` |
 
-### 6. Genotype — `GENOTYPE`
+### 6. Genotype — `GENOTYPE` 🌐 General
 - **Category:** Early Years & Child Health · **Policy:** Enforced
 - **Description:** SS and SC raise the clinic alert
 - **Used by:** Enroll Student
@@ -172,7 +147,7 @@ Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
 | SC | `SC` | `clinicAlert: true` |
 | Not yet tested | `UNKNOWN` | |
 
-### 7. Immunization — `IMMUNIZATION`
+### 7. Immunization — `IMMUNIZATION` 🌐 General
 - **Category:** Early Years & Child Health · **Policy:** Enforced
 - **Description:** NPHCDA routine immunization schedule
 
@@ -186,8 +161,8 @@ Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
 | Hepatitis B | `HEPATITIS_B` |
 | Pneumococcal (PCV) | `PCV` |
 
-### 8. Medical Condition — `MEDICAL_CONDITION`
-- **Category:** Early Years & Child Health · **Policy:** Schools may add
+### 8. Medical Condition — `MEDICAL_CONDITION` 🌐 General
+- **Category:** Early Years & Child Health · **Policy:** Enforced
 - **Description:** Any selection raises the clinic alert
 
 | Label | Code |
@@ -201,8 +176,8 @@ Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
 | ADHD | `ADHD` |
 | Autism Spectrum | `AUTISM_SPECTRUM` |
 
-### 9. Allergy — `ALLERGY`
-- **Category:** Early Years & Child Health · **Policy:** Schools may add
+### 9. Allergy — `ALLERGY` 🌐 General
+- **Category:** Early Years & Child Health · **Policy:** Enforced
 - **Description:** Any selection raises the clinic alert
 
 | Label | Code |
@@ -216,8 +191,8 @@ Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
 | Sulfa | `SULFA` |
 | Dust / Pollen | `DUST_POLLEN` |
 
-### 10. Attendance Schedule — `ATTENDANCE_SCHEDULE`
-- **Category:** Early Years & Child Health · **Policy:** Schools may add
+### 10. Attendance Schedule — `ATTENDANCE_SCHEDULE` 🌐 General
+- **Category:** Early Years & Child Health · **Policy:** Enforced
 - **Description:** Early Years daycare schedule
 
 | Label | Code | Attributes |
@@ -225,8 +200,8 @@ Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
 | Full Day | `FULL_DAY` | `start: 07:30; end: 16:00` |
 | Half Day | `HALF_DAY` | `start: 07:30; end: 13:00` |
 
-### 11. Meal Plan — `MEAL_PLAN` ✏️
-- **Category:** Early Years & Child Health · **Policy:** Schools may add
+### 11. Meal Plan — `MEAL_PLAN` 🌐 General
+- **Category:** Early Years & Child Health · **Policy:** Enforced
 - **Description:** Early Years meal plan for kitchen and caregivers
 
 | Label | Code |
@@ -236,8 +211,8 @@ Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
 | Vegetarian | `VEGETARIAN` |
 | Allergy-Restricted | `ALLERGY_RESTRICTED` |
 
-### 12. Nap Schedule — `NAP_SCHEDULE` ✏️
-- **Category:** Early Years & Child Health · **Policy:** Schools may add
+### 12. Nap Schedule — `NAP_SCHEDULE` 🌐 General
+- **Category:** Early Years & Child Health · **Policy:** Enforced
 - **Description:** Early Years nap cohort and times
 
 | Label | Code | Attributes |
@@ -250,7 +225,7 @@ Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
 
 ## Enrollment, operations & attendance
 
-### 13. Residency Status — `RESIDENCY_STATUS` ✏️
+### 13. Residency Status — `RESIDENCY_STATUS` 🌐 General
 - **Category:** Campus Operations & Logistics · **Policy:** Enforced
 - **Description:** Day or boarding status of a learner
 
@@ -260,8 +235,8 @@ Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
 | Full Boarding | `BOARDING` |
 | Weekly Boarding | `WEEKLY_BOARDING` |
 
-### 14. Transport Mode — `TRANSPORT_MODE`
-- **Category:** Campus Operations & Logistics · **Policy:** Schools may add
+### 14. Transport Mode — `TRANSPORT_MODE` 🌐 General
+- **Category:** Campus Operations & Logistics · **Policy:** Enforced
 - **Description:** Schools append their own bus routes
 
 | Label | Code |
@@ -272,8 +247,8 @@ Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
 
 > Add your routes here (e.g. *Route 1: Maitama / Wuse II*), or let each school add its own.
 
-### 15. Document Type — `DOCUMENT_TYPE` ✏️
-- **Category:** Campus Operations & Logistics · **Policy:** Schools may add
+### 15. Document Type — `DOCUMENT_TYPE` 🌐 General
+- **Category:** Campus Operations & Logistics · **Policy:** Enforced
 - **Description:** Documents collected at admission or issued by the school
 
 | Label | Code |
@@ -289,8 +264,8 @@ Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
 | Student ID Card | `STUDENT_ID_CARD` |
 | Transcript | `TRANSCRIPT` |
 
-### 16. Room Type — `ROOM_TYPE` ✏️
-- **Category:** Campus Operations & Logistics · **Policy:** Schools may add
+### 16. Room Type — `ROOM_TYPE` 🌐 General
+- **Category:** Campus Operations & Logistics · **Policy:** Enforced
 - **Description:** Type of classroom or specialist space
 
 | Label | Code |
@@ -302,7 +277,7 @@ Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
 | Hall | `HALL` |
 | Library | `LIBRARY` |
 
-### 17. Attendance Status — `ATTENDANCE_STATUS` 🔒 System
+### 17. Attendance Status — `ATTENDANCE_STATUS` ❌ Removed (its own module keeps this list)
 - **Category:** Campus Operations & Logistics · **Policy:** Enforced
 - **Description:** System-defined: attendance counts depend on these codes
 - Labels can be renamed and reordered only; no adding, retiring or archiving.
@@ -314,8 +289,8 @@ Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
 | Excused Absence | `EXCUSED_ABSENT` |
 | Unexcused Absence | `UNEXCUSED_ABSENT` |
 
-### 18. Absence Reason — `ABSENCE_REASON` ✏️
-- **Category:** Campus Operations & Logistics · **Policy:** Schools may add
+### 18. Absence Reason — `ABSENCE_REASON` 🌐 General
+- **Category:** Campus Operations & Logistics · **Policy:** Enforced
 - **Description:** Reason recorded for a late or absent learner
 
 | Label | Code |
@@ -332,7 +307,7 @@ Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
 
 ## Academics
 
-### 19. SSS Department — `SSS_DEPARTMENT`
+### 19. SSS Department — `SSS_DEPARTMENT` 🌐 General
 - **Category:** Academic & Curriculum Standards · **Policy:** Enforced
 - **Description:** Shared with the Subjects Catalogue tracks
 
@@ -343,7 +318,7 @@ Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
 | Arts / Humanities | `ARTS` |
 | Technical | `TECHNICAL` |
 
-### 20. Admission Type — `ADMISSION_TYPE` ✏️
+### 20. Admission Type — `ADMISSION_TYPE` 🌐 General
 - **Category:** Academic & Curriculum Standards · **Policy:** Enforced
 - **Description:** How a learner joined the school
 
@@ -354,7 +329,7 @@ Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
 | Inter-State Transfer | `INTER_STATE_TRANSFER` |
 | Re-Admission | `RE_ADMISSION` |
 
-### 21. Assessment Type — `ASSESSMENT_TYPE`
+### 21. Assessment Type — `ASSESSMENT_TYPE` ❌ Removed (its own module keeps this list)
 - **Category:** Academic & Curriculum Standards · **Policy:** Enforced
 - **Description:** weight = % of term score; weights total 100
 
@@ -364,7 +339,7 @@ Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
 | CA 2 | `CA_2` | `weight: 20` |
 | Examination | `EXAM` | `weight: 60` |
 
-### 22. Grade Scale — `GRADE_SCALE`
+### 22. Grade Scale — `GRADE_SCALE` ❌ Removed (its own module keeps this list)
 - **Category:** Academic & Curriculum Standards · **Policy:** Enforced
 - **Description:** WAEC grading
 
@@ -384,8 +359,8 @@ Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
 
 ## Discipline & pastoral
 
-### 23. Incident Type — `INCIDENT_TYPE` ✏️
-- **Category:** Pastoral Care & Discipline · **Policy:** Schools may add
+### 23. Incident Type — `INCIDENT_TYPE` 🌐 General
+- **Category:** Pastoral Care & Discipline · **Policy:** Enforced
 - **Description:** Kind of conduct incident being logged
 
 | Label | Code |
@@ -400,7 +375,7 @@ Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
 | Disrespect | `DISRESPECT` |
 | Phone Misuse | `PHONE_MISUSE` |
 
-### 24. Incident Severity — `INCIDENT_SEVERITY` ✏️
+### 24. Incident Severity — `INCIDENT_SEVERITY` 🌐 General
 - **Category:** Pastoral Care & Discipline · **Policy:** Enforced
 - **Description:** Level 3 escalates to the Guidance & Counseling Board
 
@@ -410,8 +385,8 @@ Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
 | Level 2 – Moderate | `LEVEL_2` | |
 | Level 3 – Major | `LEVEL_3` | `escalate: true` |
 
-### 25. Sanction Type — `SANCTION_TYPE` ✏️
-- **Category:** Pastoral Care & Discipline · **Policy:** Schools may add
+### 25. Sanction Type — `SANCTION_TYPE` 🌐 General
+- **Category:** Pastoral Care & Discipline · **Policy:** Enforced
 - **Description:** Corrective measure applied for an incident
 
 | Label | Code |
@@ -423,8 +398,8 @@ Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
 | Suspension | `SUSPENSION` |
 | Expulsion | `EXPULSION` |
 
-### 26. Merit Type — `MERIT_TYPE`
-- **Category:** Pastoral Care & Discipline · **Policy:** Schools may add
+### 26. Merit Type — `MERIT_TYPE` 🌐 General
+- **Category:** Pastoral Care & Discipline · **Policy:** Enforced
 - **Description:** points = house points awarded
 
 | Label | Code | Attributes |
@@ -439,8 +414,8 @@ Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
 
 ## Staff & HR
 
-### 27. Staff Department — `STAFF_DEPARTMENT` ✏️
-- **Category:** Staff & HR · **Policy:** Schools may add
+### 27. Staff Department — `STAFF_DEPARTMENT` 🌐 General
+- **Category:** Staff & HR · **Policy:** Enforced
 - **Description:** Faculty or department a staff member belongs to
 
 | Label | Code |
@@ -456,7 +431,7 @@ Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
 | EYFS & Crèche | `EYFS_AND_CRECHE` |
 | Administration & Operations | `ADMINISTRATION_AND_OPERATIONS` |
 
-### 28. Qualification — `QUALIFICATION` ✏️
+### 28. Qualification — `QUALIFICATION` 🌐 General
 - **Category:** Staff & HR · **Policy:** Enforced
 - **Description:** Highest academic or professional qualification
 
@@ -471,7 +446,7 @@ Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
 | Registered Nurse | `REGISTERED_NURSE` |
 | OND / HND | `OND_HND_GENERAL` |
 
-### 29. Employment Type — `EMPLOYMENT_TYPE` ✏️
+### 29. Employment Type — `EMPLOYMENT_TYPE` 🌐 General
 - **Category:** Staff & HR · **Policy:** Enforced
 - **Description:** Terms of employment
 
@@ -482,7 +457,7 @@ Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
 | Contract | `CONTRACT` |
 | Temporary | `TEMPORARY` |
 
-### 30. Staff Category — `STAFF_CATEGORY` ✏️
+### 30. Staff Category — `STAFF_CATEGORY` ❌ Removed (its own module keeps this list)
 - **Category:** Staff & HR · **Policy:** Enforced
 - **Description:** Teaching, administrative or support staff
 
@@ -492,8 +467,8 @@ Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
 | Administrative | `ADMINISTRATIVE` |
 | Support | `SUPPORT` |
 
-### 31. Designation — `DESIGNATION`
-- **Category:** Staff & HR · **Policy:** Schools may add
+### 31. Designation — `DESIGNATION` ❌ Removed (its own module keeps this list)
+- **Category:** Staff & HR · **Policy:** Enforced
 - **Description:** Job title shown on staff profiles (separate from system roles)
 
 | Label | Code |
@@ -507,7 +482,7 @@ Pastoral Care & Discipline · Staff & HR · Other Trust Defaults
 | Campus Director | `CAMPUS_DIRECTOR` |
 | Academic Quality Advisor | `ACADEMIC_QUALITY_ADVISOR` |
 
-### 32. Assignment Type — `ASSIGNMENT_TYPE` ✏️
+### 32. Assignment Type — `ASSIGNMENT_TYPE` ❌ Removed (its own module keeps this list)
 - **Category:** Staff & HR · **Policy:** Enforced
 - **Description:** Type of teaching or support assignment
 
@@ -529,14 +504,13 @@ These are trust-specific, so they're **not** reserved — create them with **New
 |---|---|---|---|---|---|
 | CCA Clubs | `CCA_CLUBS` | Pastoral Care & Discipline | Schools may add | Co-curricular clubs learners can register for each term | JETS Club, Press Club, Debate Society, Red Cross, Literary & Drama |
 | Scholarship Type | `SCHOLARSHIP_TYPE` | Academic & Curriculum Standards | Enforced | Scholarships and bursaries awarded by the trust | Academic Merit (`discountPercent: 50`), Staff Child (`discountPercent: 30`), Sibling Discount (`discountPercent: 10`) |
-| Exit Reason | `EXIT_REASON` | Other Trust Defaults | Enforced | Why a learner or staff member left the trust | Graduated, Transferred, Relocated, Withdrawn by Parent, Resigned, Contract Ended |
 
 ---
 
 ## Not created here
 
 These come from their own modules, not from code sets — don't create them in the hub
-(the import rejects them):
+(the import rejects the reserved ones):
 
 | Data | Managed in |
 |---|---|
@@ -545,3 +519,6 @@ These come from their own modules, not from code sets — don't create them in t
 | Academic Sessions & Terms | Tenant Settings → Academic Calendar |
 | Class Levels, Education Tiers | System-defined |
 | States & LGAs | Locations reference data |
+| Attendance marks (Present, Late, Absent, Excused) | Fixed in the attendance module |
+| Grade bands and score parts (CA 1, CA 2, Exam) | Assessment scheme of each section |
+| Staff job titles | Fixed list in the staff module |

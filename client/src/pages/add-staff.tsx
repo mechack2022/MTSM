@@ -8,6 +8,7 @@
 // - System Access & Invitation settings
 // ============================================================================
 
+import { useSchoolTiers } from '@/hooks/use-schools'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { PageHeader, UnifiedSidebar } from '@/components/layout'
@@ -40,7 +41,12 @@ const ACCESS_ICON: Record<AccessRoleCode, string> = {
 
 export default function AddStaffPage() {
   const navigate = useNavigate()
-  const [selectedSection, setSelectedSection] = useState<SchoolSection>('EARLY_YEARS')
+  // Staff are posted to a tier this school offers
+  const schoolTiers = useSchoolTiers()
+  const sectionChoices = schoolTiers.pick(['EARLY_YEARS', 'PRIMARY', 'JUNIOR_SECONDARY', 'SENIOR_SECONDARY'] as SchoolSection[])
+  const [chosenSection, setSelectedSection] = useState<SchoolSection | null>(null)
+  const selectedSection: SchoolSection =
+    chosenSection && sectionChoices.includes(chosenSection) ? chosenSection : sectionChoices[0] ?? 'EARLY_YEARS'
   const [sendCredentials, setSendCredentials] = useState(true)
   const [issueBiometricId, setIssueBiometricId] = useState(true)
 
@@ -50,7 +56,9 @@ export default function AddStaffPage() {
   const [job, setJob] = useState<StaffRole | ''>('')
   const [access, setAccess] = useState<AccessRoleCode | null>(null)
   const jobs = roleOptions.data?.jobs ?? []
-  const groups = JOB_GROUPS.map((g) => ({ ...g, jobs: jobs.filter((j) => j.category === g.category) })).filter((g) => g.jobs.length > 0)
+  // Tier job groups (e.g. "Early years") only for tiers the school offers
+  const TIER_GROUPS = ['EARLY_YEARS', 'PRIMARY', 'JUNIOR_SECONDARY', 'SENIOR_SECONDARY']
+  const groups = JOB_GROUPS.filter((g) => !TIER_GROUPS.includes(g.category) || schoolTiers.offers(g.category)).map((g) => ({ ...g, jobs: jobs.filter((j) => j.category === g.category) })).filter((g) => g.jobs.length > 0)
   const suggested = jobs.find((j) => j.code === job)?.suggestedAccess ?? null
   const chosenAccess = access ?? suggested
 
@@ -420,7 +428,7 @@ export default function AddStaffPage() {
                             { value: 'PRIMARY' as SchoolSection, icon: 'auto_stories', label: 'Primary (Basic 1-6)' },
                             { value: 'JUNIOR_SECONDARY' as SchoolSection, icon: 'menu_book', label: 'Junior Sec. (JSS)' },
                             { value: 'SENIOR_SECONDARY' as SchoolSection, icon: 'school', label: 'Senior Sec. (SSS)' },
-                          ].map((section) => (
+                          ].filter((section) => sectionChoices.includes(section.value)).map((section) => (
                             <label
                               key={section.value}
                               className={`relative flex flex-col items-center justify-center p-2 rounded-lg cursor-pointer hover:bg-[var(--md-sys-color-surface-container,#eaedff)] transition-all shadow-sm ${

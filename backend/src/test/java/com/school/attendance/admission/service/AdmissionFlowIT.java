@@ -42,7 +42,7 @@ import static org.mockito.Mockito.when;
 @DataJpaTest
 @ActiveProfiles("test")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({AdmissionPipelineService.class, AdmissionIntakeService.class, QuestionBankService.class, AdmissionApplicationService.class,
+@Import({com.school.attendance.school.service.SchoolTiers.class, com.school.attendance.academiccalendar.service.CalendarScope.class, AdmissionPipelineService.class, AdmissionIntakeService.class, QuestionBankService.class, AdmissionApplicationService.class,
         EntranceTestService.class, ExamPortalService.class, OfferPortalService.class, AdmissionJournal.class, AdmissionViews.class,
         AdmissionSeats.class, AdmissionAudit.class, com.school.attendance.audit.service.AuditLogService.class,
         com.school.attendance.audit.mapper.AuditLogMapper.class, com.school.attendance.user.service.UserContactRules.class})
@@ -66,6 +66,9 @@ class AdmissionFlowIT {
     @MockBean EmailService emailService;
     @MockBean SchoolRepository schoolRepository;
     @MockBean CodeSetLookupService codeSets;
+    @MockBean com.school.attendance.security.TenantContext ctx;
+    @Autowired com.school.attendance.academiccalendar.repository.AcademicSessionRepository sessionRepo;
+    @Autowired com.school.attendance.academiccalendar.repository.AcademicTermRepository termRepo;
 
     @Autowired AdmissionPipelineService pipelines;
     @Autowired AdmissionIntakeService intakes;
@@ -87,12 +90,31 @@ class AdmissionFlowIT {
     final UUID schoolId = UUID.randomUUID();
     final Actor admin = new Actor(UUID.randomUUID(), "Mr. Admin", true);
     final Actor registrar = new Actor(UUID.randomUUID(), "Mrs. Registrar", false);
+    /** The session applicants join: upcoming, its First Term ending well after intakes close. */
+    com.school.attendance.academiccalendar.entity.AcademicSession nextSession;
+    com.school.attendance.academiccalendar.entity.AcademicTerm firstTerm;
 
     @BeforeEach
     void school() {
         School school = School.builder().name("Covenant Junior Secondary").tenantId(tenantId)
                 .educationalTiers(new HashSet<>(Set.of(EducationalTier.JUNIOR_SECONDARY, EducationalTier.PRIMARY))).build();
         when(schoolRepository.findById(any())).thenReturn(Optional.of(school));
+        when(ctx.getCurrentTenantId()).thenReturn(Optional.of(tenantId));
+        nextSession = calendarSession("2027/2028", LocalDate.now().minusDays(10), com.school.attendance.academiccalendar.entity.SessionStatus.UPCOMING);
+        firstTerm = termRepo.findBySessionIdOrderBySequenceAsc(nextSession.getId()).get(0);
+    }
+
+    /** A session of the tenant calendar with three terms of about three months. */
+    com.school.attendance.academiccalendar.entity.AcademicSession calendarSession(String name, LocalDate start,
+                                                                                  com.school.attendance.academiccalendar.entity.SessionStatus status) {
+        var s = sessionRepo.save(com.school.attendance.academiccalendar.entity.AcademicSession.builder().tenantId(tenantId).name(name)
+                .label(name).startDate(start).endDate(start.plusDays(320)).status(status).inheritStatutoryHolidays(false).revision(1L).build());
+        for (int i = 0; i < 3; i++) {
+            termRepo.save(com.school.attendance.academiccalendar.entity.AcademicTerm.builder().sessionId(s.getId()).tenantId(tenantId)
+                    .sequence(i + 1).name(new String[]{"First Term", "Second Term", "Third Term"}[i])
+                    .startDate(start.plusDays(i * 110L)).endDate(start.plusDays(i * 110L + 95)).build());
+        }
+        return s;
     }
 
     @Test
@@ -114,9 +136,9 @@ class AdmissionFlowIT {
                 .hasMessageContaining("is not a Junior Secondary class");
 
         // ---- School: intake and applicant
-        AdmissionIntake intake = intakes.create(tenantId, schoolId, new AdmissionRequests.SaveIntake("2027/2028 First Intake", "2027/2028",
+        AdmissionIntake intake = intakes.create(tenantId, schoolId, new AdmissionRequests.SaveIntake(null, nextSession.getId(), null,
                 List.of(SchoolSection.JUNIOR_SECONDARY), LocalDate.now().minusDays(5), LocalDate.now().plusDays(30), AdmissionIntake.Status.OPEN,
-                null, null), admin);
+                null, null, null), admin);
         AdmissionApplication app = applications.register(tenantId, schoolId, register(intake.getId(), "Chidera"), registrar);
         assertThat(app.getRef()).isEqualTo("ADM-2027-0001");
         assertThat(app.getGuardianPhone()).startsWith("+234");
@@ -135,19 +157,23 @@ class AdmissionFlowIT {
         applications.advance(absent.getId(), schoolId, registrar);
 
         // ---- Paper: ENG fixed (q1 + q2 = 4 marks), MTH random 2 x 3 marks = 6
-        EntranceTestPaper paper = tests.create(tenantId, schoolId, new AdmissionRequests.SavePaper(intake.getId(), "JSS 1 Common Entrance",
+        EntranceTestPaper paper = tests.create(tenantId, schoolId, new AdmissionRequests.SavePaper(intake.getId(), null,
                 SchoolSection.JUNIOR_SECONDARY, "JSS 1", EntranceTestPaper.Mode.CBT, EntranceTestPaper.Venue.SCHOOL,
                 LocalDate.now(), LocalTime.of(9, 0), 60, "Answer every question.", 50, true, List.of(
                 new TestSection("sec-eng", "ENG", TestSection.Selection.FIXED, List.of(q1.getId(), q2.getId()), 0, 0, 0),
                 new TestSection("sec-mth", "MTH", TestSection.Selection.RANDOM, List.of(), 2, 3, 0))));
         assertThat(tests.problems(paper)).isEmpty();
         assertThat(tests.maxMarks(paper)).isEqualTo(10);
-        EntranceTestPaper other = tests.create(tenantId, schoolId, new AdmissionRequests.SavePaper(intake.getId(), "Wrong class picks",
+        // The name comes from the class and intake (its session and joining term)
+        assertThat(paper.getName()).isEqualTo("JSS 1 Entrance Test – 2027/2028 First Term");
+        EntranceTestPaper other = tests.create(tenantId, schoolId, new AdmissionRequests.SavePaper(intake.getId(), "Wrong picks",
                 SchoolSection.JUNIOR_SECONDARY, "jss1", EntranceTestPaper.Mode.CBT, EntranceTestPaper.Venue.SCHOOL,
                 LocalDate.now(), LocalTime.of(9, 0), 60, null, 50, true, List.of(
                 new TestSection("sec-m", "MTH", TestSection.Selection.FIXED, List.of(jss2.getId()), 0, 0, 0),
                 new TestSection("sec-e", "ENG", TestSection.Selection.RANDOM, List.of(), 3, 1, 0))));
         assertThat(other.getLevel()).isEqualTo("JSS 1");
+        assertThat(other.getName()).isEqualTo("JSS 1 Entrance Test – 2027/2028 First Term – Wrong picks");
+        assertPaperRules(intake);
         assertThat(tests.problems(other)).containsExactly(
                 "MTH: a picked question is not set for JSS 1. Pick JSS 1 questions only.",
                 "ENG: the bank has 2 approved JSS 1 questions, fewer than the 3 to draw.");
@@ -253,11 +279,14 @@ class AdmissionFlowIT {
         AdmissionApplication placed = applications.get(app.getId(), schoolId);
         assertThat(applications.stageOf(placed).type()).isEqualTo(PipelineStage.Type.PLACEMENT);
 
-        assertThatThrownBy(() -> applications.requireReadyForEnrolment(app.getId(), schoolId, SchoolSection.JUNIOR_SECONDARY, registrar))
+        assertThatThrownBy(() -> applications.requireReadyForEnrolment(app.getId(), schoolId, SchoolSection.JUNIOR_SECONDARY, nextSession.getId(), registrar))
                 .hasMessage("Only the School Admin can confirm enrolment.");
-        assertThatThrownBy(() -> applications.requireReadyForEnrolment(app.getId(), schoolId, SchoolSection.PRIMARY, admin))
+        assertThatThrownBy(() -> applications.requireReadyForEnrolment(app.getId(), schoolId, SchoolSection.PRIMARY, nextSession.getId(), admin))
                 .hasMessageContaining("applied for");
-        AdmissionApplication ready = applications.requireReadyForEnrolment(app.getId(), schoolId, SchoolSection.JUNIOR_SECONDARY, admin);
+        // Admitted for 2027/2028: placing the learner in another session is refused
+        assertThatThrownBy(() -> applications.requireReadyForEnrolment(app.getId(), schoolId, SchoolSection.JUNIOR_SECONDARY, UUID.randomUUID(), admin))
+                .hasMessageContaining("was admitted for the 2027/2028 session");
+        AdmissionApplication ready = applications.requireReadyForEnrolment(app.getId(), schoolId, SchoolSection.JUNIOR_SECONDARY, nextSession.getId(), admin);
         applications.markEnrolled(ready, UUID.randomUUID(), "COV/2027/0001", admin);
         assertThat(applications.get(app.getId(), schoolId).getStatus()).isEqualTo(AdmissionApplication.Status.ENROLLED);
 
@@ -405,7 +434,7 @@ class AdmissionFlowIT {
         assertThat(s.attempts()).singleElement().satisfies(p -> {
             assertThat(p.kind()).isEqualTo("RESCHEDULE");
             assertThat(p.status()).isEqualTo(CandidateSitting.Status.ABSENT);
-            assertThat(p.paperName()).isEqualTo("Saturday sitting");
+            assertThat(p.paperName()).isEqualTo("JSS 1 Entrance Test – 2027/2028 First Term – Saturday sitting");
         });
         assertThat(messages.findByApplicationIdOrderByCreatedAtAsc(moved.getId())).extracting(AdmissionMessage::getSubject)
                 .contains("Entrance test: new date and exam slip");
@@ -548,13 +577,104 @@ class AdmissionFlowIT {
                 });
     }
 
+    private AdmissionRequests.SaveIntake save(String label, UUID sessionId, UUID termId, LocalDate opens, LocalDate closes,
+                                              Map<String, Integer> seats, Boolean legacy) {
+        return new AdmissionRequests.SaveIntake(label, sessionId, termId, List.of(SchoolSection.JUNIOR_SECONDARY), opens, closes,
+                AdmissionIntake.Status.OPEN, seats, null, legacy);
+    }
+
+    @Test
+    void anIntakeBelongsToASessionOfTheCalendarAndItsDatesFollowTheJoiningTerm() {
+        AdmissionIntake intake = intakes.create(tenantId, schoolId, save(null, nextSession.getId(), null,
+                LocalDate.now(), LocalDate.now().plusDays(30), null, null), admin);
+        assertThat(intake.getSession()).isEqualTo("2027/2028");
+        // The name is built from the session and joining term, so it always says what the intake is for
+        assertThat(intake.getName()).isEqualTo("2027/2028 First Term Intake");
+        // A second intake for the same term needs a label to tell it apart
+        assertThatThrownBy(() -> intakes.create(tenantId, schoolId, save(null, nextSession.getId(), null,
+                LocalDate.now(), LocalDate.now().plusDays(30), null, null), admin))
+                .hasMessageContaining("already exists. Add a label");
+        assertThat(intakes.create(tenantId, schoolId, save("second batch", nextSession.getId(), null,
+                LocalDate.now(), LocalDate.now().plusDays(30), null, null), admin).getName())
+                .isEqualTo("2027/2028 First Term Intake – second batch");
+        // The label can't repeat (or contradict) the session or term
+        assertThatThrownBy(() -> intakes.create(tenantId, schoolId, save("2025/2026 batch", nextSession.getId(), null,
+                LocalDate.now(), LocalDate.now().plusDays(30), null, null), admin))
+                .hasMessageContaining("Leave the session out of the label");
+        assertThat(intake.getTermId()).isEqualTo(firstTerm.getId());
+        var view = intakes.response(intake);
+        assertThat(view.termName()).isEqualTo("First Term");
+        assertThat(view.sessionStatus()).isEqualTo("UPCOMING");
+
+        // A mid-year intake joins the Second Term
+        var second = termRepo.findBySessionIdOrderBySequenceAsc(nextSession.getId()).get(1);
+        AdmissionIntake midYear = intakes.create(tenantId, schoolId, save(null, nextSession.getId(), second.getId(),
+                second.getStartDate(), second.getEndDate(), null, null), admin);
+        // With no session before it, an intake opens at most 12 months before its term
+        assertThatThrownBy(() -> intakes.create(tenantId, schoolId, save("early", nextSession.getId(), second.getId(),
+                second.getStartDate().minusMonths(12).minusDays(1), second.getEndDate(), null, null), admin))
+                .hasMessageContaining("12 months before the joining term starts");
+        // Admissions for the following session run during this one, from its first day
+        var following = calendarSession("2028/2029", nextSession.getStartDate().plusDays(330),
+                com.school.attendance.academiccalendar.entity.SessionStatus.UPCOMING);
+        var followingFirst = termRepo.findBySessionIdOrderBySequenceAsc(following.getId()).get(0);
+        assertThat(intakes.create(tenantId, schoolId, save(null, following.getId(), null,
+                nextSession.getStartDate(), LocalDate.now().plusDays(30), null, null), admin).getOpensOn())
+                .isEqualTo(nextSession.getStartDate());
+        assertThatThrownBy(() -> intakes.create(tenantId, schoolId, save("too early", following.getId(), null,
+                nextSession.getStartDate().minusDays(1), followingFirst.getEndDate(), null, null), admin))
+                .hasMessageContaining("can't open before")
+                .hasMessageContaining("start of the 2027/2028 session");
+        assertThat(midYear.getTermId()).isEqualTo(second.getId());
+        assertThat(midYear.getName()).isEqualTo("2027/2028 Second Term Intake");
+
+        // Not in the calendar, closing after the joining term, an ended session
+        assertThatThrownBy(() -> intakes.create(tenantId, schoolId, save("x", UUID.randomUUID(), null, LocalDate.now(), LocalDate.now(), null, null), admin))
+                .isInstanceOf(com.school.attendance.common.exception.FieldValidationException.class)
+                .hasMessageContaining("Pick a session from your school's academic calendar");
+        assertThatThrownBy(() -> intakes.create(tenantId, schoolId, save("x", nextSession.getId(), null, LocalDate.now(),
+                firstTerm.getEndDate().plusDays(1), null, null), admin))
+                .hasMessageContaining("Applications must close by the end of First Term");
+        var past = calendarSession("2020/2021", LocalDate.now().minusYears(5), com.school.attendance.academiccalendar.entity.SessionStatus.ARCHIVED);
+        assertThatThrownBy(() -> intakes.create(tenantId, schoolId, save("x", past.getId(), null, LocalDate.now(), LocalDate.now(), null, null), admin))
+                .hasMessageContaining("is over");
+
+        // Another tenant can't reach this school's intake
+        when(ctx.getCurrentTenantId()).thenReturn(Optional.of(UUID.randomUUID()));
+        assertThat(intakes.list(schoolId)).isEmpty();
+        assertThatThrownBy(() -> intakes.get(intake.getId(), schoolId)).hasMessageContaining("Intake not found");
+    }
+
+    @Test
+    void aLegacyIntakeHoldsOldRecordsOnly() {
+        var past = calendarSession("2019/2020", LocalDate.now().minusYears(6), com.school.attendance.academiccalendar.entity.SessionStatus.ARCHIVED);
+        AdmissionIntake legacy = intakes.create(tenantId, schoolId, save(null, past.getId(), null,
+                null, null, Map.of("JSS 1", 40), true), admin);
+        assertThat(legacy.isLegacy()).isTrue();
+        assertThat(legacy.getName()).isEqualTo("2019/2020 First Term Admissions (imported)");
+        assertThat(legacy.getStatus()).isEqualTo(AdmissionIntake.Status.CLOSED);
+        assertThat(legacy.getSeats()).isEmpty();
+        assertThat(legacy.getOpensOn()).isNull();
+
+        assertThatThrownBy(() -> applications.register(tenantId, schoolId, register(legacy.getId(), "Ngozi"), registrar))
+                .hasMessageContaining("legacy intake");
+    }
+
+    @Test
+    void oldTypedNamesKeepOnlyTheirDistinguishingWords() {
+        assertThat(AdmissionIntakeService.labelFromOldName("2027/2028 intake session", "2027/2028", "First Term")).isNull();
+        assertThat(AdmissionIntakeService.labelFromOldName("2027/2028 First Intake", "2027/2028", "First Term")).isNull();
+        assertThat(AdmissionIntakeService.labelFromOldName("2027/2028 second batch admission intake", "2027/2028", "First Term"))
+                .isEqualTo("Second batch admission");
+    }
+
     private AdmissionIntake intake(Map<String, Integer> seats, boolean autoOffer) {
         return intakes.create(tenantId, schoolId, intakeRequest(seats, autoOffer), admin);
     }
 
-    private static AdmissionRequests.SaveIntake intakeRequest(Map<String, Integer> seats, boolean autoOffer) {
-        return new AdmissionRequests.SaveIntake("2027/2028 Intake", "2027/2028", List.of(SchoolSection.JUNIOR_SECONDARY),
-                LocalDate.now().minusDays(5), LocalDate.now().plusDays(30), AdmissionIntake.Status.OPEN, seats, autoOffer);
+    private AdmissionRequests.SaveIntake intakeRequest(Map<String, Integer> seats, boolean autoOffer) {
+        return new AdmissionRequests.SaveIntake(null, nextSession.getId(), null, List.of(SchoolSection.JUNIOR_SECONDARY),
+                LocalDate.now().minusDays(5), LocalDate.now().plusDays(30), AdmissionIntake.Status.OPEN, seats, autoOffer, null);
     }
 
     private AdmissionSeats.ClassSeats seat(AdmissionIntake intake) {
@@ -580,6 +700,29 @@ class AdmissionFlowIT {
 
     private void exempt(AdmissionApplication a) {
         applications.exemptFromTest(a.getId(), schoolId, "SIBLING", "Brother is in JSS 3", admin);
+    }
+
+    private AdmissionRequests.SavePaper writtenPaper(AdmissionIntake intake, String label, LocalDate date) {
+        return new AdmissionRequests.SavePaper(intake.getId(), label, SchoolSection.JUNIOR_SECONDARY, "JSS 1", EntranceTestPaper.Mode.PAPER,
+                EntranceTestPaper.Venue.SCHOOL, date, LocalTime.of(9, 0), 60, null, 50, false,
+                List.of(new TestSection("sec-eng", "ENG", TestSection.Selection.FIXED, List.of(), 0, 0, 40)));
+    }
+
+    /** Names are unique per intake; the date sits between today/the intake's opening and the end of the joining term. */
+    private void assertPaperRules(AdmissionIntake intake) {
+        assertThatThrownBy(() -> tests.create(tenantId, schoolId, writtenPaper(intake, null, LocalDate.now())))
+                .hasMessageContaining("already exists in this intake");
+        assertThatThrownBy(() -> tests.create(tenantId, schoolId, writtenPaper(intake, "JSS1 batch", LocalDate.now())))
+                .hasMessageContaining("Leave the class out of the label");
+        assertThatThrownBy(() -> tests.create(tenantId, schoolId, writtenPaper(intake, "Late", LocalDate.now().minusDays(1))))
+                .hasMessageContaining("can't be in the past");
+        assertThatThrownBy(() -> tests.create(tenantId, schoolId, writtenPaper(intake, "Late", firstTerm.getEndDate().plusDays(1))))
+                .hasMessageContaining("must be by the end of First Term");
+        // Before the intake opens: an intake opening next week, a test tomorrow
+        AdmissionIntake later = intakes.create(tenantId, schoolId, save("Late round", nextSession.getId(), null,
+                LocalDate.now().plusDays(7), LocalDate.now().plusDays(20), null, null), admin);
+        assertThatThrownBy(() -> tests.create(tenantId, schoolId, writtenPaper(later, null, LocalDate.now().plusDays(1))))
+                .hasMessageContaining("can't be before " + later.getName() + " opens");
     }
 
     /** A scheduled (published) written paper test for JSS 1 in the intake. */

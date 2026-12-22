@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.function.Function;
@@ -44,6 +45,7 @@ public class EntranceTestService {
     private final AdmissionIntakeService intakeService;
     private final AdmissionJournal journal;
     private final AdmissionAudit audit;
+    private final com.school.attendance.academiccalendar.repository.AcademicTermRepository termRepository;
 
     // ---- Papers --------------------------------------------------------------------
 
@@ -79,6 +81,7 @@ public class EntranceTestService {
 
     private void apply(EntranceTestPaper p, AdmissionRequests.SavePaper r) {
         AdmissionIntake intake = intakeService.get(r.intakeId(), p.getSchoolId());
+        AdmissionIntakeService.requireNotLegacy(intake, "entrance test papers");
         if (!intake.getSections().contains(r.section())) {
             throw new BusinessException(intake.getName() + " does not admit into " + r.section().getDisplayName() + ".");
         }
@@ -91,10 +94,48 @@ public class EntranceTestService {
             if (s.selection() == null) throw new BusinessException("Pick fixed or random questions for every subject.");
             if (s.randomCount() < 0 || s.marksEach() < 0 || s.paperMaxMarks() < 0) throw new BusinessException("Counts and marks cannot be negative.");
         }
+        String level = AdmissionLevels.canonical(r.section(), r.level());
+        var term = intake.getTermId() == null ? null : termRepository.findById(intake.getTermId()).orElse(null);
+        Map<String, String> errors = new LinkedHashMap<>();
+
+        // ---- Name: built from the class and intake; the label only tells papers apart
+        String label = r.label() == null || r.label().isBlank() ? null : r.label().trim().replaceAll("\\s+", " ");
+        if (label != null) {
+            String l = label.toLowerCase(Locale.ROOT);
+            if (label.matches(".*\\d{4}\\s*/\\s*\\d{4}.*")) {
+                errors.put("label", "Leave the session out of the label: it's added from the intake.");
+            } else if (l.replace(" ", "").contains(level.toLowerCase(Locale.ROOT).replace(" ", ""))) {
+                errors.put("label", "Leave the class out of the label: it's added from the class you pick.");
+            } else if (term != null && l.contains(term.getName().toLowerCase(Locale.ROOT))) {
+                errors.put("label", "Leave the term out of the label: it's added from the intake.");
+            }
+        }
+        String name = paperName(level, intake, term == null ? null : term.getName(), label);
+        boolean taken = paperRepository.findBySchoolIdOrderByTestDateDesc(p.getSchoolId()).stream()
+                .anyMatch(o -> !o.getId().equals(p.getId()) && intake.getId().equals(o.getIntakeId()) && o.getName().equalsIgnoreCase(name));
+        if (taken) {
+            errors.put("label", "\"" + name + "\" already exists in this intake. Add a label, e.g. Resit or Saturday sitting.");
+        }
+
+        // ---- Test date: from today and from when the intake opens, to the end of the joining term
+        LocalDate date = r.testDate();
+        LocalDate today = com.school.attendance.academiccalendar.service.CalendarMath.today();
+        if (date.isBefore(today)) {
+            errors.put("testDate", "The test date can't be in the past.");
+        } else if (intake.getOpensOn() != null && date.isBefore(intake.getOpensOn())) {
+            errors.put("testDate", "The test can't be before " + intake.getName() + " opens on " + day(intake.getOpensOn())
+                    + ": no applicant can be registered before then.");
+        } else if (term != null && date.isAfter(term.getEndDate())) {
+            errors.put("testDate", "The test must be by the end of " + term.getName() + " (" + day(term.getEndDate())
+                    + "), the term these applicants join.");
+        }
+        if (!errors.isEmpty()) throw new com.school.attendance.common.exception.FieldValidationException(errors);
+
         p.setIntakeId(intake.getId());
-        p.setName(r.name().trim());
+        p.setName(name);
+        p.setLabel(label);
         p.setSection(r.section());
-        p.setLevel(AdmissionLevels.canonical(r.section(), r.level()));
+        p.setLevel(level);
         p.setMode(r.mode());
         p.setVenue(r.mode() == Mode.PAPER ? Venue.SCHOOL : r.venue());
         p.setTestDate(r.testDate());
@@ -107,6 +148,19 @@ public class EntranceTestService {
                 .map(s -> new TestSection(s.id(), s.subject(), s.selection(), List.copyOf(s.questionIds()),
                         s.randomCount(), s.marksEach(), s.paperMaxMarks()))
                 .toList()));
+    }
+
+    /**
+     * "JSS 1 Entrance Test – 2026/2027 First Term" (+ " – label"). An intake not linked to the
+     * calendar has no term: "JSS 1 Entrance Test – {intake name}".
+     */
+    public static String paperName(String level, AdmissionIntake intake, String termName, String label) {
+        String base = level + " Entrance Test – " + (termName == null ? intake.getName() : intake.getSession() + " " + termName);
+        return label == null ? base : base + " – " + label;
+    }
+
+    private static String day(LocalDate d) {
+        return d.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH));
     }
 
     /** What still stops a draft paper from being scheduled; empty when it is ready. */

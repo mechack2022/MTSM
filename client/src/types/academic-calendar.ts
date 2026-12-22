@@ -25,7 +25,7 @@ export interface AcademicTerm {
 
 export interface AcademicSession {
   id: string
-  /** null = tenant default calendar */
+  /** null = tenant calendar; set = the school's own session */
   schoolId: string | null
   /** "2026/2027" */
   name: string
@@ -50,6 +50,10 @@ export interface AcademicSession {
   activatedAt: string | null
   archivedAt: string | null
   archivedBy: string | null
+  /** A past session added for records from before the system (archived, editable) */
+  historical: boolean | null
+  /** School sessions only: the day the school went back to the tenant calendar */
+  returnedToTenantOn: string | null
   revision: number
   createdAt: string
   updatedAt: string
@@ -91,10 +95,12 @@ export interface SessionInput {
   /** "2026/2027" */
   name: string
   label?: string
-  /** Default to the first term's start / last term's end */
-  startDate?: string
-  endDate?: string
+  /** Required; the end is after the start */
+  startDate: string
+  endDate: string
   terms: TermInput[]
+  /** Create only: a past session for records from before the system (must have ended) */
+  historical?: boolean
   /** Create only: generate Nigerian public holidays (default true) */
   inheritStatutoryHolidays?: boolean
   /** Create only: make it current immediately (archives the previous current) */
@@ -117,4 +123,17 @@ export const HOLIDAY_TYPE_LABELS: Record<HolidayType, string> = {
   SCHOOL_BREAK: 'School break',
   SCHOOL_EVENT: 'School event',
   EXAM_PERIOD: 'Exam period',
+}
+
+/** School Settings → Academic Calendar */
+export interface SchoolCalendar {
+  schoolId: string
+  /** true while the school has its own current or upcoming session */
+  usesOwnCalendar: boolean
+  /** Sessions the school runs on, newest first: its own (schoolId set) and the tenant's */
+  sessions: AcademicSession[]
+  /** The tenant calendar as the tenant admin made it */
+  tenantSessions: AcademicSession[]
+  /** The school's own past sessions, including any it returned to the tenant */
+  ownArchived: AcademicSession[]
 }

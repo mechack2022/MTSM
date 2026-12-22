@@ -28,11 +28,14 @@ public class ClassArmService {
     private final ClassArmRepository classArmRepository;
     private final StaffRepository staffRepository;
     private final UserRepository userRepository;
+    private final com.school.attendance.school.service.SchoolTiers schoolTiers;
 
     @Transactional
     public ClassArmResponse createClassArm(UUID schoolId, UUID tenantId, UUID createdBy,
                                            CreateClassArmRequest request) {
         log.info("Creating class arm: {} {} for school: {}", request.getClassName(), request.getArmName(), schoolId);
+        // Only classes of the tiers this school offers
+        schoolTiers.require(schoolId, request.getSchoolSection());
 
         // Check for duplicate class arm (class name + arm name must be unique within school and academic year)
         boolean exists;

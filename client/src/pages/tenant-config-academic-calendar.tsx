@@ -7,7 +7,7 @@
 // metrics still uses the dummy config-inheritance store.
 // ============================================================================
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import {
   useAcademicSessions,
@@ -20,23 +20,15 @@ import { useNavigate } from 'react-router-dom'
 import { downloadSessionCsv, SessionDetailsDrawer } from '@/components/academic-calendar/SessionDetailsDrawer'
 import type { AcademicSession as ApiSession, SessionInput } from '@/types'
 import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
-import { InheritancePanel, PolicyPicker } from '@/components/config-inheritance/ConfigInheritance'
+import { InheritancePanel } from '@/components/config-inheritance/ConfigInheritance'
 import {
   calendarSnapshot,
   inheritanceActions,
-  moduleStats,
-  useModuleConfig,
-  type OverridePolicy,
 } from '@/components/config-inheritance/store'
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
-interface CreateOpts {
-  makeCurrent: boolean
-  autoSync: boolean
-  /** Set when the session is published as the tenant default calendar. */
-  defaultPolicy?: OverridePolicy
-}
+import { SessionFormModal, type CreateOpts } from '@/components/academic-calendar/SessionFormModal'
 
 const DEFAULT_TERM_LABELS = ['First Term', 'Second Term', 'Third Term']
 
@@ -78,6 +70,8 @@ interface AcademicSession {
   enrolled?: number
   progress?: { percent: number; week: number; totalWeeks: number }
   archive?: ArchiveSnapshot
+  /** A past session added for records from before the system: archived but editable */
+  historical?: boolean
 }
 
 const CAMPUS_COUNT = 15
@@ -116,6 +110,7 @@ function fromApi(a: ApiSession): AcademicSession {
       status: t.status.toLowerCase() as TermStatus,
       currentWeek: t.currentWeek ?? undefined,
     })),
+    historical: !!a.historical,
     progress:
       a.status === 'CURRENT' && a.progressPercent != null
         ? { percent: a.progressPercent, week: a.currentWeek ?? 0, totalWeeks: a.totalWeeks }
@@ -139,8 +134,6 @@ const fmtMonthYear = (iso: string) =>
 
 const range = (start: string, end: string) => `${fmtDate(start)} – ${fmtDate(end)}`
 
-const weeksBetween = (start: string, end: string) =>
-  Math.max(1, Math.round((new Date(end).getTime() - new Date(start).getTime()) / (7 * 86_400_000)))
 
 function Icon({ name, className = '' }: { name: string; className?: string }) {
   return (
@@ -225,6 +218,8 @@ export default function TenantConfigAcademicCalendarPage() {
         setConfirmDelete(null)
         toast.success(`${name} deleted`)
       },
+      // The server's reason (e.g. "used by 2 intakes") is shown by the global error toast
+      onError: () => setConfirmDelete(null),
     })
   }
 
@@ -550,6 +545,11 @@ export default function TenantConfigAcademicCalendarPage() {
                     onDetails={() => setDetails({ id: s.id, tab: 'terms' })}
                     onDownload={() => download(s.id)}
                     onAudit={() => navigate('/tenant-admin/audit-logs')}
+                    onEdit={() => setEditId(s.id)}
+                    confirmingDelete={confirmDelete === s.id}
+                    onAskDelete={() => setConfirmDelete(s.id)}
+                    onCancelDelete={() => setConfirmDelete(null)}
+                    onDelete={() => deleteDraft(s.id)}
                   />
                 )
               )}
@@ -610,9 +610,10 @@ export default function TenantConfigAcademicCalendarPage() {
       )}
 
       {editing && (
-        <NewSessionModal
+        <SessionFormModal
           initial={editing}
           existingNames={sessions.filter((x) => x.id !== editing.id).map((x) => x.name)}
+          otherSessions={sessions.filter((x) => x.id !== editing.id)}
           onClose={() => setEditId(null)}
           onCreate={async () => undefined}
           onSave={saveSession}
@@ -621,8 +622,9 @@ export default function TenantConfigAcademicCalendarPage() {
       )}
 
       {modalOpen && (
-        <NewSessionModal
+        <SessionFormModal
           existingNames={sessions.map((s) => s.name)}
+          otherSessions={sessions}
           currentName={current?.name}
           onClose={() => setModalOpen(false)}
           onCreate={createSession}
@@ -1012,11 +1014,22 @@ function ArchivedSessionCard({
   onDetails,
   onDownload,
   onAudit,
+  onEdit,
+  confirmingDelete,
+  onAskDelete,
+  onCancelDelete,
+  onDelete,
 }: {
   session: AcademicSession
   onDetails: () => void
   onDownload: () => void
   onAudit: () => void
+  /** Past (historical) sessions only */
+  onEdit: () => void
+  confirmingDelete: boolean
+  onAskDelete: () => void
+  onCancelDelete: () => void
+  onDelete: () => void
 }) {
   const a = s.archive
   return (
@@ -1029,18 +1042,50 @@ function ArchivedSessionCard({
             <span className={`${pill} px-3 py-0.5 rounded-full bg-slate-100 text-slate-600 uppercase`}>
               Archived
             </span>
+            {s.historical && (
+              <span className={`${pill} px-3 py-0.5 rounded-full bg-violet-100 text-violet-800 uppercase inline-flex items-center gap-1`}>
+                <Icon name="history_edu" className="text-[14px]" /> Past session · before the system
+              </span>
+            )}
           </div>
           <p className="text-slate-600 text-sm flex items-center gap-2 flex-wrap">
             <span>{range(s.start, s.end)}</span>
             <span>•</span>
             <span>All {s.terms.length} terms concluded</span>
-            <span>•</span>
-            <span className="font-medium text-slate-900">End-of-year broadsheets locked</span>
+            {!s.historical && (
+              <>
+                <span>•</span>
+                <span className="font-medium text-slate-900">End-of-year broadsheets locked</span>
+              </>
+            )}
           </p>
         </div>
-        <div className="flex items-center gap-2 text-slate-500 text-xs">
-          <Icon name="lock" className="text-[16px]" /> Records locked
-        </div>
+        {s.historical ? (
+          <div className="flex items-center gap-2">
+            {confirmingDelete ? (
+              <>
+                <span className="text-xs text-slate-600">Delete this past session?</span>
+                <button onClick={onCancelDelete} className={btnSoft}>Keep</button>
+                <button onClick={onDelete} className="px-3.5 py-2 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-700">
+                  Delete
+                </button>
+              </>
+            ) : (
+              <>
+                <button onClick={onEdit} className={btnSoft}>
+                  <Icon name="edit" className="text-[17px] text-blue-700" /> Edit
+                </button>
+                <button onClick={onAskDelete} className={btnSoft} aria-label={`Delete ${s.name}`}>
+                  <Icon name="delete" className="text-[17px] text-red-600" />
+                </button>
+              </>
+            )}
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 text-slate-500 text-xs">
+            <Icon name="lock" className="text-[16px]" /> Records locked
+          </div>
+        )}
       </div>
 
       {a && (
@@ -1095,487 +1140,5 @@ function Snapshot({ label, value, className = 'text-slate-900' }: { label: strin
       <p className={`${pill} uppercase text-slate-400`}>{label}</p>
       <p className={`text-sm font-semibold ${className}`}>{value}</p>
     </div>
-  )
-}
-
-// ----------------------------------------------------------------------------
-// New session modal
-// ----------------------------------------------------------------------------
-
-interface TermDraft {
-  start: string
-  end: string
-  /** Optional mid-term break dates (both or neither) */
-  midStart: string
-  midEnd: string
-}
-
-const TERM_NAMES = ['Term 1 (First Term)', 'Term 2 (Second Term)', 'Term 3 (Third Term / Promotional)']
-
-type DraftStatus = 'draft' | 'active'
-
-function NewSessionModal(props: {
-  existingNames: string[]
-  currentName?: string
-  onClose: () => void
-  onCreate: (input: SessionInput, opts: CreateOpts) => Promise<void>
-  saving: boolean
-  /** Edit mode: prefill from this session and save via onSave. */
-  initial?: ApiSession
-  onSave?: (input: SessionInput) => Promise<void>
-}) {
-  const editing = !!props.initial
-  // Suggest the year after the latest existing session
-  const latestStartYear = Math.max(0, ...props.existingNames.map((n) => parseInt(n, 10) || 0))
-  // No sessions yet → suggest the session starting this September
-  const y = latestStartYear ? latestStartYear + 1 : new Date().getFullYear()
-
-  const [label, setLabel] = useState(props.initial?.label ?? `${y}/${y + 1} Academic Session`)
-  const [status, setStatus] = useState<DraftStatus>('draft')
-  const [sessionStart, setSessionStart] = useState(props.initial?.startDate ?? `${y}-09-07`)
-  const [sessionEnd, setSessionEnd] = useState(props.initial?.endDate ?? `${y + 1}-07-23`)
-  const [terms, setTerms] = useState<TermDraft[]>(
-    props.initial?.terms.map((t) => ({
-      start: t.startDate,
-      end: t.endDate,
-      midStart: t.midTermStart ?? '',
-      midEnd: t.midTermEnd ?? '',
-    })) ?? [
-    { start: `${y}-09-07`, end: `${y}-12-18`, midStart: `${y}-10-26`, midEnd: `${y}-10-30` },
-    { start: `${y + 1}-01-11`, end: `${y + 1}-04-09`, midStart: `${y + 1}-02-22`, midEnd: `${y + 1}-02-26` },
-    { start: `${y + 1}-04-26`, end: `${y + 1}-07-23`, midStart: `${y + 1}-06-14`, midEnd: `${y + 1}-06-18` },
-  ])
-  // Term labels: keep the session's own names when editing
-  const termLabel = (i: number) => props.initial?.terms[i]?.name ?? TERM_NAMES[i] ?? `Term ${i + 1}`
-  const [inheritHolidays, setInheritHolidays] = useState(true)
-  const [autoSync, setAutoSync] = useState(true)
-  const calendarModule = useModuleConfig('academic-calendar')
-  const customSchools = moduleStats(calendarModule).custom
-  const [setAsDefault, setSetAsDefault] = useState(false)
-  const [policy, setPolicy] = useState<OverridePolicy>(calendarModule.policy)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && props.onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [props])
-
-  const updateTerm = (i: number, patch: Partial<TermDraft>) => {
-    setError(null)
-    setTerms((prev) => prev.map((t, j) => (j === i ? { ...t, ...patch } : t)))
-  }
-
-  const termWeeks = terms.map((t) => (t.start && t.end && t.end > t.start ? weeksBetween(t.start, t.end) : 0))
-  const totalWeeks = termWeeks.reduce((a, b) => a + b, 0)
-
-  // Returns the API payload or sets an error and returns null (the server re-validates)
-  const build = (): SessionInput | null => {
-    const match = label.trim().match(/^(\d{4})\/(\d{4})/)
-    if (!match) {
-      setError('The label must start with the session years, e.g. "2026/2027 Academic Session".')
-      return null
-    }
-    if (Number(match[2]) !== Number(match[1]) + 1) {
-      setError('The second year must follow the first, e.g. 2026/2027.')
-      return null
-    }
-    const name = `${match[1]}/${match[2]}`
-    if (props.existingNames.includes(name)) {
-      setError(`The ${name} session already exists.`)
-      return null
-    }
-    if (!sessionStart || !sessionEnd || sessionEnd <= sessionStart) {
-      setError('Session end date must be after the session start date.')
-      return null
-    }
-    for (let i = 0; i < terms.length; i++) {
-      const t = terms[i]
-      if (!t.start || !t.end || t.end <= t.start) {
-        setError(`${termLabel(i)}: end date must be after the start date.`)
-        return null
-      }
-      if (i > 0 && t.start <= terms[i - 1].end) {
-        setError(`${termLabel(i)} must start after ${termLabel(i - 1)} ends.`)
-        return null
-      }
-      if (!!t.midStart !== !!t.midEnd) {
-        setError(`${termLabel(i)}: give both mid-term break dates, or neither.`)
-        return null
-      }
-      if (t.midStart && (t.midStart < t.start || t.midEnd > t.end || t.midEnd < t.midStart)) {
-        setError(`${termLabel(i)}: the mid-term break must fall within the term.`)
-        return null
-      }
-    }
-    if (terms[0].start < sessionStart || terms[terms.length - 1].end > sessionEnd) {
-      setError('All terms must fall within the session start and end dates.')
-      return null
-    }
-
-    return {
-      name,
-      label: label.trim(),
-      startDate: sessionStart,
-      endDate: sessionEnd,
-      inheritStatutoryHolidays: inheritHolidays,
-      terms: terms.map((t, i) => ({
-        name: props.initial?.terms[i]?.name ?? DEFAULT_TERM_LABELS[i],
-        startDate: t.start,
-        endDate: t.end,
-        midTermStart: t.midStart || null,
-        midTermEnd: t.midEnd || null,
-      })),
-    }
-  }
-
-  const submit = async (makeCurrent: boolean) => {
-    const input = build()
-    if (!input || props.saving) return
-    try {
-      if (editing && props.onSave) {
-        await props.onSave(input)
-        return
-      }
-      await props.onCreate(
-        { ...input, makeCurrent },
-        { makeCurrent, autoSync, defaultPolicy: setAsDefault ? policy : undefined }
-      )
-    } catch (err) {
-      // Server-side validation message (e.g. overlapping dates)
-      const message = err && typeof err === 'object' && 'message' in err ? String((err as { message: unknown }).message) : ''
-      setError(message || 'Could not create the session. Please try again.')
-    }
-  }
-
-  const field =
-    'w-full px-3.5 py-2.5 rounded-lg bg-slate-50 text-slate-900 text-sm focus:outline-none focus:bg-slate-100 focus:ring-2 focus:ring-blue-500/20 transition-colors'
-  const termField =
-    'w-full px-2.5 py-1.5 rounded-lg bg-white text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20'
-  const sectionLabel = `${pill} uppercase tracking-wider text-blue-700`
-
-  return (
-    <div
-      className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
-      onMouseDown={(e) => e.target === e.currentTarget && props.onClose()}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="new-session-title"
-        className="w-full max-w-[640px] bg-white rounded-xl shadow-2xl overflow-hidden flex flex-col my-auto"
-      >
-        {/* Header */}
-        <div className="px-6 pt-6 pb-5 flex items-start justify-between gap-4">
-          <div className="flex items-start gap-4">
-            <div className="w-11 h-11 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center shrink-0">
-              <Icon name="calendar_add_on" className="text-[24px]" />
-            </div>
-            <div>
-              <h2 id="new-session-title" className="text-[22px] leading-[30px] font-semibold tracking-tight text-slate-900">
-                {editing ? `Edit ${props.initial!.name} Session` : 'Add New Academic Session'}
-              </h2>
-              <p className="text-xs text-slate-600 mt-1">
-                Configure academic year dates, term structure, and mid-term breaks for all {CAMPUS_COUNT} campuses.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={props.onClose}
-            aria-label="Close modal"
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors shrink-0"
-          >
-            <Icon name="close" className="text-[20px]" />
-          </button>
-        </div>
-
-        {/* Body */}
-        <form
-          id="new-session-form"
-          onSubmit={(e) => {
-            e.preventDefault()
-            submit(status === 'active')
-          }}
-          className="px-6 pb-6 flex flex-col gap-6 max-h-[70vh] overflow-y-auto"
-        >
-          {/* 01 — identity & dates */}
-          <div className="flex flex-col gap-4">
-            <span className={sectionLabel}>01 • Session Identity &amp; Dates</span>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="sm:col-span-2 flex flex-col gap-1.5">
-                <label htmlFor="session-label" className="text-xs font-semibold text-slate-900">
-                  Session Name / Label <span className="text-red-600">*</span>
-                </label>
-                <input
-                  id="session-label"
-                  value={label}
-                  onChange={(e) => {
-                    setError(null)
-                    setLabel(e.target.value)
-                  }}
-                  placeholder="e.g., 2026/2027 Academic Session"
-                  className={field}
-                />
-              </div>
-
-              {!editing && (
-              <div className="sm:col-span-2 flex flex-col gap-1.5">
-                <span className="text-xs font-semibold text-slate-900">Session Status</span>
-                <div role="radiogroup" aria-label="Session Status" className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-50">
-                  {(
-                    [
-                      { id: 'draft', label: 'Upcoming / Draft' },
-                      { id: 'active', label: 'Set as Current Active' },
-                    ] as const
-                  ).map((opt) => {
-                    const on = status === opt.id
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={on}
-                        onClick={() => setStatus(opt.id)}
-                        className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
-                          on ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-                        }`}
-                      >
-                        <span className={`w-2 h-2 rounded-full ${on ? 'bg-blue-700' : 'bg-slate-400/50'}`} />
-                        {opt.label}
-                      </button>
-                    )
-                  })}
-                </div>
-                {status === 'active' && props.currentName && (
-                  <p className="text-xs text-amber-800 bg-amber-50 px-3 py-2 rounded-lg flex items-center gap-2">
-                    <Icon name="warning" className="text-[16px]" />
-                    The current {props.currentName} session will be archived when this one is created.
-                  </p>
-                )}
-              </div>
-              )}
-
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="session-start" className="text-xs font-semibold text-slate-900">
-                  Session Start Date <span className="text-red-600">*</span>
-                </label>
-                <input
-                  id="session-start"
-                  type="date"
-                  value={sessionStart}
-                  onChange={(e) => {
-                    setError(null)
-                    setSessionStart(e.target.value)
-                  }}
-                  className={field}
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="session-end" className="text-xs font-semibold text-slate-900">
-                  Session End Date <span className="text-red-600">*</span>
-                </label>
-                <input
-                  id="session-end"
-                  type="date"
-                  value={sessionEnd}
-                  onChange={(e) => {
-                    setError(null)
-                    setSessionEnd(e.target.value)
-                  }}
-                  className={field}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* 02 — term structure */}
-          <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <span className={sectionLabel}>02 • Term Structure (3-Term Standard)</span>
-              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-100 text-teal-800 ${pill}`}>
-                <Icon name="schedule" className="text-[14px]" />
-                Total Duration: {totalWeeks} Weeks • {terms.length} Terms
-              </span>
-            </div>
-            <div className="flex flex-col gap-2.5">
-              {terms.map((t, i) => (
-                <div key={i} className="p-3.5 rounded-xl bg-slate-50 flex flex-col gap-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className={`w-6 h-6 rounded-md bg-blue-100 text-blue-700 flex items-center justify-center ${pill}`}>
-                        T{i + 1}
-                      </span>
-                      <span className="text-sm font-semibold text-slate-900">{termLabel(i)}</span>
-                    </div>
-                    <span className={`text-xs ${termWeeks[i] ? 'text-slate-600' : 'text-red-600'}`}>
-                      {termWeeks[i] ? `${termWeeks[i]} Weeks` : 'Invalid dates'}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    <label className="flex flex-col gap-1 text-xs text-slate-600">
-                      Start Date
-                      <input
-                        type="date"
-                        value={t.start}
-                        onChange={(e) => updateTerm(i, { start: e.target.value })}
-                        className={termField}
-                      />
-                    </label>
-                    <label className="flex flex-col gap-1 text-xs text-slate-600">
-                      End Date
-                      <input
-                        type="date"
-                        value={t.end}
-                        onChange={(e) => updateTerm(i, { end: e.target.value })}
-                        className={termField}
-                      />
-                    </label>
-                    <div className="flex flex-col gap-1 text-xs text-slate-600">
-                      Mid-Term Break <span className="text-slate-400">(optional)</span>
-                      <div className="flex items-center gap-1">
-                        <input
-                          type="date"
-                          aria-label={`${termLabel(i)} mid-term start`}
-                          value={t.midStart}
-                          min={t.start}
-                          max={t.end}
-                          onChange={(e) => updateTerm(i, { midStart: e.target.value })}
-                          className={termField}
-                        />
-                        <span className="text-slate-400">–</span>
-                        <input
-                          type="date"
-                          aria-label={`${termLabel(i)} mid-term end`}
-                          value={t.midEnd}
-                          min={t.midStart || t.start}
-                          max={t.end}
-                          onChange={(e) => updateTerm(i, { midEnd: e.target.value })}
-                          className={termField}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* 03 — inheritance & sync (create only) */}
-          {!editing && (
-          <div className="flex flex-col gap-3">
-            <span className={sectionLabel}>03 • Trust-Wide Inheritance &amp; Sync</span>
-            <div className="flex flex-col gap-2.5">
-              <SwitchRow
-                icon="event_busy"
-                label="Inherit State & National Statutory Holidays (Lagos, Ogun, FCT)"
-                checked={inheritHolidays}
-                onChange={setInheritHolidays}
-              />
-              <SwitchRow
-                icon="sync_saved_locally"
-                label={`Auto-sync calendar to all ${CAMPUS_COUNT} campus SQLite nodes upon creation`}
-                checked={autoSync}
-                onChange={setAutoSync}
-              />
-            </div>
-          </div>
-          )}
-
-          {/* 04 — configuration scope & school policy (create only) */}
-          {!editing && (
-          <div className="flex flex-col gap-3">
-            <span className={sectionLabel}>04 • Configuration Scope &amp; School Policy</span>
-            <SwitchRow
-              icon="verified"
-              label="Set as default academic calendar — inherited by schools under this tenant"
-              checked={setAsDefault}
-              onChange={setSetAsDefault}
-            />
-            {setAsDefault && (
-              <>
-                <span className="text-xs font-semibold text-slate-900">School-level customization policy</span>
-                <PolicyPicker module={calendarModule} value={policy} onChange={setPolicy} />
-                {policy === 'enforce' && customSchools > 0 ? (
-                  <p className="text-xs text-violet-900 bg-violet-50 px-3 py-2 rounded-lg flex items-start gap-2">
-                    <Icon name="lock" className="text-[16px]" />
-                    {customSchools} school{customSchools === 1 ? ' uses' : 's use'} a custom calendar. Enforcing switches
-                    {customSchools === 1 ? ' it' : ' them'} back to this default; their calendars are archived, not deleted.
-                  </p>
-                ) : (
-                  <p className="text-xs text-slate-600 bg-slate-50 px-3 py-2 rounded-lg flex items-start gap-2">
-                    <Icon name="account_tree" className="text-[16px] text-teal-700" />
-                    Publishing reaches every school currently inheriting the default. Schools with their own calendar
-                    {policy === 'allow' ? ' keep it.' : ' are switched back.'}
-                  </p>
-                )}
-              </>
-            )}
-          </div>
-          )}
-
-          {error && (
-            <p role="alert" className="text-sm text-red-700 bg-red-50 px-3 py-2 rounded-lg flex items-center gap-2">
-              <Icon name="error" className="text-[18px]" /> {error}
-            </p>
-          )}
-        </form>
-
-        {/* Footer */}
-        <div className="px-6 py-4 bg-slate-50 flex items-center justify-between gap-3 flex-wrap">
-          <button
-            type="button"
-            onClick={() => submit(false)}
-            disabled={props.saving}
-            hidden={editing}
-            className="px-4 py-2.5 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-200 hover:text-slate-900 transition-colors disabled:opacity-50"
-          >
-            Save as Draft
-          </button>
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={props.onClose}
-              className="px-4 py-2.5 rounded-lg bg-slate-200 text-slate-900 text-sm font-semibold hover:bg-slate-300 transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              form="new-session-form"
-              disabled={props.saving}
-              className="px-5 py-2.5 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-all shadow-sm flex items-center gap-2 disabled:opacity-60"
-            >
-              <Icon name={props.saving ? 'progress_activity' : 'add'} className={`text-[18px] ${props.saving ? 'animate-spin' : ''}`} />
-              {props.saving ? 'Saving…' : editing ? 'Save Changes' : 'Create Academic Session'}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function SwitchRow(props: { icon: string; label: string; checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={props.checked}
-      onClick={() => props.onChange(!props.checked)}
-      className="w-full flex items-center justify-between gap-4 p-3.5 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors text-left"
-    >
-      <span className="flex items-center gap-3">
-        <Icon name={props.icon} className="text-teal-700 text-[20px]" />
-        <span className="text-sm text-slate-900">{props.label}</span>
-      </span>
-      <span
-        className={`w-11 h-6 rounded-full p-0.5 flex items-center shrink-0 transition-colors ${
-          props.checked ? 'bg-blue-600 justify-end' : 'bg-slate-300 justify-start'
-        }`}
-      >
-        <span className="w-5 h-5 rounded-full bg-white shadow-sm" />
-      </span>
-    </button>
   )
 }

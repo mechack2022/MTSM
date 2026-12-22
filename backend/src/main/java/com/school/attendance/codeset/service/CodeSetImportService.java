@@ -246,6 +246,13 @@ public class CodeSetImportService {
         SetSummary summary = SetSummary.builder().code(code).name(row.setName().isEmpty() ? code : row.setName()).build();
         st.summary = summary;
 
+        if (DefaultCodeSets.GENERAL_CODES.contains(code)
+                || codeSetRepository.findByTenantIdIsNullAndCodeAndDeletedAtIsNull(code).isPresent()) {
+            summary.setAction(SetAction.ERROR);
+            summary.setMessage(summary.getName() + " is a general list, kept by the platform for every school, "
+                    + "so it can't be imported. Remove these rows.");
+            return st;
+        }
         CodeSet set = byCode.get(code);
         if (set != null) {
             summary.setAction(SetAction.EXISTING);
@@ -255,13 +262,6 @@ public class CodeSetImportService {
             summary.setAction(SetAction.ERROR);
             summary.setMessage(code + " is managed by its own module (e.g. Sports Houses, Subjects), not by code set import.");
             return st;
-        } else if (DefaultCodeSets.findTemplate(code).isPresent()) {
-            set = codeSetService.createFromTemplate(tenantId, DefaultCodeSets.findTemplate(code).get());
-            st.created = false; // a platform set, treated like an existing one from here on
-            summary.setAction(SetAction.SEEDED);
-            summary.setName(set.getName());
-            summary.setMessage("Created from the platform default, then your values were merged in");
-            result.setSetsSeeded(result.getSetsSeeded() + 1);
         } else {
             Optional<CodeSetCategory> category = CodeSetWorkbook.parseCategory(row.category());
             Optional<CodeSetPolicy> policy = CodeSetWorkbook.parsePolicy(row.policy());

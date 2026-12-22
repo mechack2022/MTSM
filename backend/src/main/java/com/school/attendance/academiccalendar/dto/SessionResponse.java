@@ -14,7 +14,7 @@ import java.util.UUID;
 @Builder
 public class SessionResponse {
     private UUID id;
-    /** null = tenant default calendar. */
+    /** null = tenant calendar; otherwise the school's own session. */
     private UUID schoolId;
     private String name;
     private String label;
@@ -41,6 +41,10 @@ public class SessionResponse {
     private LocalDateTime activatedAt;
     private LocalDateTime archivedAt;
     private String archivedBy;
+    /** A past session added for records from before the system. */
+    private Boolean historical;
+    /** School sessions only: the day the school went back to the tenant calendar. */
+    private LocalDate returnedToTenantOn;
     private Long revision;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

@@ -30,9 +30,11 @@ export default function SchoolAssessmentPage() {
   const isAdmin = (user?.roleName ?? '').toUpperCase() === 'SCHOOL_ADMIN'
   const list = useSchoolSchemes()
   const action = useSchoolSchemeAction()
-  const [section, setSection] = useState<Section>('PRIMARY')
+  const [chosen, setSection] = useState<Section | null>(null)
   const [reverting, setReverting] = useState<SchoolScheme | null>(null)
-  const current = list.data?.find((s) => s.scheme.section === section)
+  // The list holds only the tiers this school offers: open on the first one unless a tab was picked
+  const current = list.data?.find((s) => s.scheme.section === chosen) ?? list.data?.[0]
+  const section = (current?.scheme.section ?? chosen ?? 'PRIMARY') as Section
   const editable = isAdmin && current?.source !== 'LOCKED'
 
   return (
@@ -45,8 +47,10 @@ export default function SchoolAssessmentPage() {
     >
       {list.isError ? (
         <Card><EmptyState icon="cloud_off" title="Could not load the assessment rules" body={errorText(list.error)} action={<button className={btn.primary} onClick={() => list.refetch()}>Try again</button>} /></Card>
-      ) : !list.data || !current ? (
+      ) : !list.data ? (
         <Card className="p-10 text-center text-sm text-slate-500">Loading…</Card>
+      ) : !current ? (
+        <Card><EmptyState icon="school" title="No tiers set for your school" body="Your school's profile lists no tiers, so there is nothing to set up. Ask your tenant admin to add them." /></Card>
       ) : (
         <div className="flex flex-col gap-6">
           <SectionTabs

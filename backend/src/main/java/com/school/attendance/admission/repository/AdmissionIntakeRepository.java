@@ -12,4 +12,9 @@ public interface AdmissionIntakeRepository extends JpaRepository<AdmissionIntake
     List<AdmissionIntake> findBySchoolIdOrderByOpensOnDesc(UUID schoolId);
 
     Optional<AdmissionIntake> findByIdAndSchoolId(UUID id, UUID schoolId);
+
+    long countBySessionId(UUID sessionId);
+
+    /** Intakes made before intakes were linked to the calendar. */
+    List<AdmissionIntake> findBySessionIdIsNull();
 }

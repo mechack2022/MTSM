@@ -1,8 +1,8 @@
 package com.school.attendance.result.service;
 
+import com.school.attendance.academiccalendar.service.CalendarScope;
 import com.school.attendance.academiccalendar.entity.AcademicSession;
 import com.school.attendance.academiccalendar.entity.AcademicTerm;
-import com.school.attendance.academiccalendar.repository.AcademicSessionRepository;
 import com.school.attendance.academiccalendar.repository.AcademicTermRepository;
 import com.school.attendance.assessment.dto.AssessmentDtos.Scheme;
 import com.school.attendance.assessment.entity.AssessmentScheme.Band;
@@ -55,7 +55,7 @@ public class OutsideResultService {
     private final StudentRepository students;
     private final SubjectService subjects;
     private final AssessmentSchemeService schemes;
-    private final AcademicSessionRepository sessions;
+    private final CalendarScope calendarScope;
     private final AcademicTermRepository terms;
     private final AttendanceEvents events;
     private final com.school.attendance.storage.service.StorageService storage;
@@ -365,8 +365,7 @@ public class OutsideResultService {
     }
 
     private UUID calendarTerm(Viewer v, String session, int term) {
-        List<AcademicSession> all = new ArrayList<>(sessions.findByScope(v.tenantId(), v.schoolId()));
-        all.addAll(sessions.findByScope(v.tenantId(), null));
+        List<AcademicSession> all = calendarScope.sessionsFor(v.tenantId(), v.schoolId());
         for (AcademicSession s : all) {
             if (!session.equals(s.getName())) continue;
             for (AcademicTerm t : terms.findBySessionIdOrderBySequenceAsc(s.getId())) {

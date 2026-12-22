@@ -1,7 +1,9 @@
 // ============================================================================
 // ACADEMIC CALENDAR — hooks for /api/v1/academic-calendar
 // ============================================================================
-// Reads: any signed-in user (tenant from the token). Writes: tenant admin.
+// Reads: any signed-in user (tenant from the token); school users read the sessions their
+// school runs on. Writes: the tenant admin on the tenant calendar, a school admin on their
+// school's own sessions (the server checks which).
 // Every write refreshes the session list, the summary and the affected session.
 // ============================================================================
 
@@ -12,6 +14,7 @@ import type {
   CalendarHoliday,
   CalendarSummary,
   HolidayInput,
+  SchoolCalendar,
   SessionInput,
   SessionStatus,
 } from '@/types'
@@ -24,6 +27,16 @@ export const calendarKeys = {
   sessions: (status?: SessionStatus) => [...calendarKeys.all, 'sessions', status ?? 'all'] as const,
   session: (id: string) => [...calendarKeys.all, 'session', id] as const,
   holidays: (sessionId: string) => [...calendarKeys.all, 'holidays', sessionId] as const,
+  school: () => [...calendarKeys.all, 'school'] as const,
+}
+
+/** School admin: the school's sessions (own + tenant) and the tenant calendar. */
+export function useSchoolCalendar() {
+  return useQuery({
+    queryKey: calendarKeys.school(),
+    queryFn: async () => (await api.get<SchoolCalendar>(`${BASE}/school`)).data,
+    staleTime: 60 * 1000,
+  })
 }
 
 // ----------------------------------------------------------------------------
@@ -150,3 +163,11 @@ export const useGenerateStatutoryHolidays = () =>
     async (sessionId: string) =>
       (await api.post<CalendarHoliday[]>(`${BASE}/sessions/${sessionId}/holidays/statutory`)).data
   )
+
+/** School admin: a session of the school's own calendar. */
+export const useCreateSchoolSession = () =>
+  useCalendarMutation(async (input: SessionInput) => (await api.post<AcademicSession>(`${BASE}/school/sessions`, input)).data)
+
+/** School admin: back to the tenant calendar (unused own sessions deleted, the current one archived). */
+export const useReturnToTenantCalendar = () =>
+  useCalendarMutation(async () => (await api.post<SchoolCalendar>(`${BASE}/school/return-to-tenant`)).data)

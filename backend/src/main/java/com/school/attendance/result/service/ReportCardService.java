@@ -1,9 +1,9 @@
 package com.school.attendance.result.service;
 
+import com.school.attendance.academiccalendar.service.CalendarScope;
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import com.school.attendance.academiccalendar.entity.AcademicSession;
 import com.school.attendance.academiccalendar.entity.AcademicTerm;
-import com.school.attendance.academiccalendar.repository.AcademicSessionRepository;
 import com.school.attendance.academiccalendar.repository.AcademicTermRepository;
 import com.school.attendance.attendance.service.AttendanceEvents;
 import com.school.attendance.attendance.service.StudentAttendanceService.Viewer;
@@ -47,7 +47,7 @@ public class ReportCardService {
     private final SchoolRepository schools;
     private final StudentRepository students;
     private final StorageService storage;
-    private final AcademicSessionRepository sessions;
+    private final CalendarScope calendarScope;
     private final AcademicTermRepository terms;
     private final ReportCardDeliveryRepository deliveries;
     private final EmailService email;
@@ -186,8 +186,7 @@ public class ReportCardService {
 
     /** The first day of the next term in the calendar (this session's next term, else the next session's first). */
     LocalDate nextTermStarts(Viewer v, LocalDate after) {
-        List<AcademicSession> all = new ArrayList<>(sessions.findByScope(v.tenantId(), v.schoolId()));
-        all.addAll(sessions.findByScope(v.tenantId(), null));
+        List<AcademicSession> all = calendarScope.sessionsFor(v.tenantId(), v.schoolId());
         if (all.isEmpty()) return null;
         return terms.findBySessionIdInOrderBySequenceAsc(all.stream().map(AcademicSession::getId).toList()).stream()
                 .map(AcademicTerm::getStartDate).filter(d -> d != null && d.isAfter(after)).min(Comparator.naturalOrder()).orElse(null);

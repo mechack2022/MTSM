@@ -23,12 +23,20 @@ public final class AdmissionResponses {
         }
     }
 
-    public record Intake(UUID id, String name, String session, List<SchoolSection> sections,
-                         LocalDate opensOn, LocalDate closesOn, AdmissionIntake.Status status,
-                         Map<String, Integer> seats, boolean autoOffer) {
-        public static Intake of(AdmissionIntake i) {
-            return new Intake(i.getId(), i.getName(), i.getSession(), i.getSections(), i.getOpensOn(), i.getClosesOn(), i.getStatus(),
-                    i.getSeats() == null ? Map.of() : Map.copyOf(i.getSeats()), i.isAutoOffer());
+    /**
+     * {@code sessionId} null means the intake was made before intakes were linked to the calendar:
+     * it still works, and must be given a session when next edited.
+     */
+    public record Intake(UUID id, String name, String label, String session, UUID sessionId, String sessionStatus,
+                         UUID termId, String termName, LocalDate termStart, LocalDate termEnd,
+                         List<SchoolSection> sections, LocalDate opensOn, LocalDate closesOn, AdmissionIntake.Status status,
+                         Map<String, Integer> seats, boolean autoOffer, boolean legacy) {
+        public static Intake of(AdmissionIntake i, com.school.attendance.academiccalendar.entity.AcademicSession s,
+                                com.school.attendance.academiccalendar.entity.AcademicTerm t) {
+            return new Intake(i.getId(), i.getName(), i.getLabel(), i.getSession(), i.getSessionId(), s == null ? null : s.getStatus().name(),
+                    i.getTermId(), t == null ? null : t.getName(), t == null ? null : t.getStartDate(), t == null ? null : t.getEndDate(),
+                    i.getSections(), i.getOpensOn(), i.getClosesOn(), i.getStatus(),
+                    i.getSeats() == null ? Map.of() : Map.copyOf(i.getSeats()), i.isAutoOffer(), i.isLegacy());
         }
     }
 
@@ -50,7 +58,7 @@ public final class AdmissionResponses {
         }
     }
 
-    public record Paper(UUID id, UUID intakeId, String name, SchoolSection section, String level,
+    public record Paper(UUID id, UUID intakeId, String name, String label, SchoolSection section, String level,
                         EntranceTestPaper.Mode mode, EntranceTestPaper.Venue venue, LocalDate testDate, LocalTime startTime,
                         int durationMinutes, String instructions, int passMark, boolean shuffle,
                         EntranceTestPaper.Status status, String invigilatorPin, List<TestSection> sections,

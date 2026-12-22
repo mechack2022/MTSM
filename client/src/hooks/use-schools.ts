@@ -193,3 +193,20 @@ export function useSchoolStats() {
     isError: activeSchoolsQuery.isError || totalStudentsQuery.isError || totalTeachersQuery.isError,
   }
 }
+
+/**
+ * The tiers the current school offers (its topology), e.g. only Junior and Senior Secondary.
+ * Use it wherever a school screen lists tiers. `pick(all)` keeps `all`'s order. Until the school
+ * has loaded (or if it has no tiers recorded) every tier is kept; the server refuses the rest.
+ */
+export function useSchoolTiers() {
+  const { data: school } = useCurrentSchool()
+  const tiers = ((school as { educationalTiers?: string[] } | undefined)?.educationalTiers ?? []) as string[]
+  const known = tiers.length > 0
+  return {
+    known,
+    schoolName: school?.name,
+    offers: (tier: string) => !known || tiers.includes(tier),
+    pick: <T extends string>(all: readonly T[]): T[] => (known ? all.filter((t) => tiers.includes(t)) : [...all]),
+  }
+}

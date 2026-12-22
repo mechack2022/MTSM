@@ -57,6 +57,7 @@ const RULES: Rule[] = [
 
   // Platform admin
   ['/tenants', SYSTEM],
+  ['/platform/code-sets', SYSTEM],
   ['/create-tenant', SYSTEM],
   ['/update-tenant/:id', SYSTEM],
 
@@ -76,6 +77,7 @@ const RULES: Rule[] = [
   ['/class-streams/:classId', ADMIN_LEADERS],
   ['/class-subjects', ADMIN_LEADERS],
   ['/school-settings/subjects', ADMIN_LEADERS],
+  ['/school-settings/academic-calendar', ADMIN],
   ['/school-settings', ADMIN],
   ['/school-settings/:module', ADMIN],
   ['/assessment-setup', ADMIN_LEADERS],

@@ -1,5 +1,6 @@
 package com.school.attendance.subject.service;
 
+import com.school.attendance.academiccalendar.service.CalendarScope;
 import com.school.attendance.academiccalendar.entity.AcademicSession;
 import com.school.attendance.academiccalendar.entity.SessionStatus;
 import com.school.attendance.academiccalendar.repository.AcademicSessionRepository;
@@ -41,6 +42,7 @@ public class ClassSubjectService {
     private final ClassSubjectRepository rows;
     private final ClassArmRepository arms;
     private final AcademicSessionRepository sessions;
+    private final CalendarScope calendarScope;
     private final SubjectService subjectService;
     private final TenantContext tenantContext;
 
@@ -54,8 +56,7 @@ public class ClassSubjectService {
 
     /** The school's current session, else the tenant's. */
     AcademicSession currentSession(UUID tenant, UUID school) {
-        return sessions.findByScopeAndStatus(tenant, school, SessionStatus.CURRENT).stream().findFirst()
-                .or(() -> sessions.findByScopeAndStatus(tenant, null, SessionStatus.CURRENT).stream().findFirst())
+        return calendarScope.currentFor(tenant, school)
                 .orElseThrow(() -> new BusinessException(
                         "There is no current academic session. Set one first in School Settings › Academic Calendar."));
     }

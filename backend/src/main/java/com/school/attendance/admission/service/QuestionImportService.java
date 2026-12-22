@@ -36,6 +36,7 @@ public class QuestionImportService {
 
     private final AdmissionQuestionRepository repository;
     private final SchoolRepository schoolRepository;
+    private final com.school.attendance.school.service.SchoolTiers schoolTiers;
 
     public byte[] template() {
         return QuestionWorkbook.template();
@@ -59,6 +60,8 @@ public class QuestionImportService {
         Set<String> existing = new HashSet<>();
         for (AdmissionQuestion q : repository.findByTenantIdOrderByCreatedAtDesc(tenantId)) existing.add(key(q.getLevel(), q.getSubject(), q.getText()));
         String schoolName = schoolId == null ? null : schoolRepository.findById(schoolId).map(s -> s.getName()).orElse(null);
+        // A school imports only for the tiers it offers; the tenant imports for any
+        List<SchoolSection> offered = schoolId == null ? List.of(SchoolSection.values()) : schoolTiers.offered(schoolId);
 
         List<QuestionImportResult.RowResult> out = new ArrayList<>();
         List<AdmissionQuestion> toSave = new ArrayList<>();
@@ -67,6 +70,10 @@ public class QuestionImportService {
             String text = row.get(QuestionWorkbook.QUESTION);
             try {
                 AdmissionRequests.SaveQuestion r = parse(row, asDraft);
+                if (!offered.contains(r.section())) {
+                    throw new BusinessException((schoolName == null ? "Your school" : schoolName) + " does not offer the "
+                            + r.section().getDisplayName() + " tier.");
+                }
                 AdmissionQuestion q = AdmissionQuestion.builder().tenantId(tenantId).authorId(actor.userId()).authorName(actor.name())
                         .authorSchoolId(schoolId).authorSchoolName(schoolName).build();
                 QuestionBankService.apply(q, r);

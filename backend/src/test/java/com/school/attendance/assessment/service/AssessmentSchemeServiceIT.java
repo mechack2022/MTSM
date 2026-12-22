@@ -31,7 +31,7 @@ import static org.mockito.Mockito.when;
 @DataJpaTest
 @ActiveProfiles("test")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import(AssessmentSchemeService.class)
+@Import({com.school.attendance.school.service.SchoolTiers.class, AssessmentSchemeService.class})
 class AssessmentSchemeServiceIT {
 
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
@@ -50,6 +50,7 @@ class AssessmentSchemeServiceIT {
     }
 
     @MockBean TenantContext ctx;
+    @MockBean com.school.attendance.school.repository.SchoolRepository schools;
     @Autowired AssessmentSchemeService service;
     @Autowired AssessmentSchemeRepository repo;
     @Autowired EntityManager em;
@@ -134,5 +135,22 @@ class AssessmentSchemeServiceIT {
                 .isInstanceOf(BusinessException.class).hasMessageContaining("locked");
         assertThat(service.schoolSchemes().stream().filter(s -> s.scheme().section().equals("PRIMARY")).findFirst().orElseThrow().source())
                 .isEqualTo("LOCKED");
+    }
+
+    @Test
+    void aSchoolSeesOnlyTheTiersItOffers() {
+        var secondaryOnly = new com.school.attendance.school.entity.School();
+        secondaryOnly.setName("Secondary Only");
+        secondaryOnly.setEducationalTiers(new java.util.HashSet<>(java.util.Set.of(
+                com.school.attendance.school.enums.EducationalTier.JUNIOR_SECONDARY,
+                com.school.attendance.school.enums.EducationalTier.SENIOR_SECONDARY)));
+        when(schools.findById(school)).thenReturn(Optional.of(secondaryOnly));
+
+        assertThat(service.schoolSchemes()).extracting(s -> s.scheme().section())
+                .containsExactly("JUNIOR_SECONDARY", "SENIOR_SECONDARY");
+        // Score entry still reads any tier's rules; changing one the school lacks is refused
+        assertThat(service.effective("PRIMARY")).isNotNull();
+        assertThatThrownBy(() -> service.updateSchoolScheme("PRIMARY", new SchemeRequest(null, 50, null, null, null, null)))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("Secondary Only does not offer the Primary tier");
     }
 }

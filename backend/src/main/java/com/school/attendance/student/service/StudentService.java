@@ -198,7 +198,7 @@ public class StudentService {
 
         // ---- Admitted applicant: must be at placement with an accepted offer (School Admin only)
         AdmissionApplication application = request.getAdmissionApplicationId() == null ? null
-                : admissionApplications.requireReadyForEnrolment(request.getAdmissionApplicationId(), schoolId, section, actor);
+                : admissionApplications.requireReadyForEnrolment(request.getAdmissionApplicationId(), schoolId, section, session.getId(), actor);
         if (application != null) {
             List<String> changed = changedFromApplication(application, request, arm);
             if (!changed.isEmpty()) {

@@ -19,6 +19,8 @@ public class CodeSetResponse {
     private String description;
     private CodeSetCategory category;
     private CodeSetKind kind;
+    /** A general list: one copy kept by the platform for every tenant; read-only for tenants. */
+    private boolean general;
     private CodeSetPolicy policy;
     private CodeSetStatus status;
     private Long revision;

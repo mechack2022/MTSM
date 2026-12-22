@@ -31,7 +31,8 @@ import java.util.UUID;
  * request, so the same endpoints serve every tenant with no risk of crossing over.</p>
  *
  * <ul>
- *   <li><b>Management</b> (Tenant Settings → Code Sets Hub): tenant admins.</li>
+ *   <li><b>Management</b> (Tenant Settings → Code Sets Hub): tenant admins for their own lists;
+ *       the platform admin for the general lists every tenant shares.</li>
  *   <li><b>School values</b>: school admins append values when the policy is APPEND.</li>
  *   <li><b>Lookup</b>: any signed-in user; this is what form fields call.</li>
  * </ul>
@@ -42,11 +43,13 @@ import java.util.UUID;
 public class CodeSetController {
 
     private static final String TENANT_ADMIN = "hasRole('TENANT_ADMIN')";
+    /** Tenant admins manage their tenant's lists; the platform admin the general lists (see CodeSetService). */
+    private static final String OWNERS = "hasAnyRole('TENANT_ADMIN', 'PLATFORM_ADMIN')";
     private static final String CAN_VIEW =
-            "hasAnyRole('TENANT_ADMIN', 'SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER')";
+            "hasAnyRole('TENANT_ADMIN', 'PLATFORM_ADMIN', 'SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER')";
     private static final String SCHOOL_MANAGERS = "hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER')";
     private static final String VALUE_EDITORS =
-            "hasAnyRole('TENANT_ADMIN', 'SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER')";
+            "hasAnyRole('TENANT_ADMIN', 'PLATFORM_ADMIN', 'SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER')";
 
     private final CodeSetService codeSetService;
     private final CodeSetLookupService lookupService;
@@ -137,37 +140,37 @@ public class CodeSetController {
     }
 
     @PostMapping
-    @PreAuthorize(TENANT_ADMIN)
+    @PreAuthorize(OWNERS)
     public ResponseEntity<CodeSetResponse> create(@Valid @RequestBody CreateCodeSetRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(codeSetService.createCodeSet(request));
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize(TENANT_ADMIN)
+    @PreAuthorize(OWNERS)
     public CodeSetResponse update(@PathVariable UUID id, @Valid @RequestBody UpdateCodeSetRequest request) {
         return codeSetService.updateCodeSet(id, request);
     }
 
     @PostMapping("/{id}/publish")
-    @PreAuthorize(TENANT_ADMIN)
+    @PreAuthorize(OWNERS)
     public CodeSetResponse publish(@PathVariable UUID id) {
         return codeSetService.publish(id);
     }
 
     @PostMapping("/{id}/archive")
-    @PreAuthorize(TENANT_ADMIN)
+    @PreAuthorize(OWNERS)
     public CodeSetResponse archive(@PathVariable UUID id) {
         return codeSetService.archive(id);
     }
 
     @PostMapping("/{id}/restore")
-    @PreAuthorize(TENANT_ADMIN)
+    @PreAuthorize(OWNERS)
     public CodeSetResponse restore(@PathVariable UUID id) {
         return codeSetService.restore(id);
     }
 
     @PostMapping("/{id}/duplicate")
-    @PreAuthorize(TENANT_ADMIN)
+    @PreAuthorize(OWNERS)
     public ResponseEntity<CodeSetResponse> duplicate(@PathVariable UUID id,
                                                      @Valid @RequestBody DuplicateCodeSetRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(codeSetService.duplicate(id, request));
@@ -175,7 +178,7 @@ public class CodeSetController {
 
     /** Only drafts that were never published; otherwise archive. */
     @DeleteMapping("/{id}")
-    @PreAuthorize(TENANT_ADMIN)
+    @PreAuthorize(OWNERS)
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
         codeSetService.delete(id);
         return ResponseEntity.noContent().build();
@@ -221,23 +224,18 @@ public class CodeSetController {
                 .body(body);
     }
 
-    @PostMapping("/seed-defaults")
-    @PreAuthorize(TENANT_ADMIN)
-    public SeedDefaultsResponse seedDefaults() {
-        return codeSetService.seedDefaults();
-    }
 
     // ----------------------------------------------------------------- values
 
     @PostMapping("/{id}/values")
-    @PreAuthorize(TENANT_ADMIN)
+    @PreAuthorize(OWNERS)
     public ResponseEntity<CodeSetResponse> addValue(@PathVariable UUID id,
                                                     @Valid @RequestBody CreateCodeValueRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(codeSetService.addValue(id, request));
     }
 
     @PostMapping("/{id}/values/bulk")
-    @PreAuthorize(TENANT_ADMIN)
+    @PreAuthorize(OWNERS)
     public CodeSetResponse bulkAddValues(@PathVariable UUID id,
                                          @Valid @RequestBody BulkCreateCodeValuesRequest request) {
         return codeSetService.bulkAddValues(id, request);
@@ -252,7 +250,7 @@ public class CodeSetController {
     }
 
     @PutMapping("/{id}/values/order")
-    @PreAuthorize(TENANT_ADMIN)
+    @PreAuthorize(OWNERS)
     public CodeSetResponse reorder(@PathVariable UUID id, @Valid @RequestBody ReorderCodeValuesRequest request) {
         return codeSetService.reorderValues(id, request);
     }

@@ -12,7 +12,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/** An admission round of one school, e.g. "2027/2028 First Intake". */
+/**
+ * An admission round of one school, e.g. "2027/2028 First Intake". It belongs to a session of the
+ * school's academic calendar ({@code sessionId}) and says which term applicants start in
+ * ({@code termId}). A legacy intake holds records from before the system: no dates, seats or tests.
+ */
 @Entity
 @Table(name = "admission_intakes", indexes = @Index(name = "idx_admission_intake_school", columnList = "school_id"))
 @Getter
@@ -34,12 +38,33 @@ public class AdmissionIntake {
     @Column(name = "school_id", nullable = false)
     private UUID schoolId;
 
+    /**
+     * Built from the session and joining term, e.g. "2027/2028 First Term Intake", plus the label
+     * if there is one ("2027/2028 First Term Intake – Second batch"). Never typed by hand, so it
+     * always matches what the intake is for.
+     */
     @Column(name = "name", nullable = false, length = 150)
     private String name;
 
-    /** Academic session the applicants will join, e.g. "2027/2028". */
+    /** Optional words that tell two intakes of the same term apart, e.g. "Second batch". */
+    @Column(name = "label", length = 60)
+    private String label;
+
+    /** The session's name, e.g. "2027/2028" (kept with the intake for display and applicant refs). */
     @Column(name = "session_label", nullable = false, length = 20)
     private String session;
+
+    /** The calendar session applicants join. Null only on intakes made before the link existed. */
+    @Column(name = "session_id")
+    private UUID sessionId;
+
+    /** The term of that session applicants start in. */
+    @Column(name = "term_id")
+    private UUID termId;
+
+    /** Records from before the system (migration): always closed, no dates, seats or tests. */
+    @Column(name = "legacy")
+    private Boolean legacy;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "sections", columnDefinition = "jsonb", nullable = false)
@@ -59,10 +84,11 @@ public class AdmissionIntake {
     @Column(name = "auto_offer")
     private Boolean autoOffer;
 
-    @Column(name = "opens_on", nullable = false)
+    /** Null only on a legacy intake. */
+    @Column(name = "opens_on")
     private LocalDate opensOn;
 
-    @Column(name = "closes_on", nullable = false)
+    @Column(name = "closes_on")
     private LocalDate closesOn;
 
     @Enumerated(EnumType.STRING)
@@ -79,6 +105,10 @@ public class AdmissionIntake {
     public Integer seatsFor(String level) {
         if (seats == null || level == null) return null;
         return seats.entrySet().stream().filter(e -> e.getKey().equalsIgnoreCase(level)).map(java.util.Map.Entry::getValue).findFirst().orElse(null);
+    }
+
+    public boolean isLegacy() {
+        return Boolean.TRUE.equals(legacy);
     }
 
     public boolean isAutoOffer() {

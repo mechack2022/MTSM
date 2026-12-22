@@ -59,7 +59,7 @@ import static org.mockito.Mockito.*;
 @DataJpaTest
 @ActiveProfiles("test")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({StudentAttendanceService.class, SchoolDays.class, AttendanceEvents.class,
+@Import({com.school.attendance.academiccalendar.service.CalendarScope.class, StudentAttendanceService.class, SchoolDays.class, AttendanceEvents.class,
         com.school.attendance.audit.service.AuditLogService.class, com.school.attendance.audit.mapper.AuditLogMapper.class})
 class StudentAttendanceIT {
 

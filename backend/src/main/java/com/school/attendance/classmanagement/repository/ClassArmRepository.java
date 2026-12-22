@@ -18,6 +18,8 @@ import java.util.UUID;
 @Repository
 public interface ClassArmRepository extends JpaRepository<ClassArm, UUID> {
 
+    long countByAcademicYearIdAndDeletedAtIsNull(UUID academicYearId);
+
     List<ClassArm> findBySchoolIdAndDeletedAtIsNull(UUID schoolId);
 
     List<ClassArm> findBySchoolIdAndSchoolSectionAndDeletedAtIsNull(UUID schoolId, SchoolSection schoolSection);

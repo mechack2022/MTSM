@@ -30,6 +30,7 @@ public class AssessmentSchemeService {
 
     private final AssessmentSchemeRepository schemes;
     private final TenantContext tenantContext;
+    private final com.school.attendance.school.service.SchoolTiers schoolTiers;
 
     private UUID tenantId() {
         return tenantContext.getCurrentTenantId().orElseThrow(() -> new BusinessException("Your login is not linked to a tenant."));
@@ -70,8 +71,15 @@ public class AssessmentSchemeService {
 
     // ------------------------------------------------------------------ school
 
+    /** The school's schemes, one per tier the school offers (a junior + senior school sees only those two). */
     @Transactional
     public List<SchoolScheme> schoolSchemes() {
+        List<String> offered = schoolTiers.offered(schoolId()).stream().map(SchoolSection::name).toList();
+        return allSchoolSchemes().stream().filter(s -> offered.contains(s.scheme().section())).toList();
+    }
+
+    /** Every tier, offered or not: score entry and results still read a tier's rules by name. */
+    private List<SchoolScheme> allSchoolSchemes() {
         UUID tenant = tenantId();
         UUID school = schoolId();
         Map<String, AssessmentScheme> group = ensureSeeded(tenant);
@@ -92,7 +100,7 @@ public class AssessmentSchemeService {
     @Transactional
     public Scheme effective(String section) {
         SchoolSection sec = section(section);
-        return schoolSchemes().stream().filter(s -> s.scheme().section().equals(sec.name())).findFirst().orElseThrow().scheme();
+        return allSchoolSchemes().stream().filter(s -> s.scheme().section().equals(sec.name())).findFirst().orElseThrow().scheme();
     }
 
     /** The school's own version of a section; starts from its archived one if it had one, else the group's. */
@@ -101,6 +109,7 @@ public class AssessmentSchemeService {
         UUID tenant = tenantId();
         UUID school = schoolId();
         SchoolSection sec = section(section);
+        schoolTiers.require(school, sec);
         AssessmentScheme g = ensureSeeded(tenant).get(sec.name());
         if (g.getLocked()) {
             throw new BusinessException("Your group has locked the " + sec.getDisplayName() + " assessment: every school uses it as set.");
@@ -130,7 +139,7 @@ public class AssessmentSchemeService {
     }
 
     private SchoolScheme find(SchoolSection sec) {
-        return schoolSchemes().stream().filter(s -> s.scheme().section().equals(sec.name())).findFirst().orElseThrow();
+        return allSchoolSchemes().stream().filter(s -> s.scheme().section().equals(sec.name())).findFirst().orElseThrow();
     }
 
     // ------------------------------------------------------------------ seeding

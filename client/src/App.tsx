@@ -101,11 +101,13 @@ import ImportExportPage from '@/pages/import-export'
 import TenantConfigOverviewPage from '@/pages/tenant-config-overview'
 import TenantConfigAcademicCalendarPage from '@/pages/tenant-config-academic-calendar'
 import TenantConfigCodeSetsPage from '@/pages/tenant-config-code-sets'
+import PlatformCodeSetsPage from '@/pages/platform-code-sets'
 import TenantConfigSubjectsPage from '@/pages/tenant-config-subjects'
 import TenantConfigSportsHousesPage from '@/pages/tenant-config-sports-houses'
 import TenantConfigFeeTemplatesPage from '@/pages/tenant-config-fee-templates'
 import TenantConfigGeneralDefaultsPage from '@/pages/tenant-config-general-defaults'
 import SchoolSettingsPage from '@/pages/school-settings'
+import SchoolAcademicCalendarPage from '@/pages/school-academic-calendar'
 import SchoolSubjectsPage from '@/pages/school-subjects'
 import ClassSubjectsPage from '@/pages/class-subjects'
 import { usePrefetchCodeSetBundle } from '@/hooks/use-application-code-sets'
@@ -268,6 +270,14 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <DashboardPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/platform/code-sets"
+        element={
+          <ProtectedRoute>
+            <PlatformCodeSetsPage />
           </ProtectedRoute>
         }
       />
@@ -562,6 +572,14 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <TenantConfigAssessmentPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/school-settings/academic-calendar"
+        element={
+          <ProtectedRoute>
+            <SchoolAcademicCalendarPage />
           </ProtectedRoute>
         }
       />

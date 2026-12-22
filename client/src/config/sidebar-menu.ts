@@ -121,6 +121,7 @@ export const SIDEBAR_MENU: MenuItem[] = [
   // ========== PLATFORM ADMIN ==========
   { id: 'platform-tenants', label: 'Tenants', icon: 'schools', symbol: 'domain', path: '/tenants', accessScopes: ['SYSTEM'] },
   { id: 'platform-create-tenant', label: 'Create Tenant', icon: 'userAdd', symbol: 'add_business', path: '/create-tenant', accessScopes: ['SYSTEM'] },
+  { id: 'platform-code-sets', label: 'General Code Sets', icon: 'database', symbol: 'public', path: '/platform/code-sets', accessScopes: ['SYSTEM'] },
 
   // ========== TEACHERS ==========
   // One menu for every teacher. "My Class" is filled in by the sidebar from the

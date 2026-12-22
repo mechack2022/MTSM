@@ -58,7 +58,7 @@ import static org.mockito.Mockito.when;
 @DataJpaTest
 @ActiveProfiles("test")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({FamilyService.class, SchoolDays.class})
+@Import({com.school.attendance.academiccalendar.service.CalendarScope.class, FamilyService.class, SchoolDays.class})
 class FamilyServiceIT {
 
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");

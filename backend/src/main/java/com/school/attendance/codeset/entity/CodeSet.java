@@ -7,11 +7,14 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 /**
- * An application code set (e.g. GENDER, BLOOD_GROUP, BUS_LINES) owned by one tenant.
+ * An application code set (e.g. GENDER, BLOOD_GROUP, BUS_LINES).
  *
- * <p>Every tenant has its own copy of every code set it uses, so forms simply ask
- * for a code set {@link #code} and the tenant is taken from the caller's session.
- * {@code code} is unique per tenant (enforced by a partial unique index, see V8).</p>
+ * <p>Either a <b>general</b> list ({@code tenantId} null): one copy kept by the platform admin and
+ * read by every tenant, for national standards such as gender and blood group; or a <b>tenant</b>
+ * list owned by one tenant. Forms simply ask for a code set {@link #code}; the lookup reads the
+ * caller's tenant lists plus the general ones. {@code code} is unique per tenant, and general codes
+ * are unique among themselves (partial index made by {@code GeneralCodeSetSeeder}) and reserved,
+ * so a tenant can't create one.</p>
  */
 @Entity
 @Table(name = "code_sets", uniqueConstraints = {
@@ -33,7 +36,8 @@ public class CodeSet {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(name = "tenant_id", nullable = false)
+    /** Null for a general list (kept by the platform, shared by every tenant). */
+    @Column(name = "tenant_id")
     private UUID tenantId;
 
     /** Machine identifier, UPPER_SNAKE_CASE, immutable after creation. */
@@ -116,6 +120,11 @@ public class CodeSet {
         revision = (revision == null ? 0 : revision) + 1;
         updatedBy = userId;
         updatedAt = LocalDateTime.now();
+    }
+
+    /** One copy for everyone, kept by the platform admin. */
+    public boolean isGeneral() {
+        return tenantId == null;
     }
 
     public boolean isSystem() {

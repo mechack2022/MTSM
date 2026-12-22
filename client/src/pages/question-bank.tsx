@@ -1,3 +1,4 @@
+import { useSchoolTiers } from '@/hooks/use-schools'
 // ============================================================================
 // ENTRANCE QUESTION BANK (tenant-shared)
 // ============================================================================
@@ -62,6 +63,9 @@ const DIFF_CLS: Record<Difficulty, string> = { EASY: 'bg-green-50 text-green-700
 
 export default function QuestionBankPage({ mode }: { mode: 'tenant' | 'school' }) {
   const isTenant = mode === 'tenant'
+  // The tenant keeps the bank for every tier; a school sees only the tiers it offers
+  const schoolTiers = useSchoolTiers()
+  const TIERS = isTenant ? SECTIONS : schoolTiers.pick(SECTIONS)
   const { data: school } = useCurrentSchool()
   const { data: questions = [], isLoading, error } = useQuestions()
   const saveQuestion = useSaveQuestion()
@@ -119,7 +123,7 @@ export default function QuestionBankPage({ mode }: { mode: 'tenant' | 'school' }
 
   const blank = (): Editable => ({
     subject: 'ENG',
-    section: 'JUNIOR_SECONDARY',
+    section: TIERS.includes('JUNIOR_SECONDARY') ? 'JUNIOR_SECONDARY' : TIERS[0] ?? 'JUNIOR_SECONDARY',
     level: 'JSS 1',
     type: 'SINGLE',
     text: '',
@@ -200,7 +204,7 @@ export default function QuestionBankPage({ mode }: { mode: 'tenant' | 'school' }
             aria-label="Tier"
           >
             <option value="ALL">All tiers</option>
-            {SECTIONS.map((s) => (
+            {TIERS.map((s) => (
               <option key={s} value={s}>
                 {SECTION_LABEL[s]} entrance
               </option>
@@ -208,7 +212,7 @@ export default function QuestionBankPage({ mode }: { mode: 'tenant' | 'school' }
           </select>
           <select value={level} onChange={(e) => setLevel(e.target.value)} className={`${inputCls} w-auto`} aria-label="Class">
             <option value="ALL">All classes</option>
-            {(section === 'ALL' ? SECTIONS : [section]).map((s) => (
+            {(section === 'ALL' ? TIERS : [section]).map((s) => (
               <optgroup key={s} label={SECTION_LABEL[s]}>
                 {CLASS_LEVELS[s].map((l) => (
                   <option key={l} value={l}>
@@ -361,6 +365,7 @@ export default function QuestionBankPage({ mode }: { mode: 'tenant' | 'school' }
         <QuestionEditor
           question={editing}
           isTenant={isTenant}
+          tiers={TIERS}
           onClose={() => setEditing(null)}
           saving={saveQuestion.isPending}
           onSave={(q) => {
@@ -553,12 +558,15 @@ export default function QuestionBankPage({ mode }: { mode: 'tenant' | 'school' }
 function QuestionEditor({
   question,
   isTenant,
+  tiers,
   saving,
   onClose,
   onSave,
 }: {
   question: Editable
   isTenant: boolean
+  /** Tiers that can be picked: all for the tenant, the school's own for a school */
+  tiers: SchoolSection[]
   saving: boolean
   onClose: () => void
   onSave: (q: Editable) => void
@@ -638,7 +646,7 @@ function QuestionEditor({
             }}
             className={inputCls}
           >
-            {SECTIONS.map((s) => (
+            {tiers.map((s) => (
               <option key={s} value={s}>
                 {SECTION_LABEL[s]}
               </option>

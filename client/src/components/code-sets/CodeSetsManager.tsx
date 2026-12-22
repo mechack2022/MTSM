@@ -1,4 +1,6 @@
-// Application code sets table for the Code Sets Hub (tenant admin).
+// Application code sets table for the Code Sets Hub.
+// Tenant admin: the general lists (kept by the platform, read-only) plus the tenant's own lists.
+// Platform admin: the general lists, which every tenant shares.
 
 import { useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
@@ -12,13 +14,14 @@ import {
   useDuplicateCodeSet,
   usePublishCodeSet,
   useRestoreCodeSet,
-  useSeedDefaultCodeSets,
 } from '@/hooks/use-application-code-sets'
 import { CODE_SET_CATEGORY_LABELS, type ApplicationCodeSet, type CodeSetCategory, type CodeSetStatus } from '@/types'
 import { CodeSetDrawer } from './CodeSetDrawer'
 import { CreateCodeSetModal } from './CreateCodeSetModal'
 import { ImportCodeSetsModal } from './ImportCodeSetsModal'
-import { CodeChip, errorMessage, fmtDate, Icon, KindBadge, pill, StatusBadge } from './ui'
+import { CodeChip, errorMessage, fmtDate, GeneralBadge, Icon, KindBadge, pill, StatusBadge } from './ui'
+import { useAuth } from '@/store'
+import { accessScopeOf } from '@/config/route-access'
 import { TablePager, usePagination } from '@/components/table/TablePager'
 
 type Tab = 'active' | CodeSetStatus
@@ -40,7 +43,8 @@ export function CodeSetsManager(props: {
   onImportOpenChange?: (open: boolean) => void
 }) {
   const { data, isLoading, isError, error, refetch } = useApplicationCodeSets()
-  const seed = useSeedDefaultCodeSets()
+  const { user } = useAuth()
+  const isPlatform = accessScopeOf(user) === 'SYSTEM'
   const [tab, setTab] = useState<Tab>('active')
   const [category, setCategory] = useState<CodeSetCategory | 'all'>('all')
   const [openId, setOpenId] = useState<string | null>(null)
@@ -49,7 +53,10 @@ export function CodeSetsManager(props: {
   const importOpen = props.importOpen ?? localImportOpen
   const setImportOpen = props.onImportOpenChange ?? setLocalImportOpen
 
-  const all = useMemo(() => data ?? [], [data])
+  const everything = useMemo(() => data ?? [], [data])
+  // A tenant only manages its own lists; the general ones are shown apart, read-only
+  const general = useMemo(() => (isPlatform ? [] : everything.filter((s) => s.general)), [everything, isPlatform])
+  const all = useMemo(() => (isPlatform ? everything : everything.filter((s) => !s.general)), [everything, isPlatform])
   const counts = useMemo(
     () => ({
       active: all.filter((s) => s.status !== 'ARCHIVED').length,
@@ -69,16 +76,6 @@ export function CodeSetsManager(props: {
         (!q || [s.code, s.name, s.description ?? ''].join(' ').toLowerCase().includes(q))
     )
   }, [all, tab, category, props.search])
-
-  const runSeed = () =>
-    seed.mutate(undefined, {
-      onSuccess: (r) =>
-        toast.success(
-          r.created.length
-            ? `${r.created.length} default code set${r.created.length === 1 ? '' : 's'} added${r.skipped.length ? ` · ${r.skipped.length} already present` : ''}`
-            : 'All default code sets are already present'
-        ),
-    })
 
   const pager = usePagination(visible, { pageSize: 20, resetOn: [tab, category, props.search] })
   return (
@@ -110,6 +107,7 @@ export function CodeSetsManager(props: {
               <option key={id} value={id}>{label}</option>
             ))}
           </select>
+          {!isPlatform && (<>
           <button
             onClick={() => setImportOpen(true)}
             className="px-3 py-2 rounded-xl bg-white ring-1 ring-slate-200 text-xs font-semibold text-slate-800 hover:bg-slate-50 flex items-center gap-1.5"
@@ -125,22 +123,19 @@ export function CodeSetsManager(props: {
           >
             <Icon name="file_download" className="text-[16px] text-slate-600" /> Export
           </button>
-          <button
-            onClick={runSeed}
-            disabled={seed.isPending}
-            className="px-3 py-2 rounded-xl bg-white ring-1 ring-slate-200 text-xs font-semibold text-slate-800 hover:bg-slate-50 flex items-center gap-1.5 disabled:opacity-50"
-            title="Add any missing platform default code sets (never overwrites yours)"
-          >
-            <Icon name="auto_awesome" className="text-[16px] text-blue-700" /> Seed defaults
-          </button>
+          </>)}
           <button
             onClick={() => props.onCreateOpenChange(true)}
             className="px-3.5 py-2 rounded-xl bg-blue-700 text-white text-xs font-semibold hover:bg-blue-600 flex items-center gap-1.5 shadow-sm"
           >
-            <Icon name="add" className="text-[16px]" /> New Code Set
+            <Icon name="add" className="text-[16px]" /> {isPlatform ? 'New General List' : 'New Code Set'}
           </button>
         </div>
       </div>
+
+      {!isPlatform && general.length > 0 && (
+        <GeneralLists sets={general} search={props.search ?? ''} onOpen={setOpenId} />
+      )}
 
       {/* Table */}
       {isLoading ? (
@@ -154,19 +149,30 @@ export function CodeSetsManager(props: {
       ) : all.length === 0 ? (
         <div className="bg-white rounded-2xl p-10 text-center shadow-sm">
           <Icon name="dataset" className="text-[40px] text-slate-300" />
-          <p className="mt-3 text-sm text-slate-700 font-semibold">No code sets yet</p>
-          <p className="text-sm text-slate-500 mt-1">Start with the platform defaults (gender, blood group, relationships, …) or create your own.</p>
+          <p className="mt-3 text-sm text-slate-700 font-semibold">
+            {isPlatform ? 'No general lists yet' : 'No lists of your own yet'}
+          </p>
+          <p className="text-sm text-slate-500 mt-1">
+            {isPlatform
+              ? 'General lists are created when the backend starts. Restart it, or create one.'
+              : 'Every built-in list is ready to use above. Create a list only for something your schools have that others don\'t, such as clubs or scholarships.'}
+          </p>
+          {isPlatform ? (
+            <div className="mt-4 flex justify-center">
+              <button onClick={() => props.onCreateOpenChange(true)} className="px-4 py-2 rounded-xl bg-blue-700 text-white text-sm font-semibold hover:bg-blue-600">
+                Create a general list
+              </button>
+            </div>
+          ) : (
           <div className="mt-4 flex justify-center gap-2">
-            <button onClick={runSeed} disabled={seed.isPending} className="px-4 py-2 rounded-xl bg-blue-700 text-white text-sm font-semibold hover:bg-blue-600 disabled:opacity-50">
-              Seed default code sets
+            <button onClick={() => props.onCreateOpenChange(true)} className="px-4 py-2 rounded-xl bg-blue-700 text-white text-sm font-semibold hover:bg-blue-600">
+              Create a list
             </button>
             <button onClick={() => setImportOpen(true)} className="px-4 py-2 rounded-xl bg-slate-100 text-slate-800 text-sm font-semibold hover:bg-slate-200">
               Import from Excel / CSV
             </button>
-            <button onClick={() => props.onCreateOpenChange(true)} className="px-4 py-2 rounded-xl bg-slate-100 text-slate-800 text-sm font-semibold hover:bg-slate-200">
-              Create one
-            </button>
           </div>
+          )}
         </div>
       ) : visible.length === 0 ? (
         <div className="bg-white rounded-2xl p-8 text-center text-sm text-slate-600 shadow-sm">No code sets match the current filters.</div>
@@ -232,6 +238,51 @@ export function CodeSetsManager(props: {
   )
 }
 
+/** The platform's general lists, as a tenant sees them: ready to use, nothing to set up. */
+function GeneralLists({ sets, search, onOpen }: { sets: ApplicationCodeSet[]; search: string; onOpen: (id: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const q = search.toLowerCase().trim()
+  const shown = sets
+    .filter((s) => s.status === 'PUBLISHED')
+    .filter((s) => !q || [s.code, s.name, s.description ?? ''].join(' ').toLowerCase().includes(q))
+  if (shown.length === 0) return null
+  return (
+    <div className="bg-gradient-to-br from-emerald-50 to-white rounded-2xl ring-1 ring-emerald-100 shadow-sm">
+      <button onClick={() => setOpen((o) => !o)} className="w-full px-5 py-4 flex items-center gap-3 text-left">
+        <span className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+          <Icon name="public" className="text-[22px]" />
+        </span>
+        <span className="flex-1 min-w-0">
+          <span className="block text-sm font-semibold text-slate-900">
+            {shown.length} general list{shown.length === 1 ? '' : 's'} ready to use
+          </span>
+          <span className="block text-xs text-slate-600 mt-0.5">
+            Gender, blood group, residency, transport, staff departments, meal and nap plans and more. Kept by the
+            platform and the same in every school: your schools just pick from them, so there is nothing to set up.
+          </span>
+        </span>
+        <Icon name={open ? 'expand_less' : 'expand_more'} className="text-[22px] text-slate-500" />
+      </button>
+      {open && (
+        <div className="px-5 pb-5 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2">
+          {shown.map((s) => (
+            <button
+              key={s.id}
+              onClick={() => onOpen(s.id)}
+              className="text-left p-3 rounded-xl bg-white ring-1 ring-slate-100 hover:ring-emerald-300 hover:shadow-sm transition"
+            >
+              <span className="block text-sm font-semibold text-slate-900 truncate">{s.name}</span>
+              <span className="block text-xs text-slate-500 mt-0.5">
+                {s.activeValueCount} option{s.activeValueCount === 1 ? '' : 's'} · {CODE_SET_CATEGORY_LABELS[s.category]}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function Row({ set: s, onOpen, onDuplicate }: { set: ApplicationCodeSet; onOpen: () => void; onDuplicate: () => void }) {
   const publish = usePublishCodeSet()
   const archive = useArchiveCodeSet()
@@ -247,7 +298,7 @@ function Row({ set: s, onOpen, onDuplicate }: { set: ApplicationCodeSet; onOpen:
       <td className="px-5 py-3.5 align-top">
         <button onClick={onOpen} className="text-left">
           <span className="font-semibold text-slate-900 hover:text-blue-700 flex items-center gap-2">
-            {s.name} <KindBadge kind={s.kind} />
+            {s.name} {s.general ? <GeneralBadge /> : <KindBadge kind={s.kind} />}
           </span>
           {s.description && <span className="block text-xs text-slate-500 mt-0.5 line-clamp-1 max-w-xs">{s.description}</span>}
         </button>

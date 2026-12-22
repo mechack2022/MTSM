@@ -47,21 +47,21 @@ public class AdmissionController {
     @GetMapping("/intakes")
     @PreAuthorize(MARK)
     public List<AdmissionResponses.Intake> intakes(@AuthenticationPrincipal Jwt jwt) {
-        return intakes.list(Sessions.school(jwt)).stream().map(AdmissionResponses.Intake::of).toList();
+        return intakes.responses(intakes.list(Sessions.school(jwt)));
     }
 
     @PostMapping("/intakes")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize(MANAGE)
     public AdmissionResponses.Intake createIntake(@Valid @RequestBody AdmissionRequests.SaveIntake r, @AuthenticationPrincipal Jwt jwt) {
-        return AdmissionResponses.Intake.of(intakes.create(Sessions.tenant(jwt), Sessions.school(jwt), r, Sessions.actor(jwt)));
+        return intakes.response(intakes.create(Sessions.tenant(jwt), Sessions.school(jwt), r, Sessions.actor(jwt)));
     }
 
     @PutMapping("/intakes/{id}")
     @PreAuthorize(MANAGE)
     public AdmissionResponses.Intake updateIntake(@PathVariable UUID id, @Valid @RequestBody AdmissionRequests.SaveIntake r,
                                                   @AuthenticationPrincipal Jwt jwt) {
-        return AdmissionResponses.Intake.of(intakes.update(id, Sessions.school(jwt), r, Sessions.actor(jwt)));
+        return intakes.response(intakes.update(id, Sessions.school(jwt), r, Sessions.actor(jwt)));
     }
 
     /** Seats taken, free and waiting per class, for every intake of the school. */

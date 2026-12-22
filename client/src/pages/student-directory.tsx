@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useCurrentSchool } from '@/hooks/use-schools'
+import { useCurrentSchool, useSchoolTiers } from '@/hooks/use-schools'
 import { useStudents } from '@/hooks/use-students'
 import { useClassArms } from '@/hooks/use-class-arms'
 import { useReferenceData, type ReferenceData } from '@/hooks/use-locations'
@@ -177,6 +177,9 @@ export default function StudentDirectoryPage() {
   const activeCount = allRows.filter((r) => r.status === 'Active').length
   const offeredTiers = ((school as { educationalTiers?: string[] } | undefined)?.educationalTiers ?? []).length || 4
   const topology = (school as { topology?: string } | undefined)?.topology
+  // Only the tiers this school offers get a filter button and a count
+  const schoolTiers = useSchoolTiers()
+  const shownTiers = (Object.keys(TIER_SECTION) as Exclude<TierFilter, 'all'>[]).filter((t) => schoolTiers.offers(TIER_SECTION[t]))
 
   const rows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -320,7 +323,9 @@ export default function StudentDirectoryPage() {
                     <span className="text-3xl font-bold text-gray-900">{offeredTiers} Tier{offeredTiers === 1 ? '' : 's'}</span>
                     <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-700 text-xs font-bold">{topology ? titleCase(topology) : 'Composite'}</span>
                   </div>
-                  <p className="text-xs text-gray-600">EY: {tierCount('early_years')} | Pri: {tierCount('primary')} | JSS: {tierCount('jss')} | SSS: {tierCount('sss')}</p>
+                  <p className="text-xs text-gray-600">
+                    {shownTiers.map((t) => `${({ early_years: 'EY', primary: 'Pri', jss: 'JSS', sss: 'SSS' } as const)[t]}: ${tierCount(t)}`).join(' | ')}
+                  </p>
                 </div>
                 <div className="w-11 h-11 rounded-xl bg-blue-100 flex items-center justify-center text-blue-600 flex-shrink-0 shadow-sm">
                   <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -374,6 +379,7 @@ export default function StudentDirectoryPage() {
               >
                 All Tiers ({total.toLocaleString()} Learners)
               </button>
+              {shownTiers.includes('early_years') && (
               <button
                 onClick={() => resetPage(setSelectedTier)('early_years')}
                 className={`px-4 py-2 rounded-lg font-medium text-sm transition-all flex items-center gap-2 ${
@@ -385,6 +391,8 @@ export default function StudentDirectoryPage() {
                 <span className="w-2 h-2 rounded-full bg-green-500"></span>
                 <span>Early Years & Nursery ({tierCount('early_years')} • {pct(tierCount('early_years'), total)})</span>
               </button>
+              )}
+              {shownTiers.includes('primary') && (
               <button
                 onClick={() => resetPage(setSelectedTier)('primary')}
                 className={`px-4 py-2 rounded-lg font-medium text-sm transition-all flex items-center gap-2 ${
@@ -396,6 +404,8 @@ export default function StudentDirectoryPage() {
                 <span className="w-2 h-2 rounded-full bg-blue-600"></span>
                 <span>Primary Basic 1–6 ({tierCount('primary')} • {pct(tierCount('primary'), total)})</span>
               </button>
+              )}
+              {shownTiers.includes('jss') && (
               <button
                 onClick={() => resetPage(setSelectedTier)('jss')}
                 className={`px-4 py-2 rounded-lg font-medium text-sm transition-all flex items-center gap-2 ${
@@ -407,6 +417,8 @@ export default function StudentDirectoryPage() {
                 <span className="w-2 h-2 rounded-full bg-orange-600"></span>
                 <span>Junior Secondary (JSS 1–3) ({tierCount('jss')} • {pct(tierCount('jss'), total)})</span>
               </button>
+              )}
+              {shownTiers.includes('sss') && (
               <button
                 onClick={() => resetPage(setSelectedTier)('sss')}
                 className={`px-4 py-2 rounded-lg font-medium text-sm transition-all flex items-center gap-2 ${
@@ -418,6 +430,7 @@ export default function StudentDirectoryPage() {
                 <span className="w-2 h-2 rounded-full bg-gray-700"></span>
                 <span>Senior Secondary (SSS 1–3) ({tierCount('sss')} • {pct(tierCount('sss'), total)})</span>
               </button>
+              )}
             </div>
 
             {/* Search & Filter Bar */}

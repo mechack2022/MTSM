@@ -1,7 +1,8 @@
 // ============================================================================
 // CLASS PLACEMENT FIELDS (enroll-student, Section I)
 // ============================================================================
-// Session & term   -> the school's current academic session (academic calendar API)
+// Session & term   -> the school's current academic session (academic calendar API), or,
+//                     for an admitted applicant, the session and term their intake is for
 // Class level      -> class levels for the selected tier (class-arms API)
 // Arm allocation   -> class arms created for that level in this school
 // Everything is scoped server-side to the signed-in user's tenant and school.
@@ -9,7 +10,7 @@
 
 import { useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useCalendarSummary } from '@/hooks/use-academic-calendar'
+import { useAcademicSessions, useCalendarSummary } from '@/hooks/use-academic-calendar'
 import { useAvailableClassNames, useClassArms } from '@/hooks/use-class-arms'
 import type { ClassArm, SchoolSection } from '@/types/class-arm'
 
@@ -37,7 +38,10 @@ export function ClassPlacementFields({
   value,
   onChange,
   levelLocked = false,
+  admittedFor,
 }: {
+  /** An admitted applicant joins the session (and, by default, the term) of their intake */
+  admittedFor?: { sessionId: string; termId: string | null; intakeName: string }
   section: SchoolSection
   /** The class was decided elsewhere (the admission offer): it cannot be changed here. */
   levelLocked?: boolean
@@ -49,19 +53,27 @@ export function ClassPlacementFields({
   onChange: (next: PlacementValue) => void
 }) {
   const navigate = useNavigate()
-  const { data: calendar, isLoading: calendarLoading } = useCalendarSummary()
+  const { data: calendar, isLoading: summaryLoading } = useCalendarSummary()
+  const { data: allSessions = [], isLoading: sessionsLoading } = useAcademicSessions()
+  const calendarLoading = summaryLoading || (!!admittedFor && sessionsLoading)
   const { data: levels = [], isLoading: levelsLoading } = useAvailableClassNames(section)
   const { data: sectionArms = [], isLoading: armsLoading } = useClassArms({ section })
 
-  const session = calendar?.currentSession ?? null
+  const session = admittedFor
+    ? allSessions.find((s) => s.id === admittedFor.sessionId) ?? null
+    : calendar?.currentSession ?? null
   const terms = useMemo(() => (session?.terms ?? []).filter((t) => t.status !== 'COMPLETED'), [session])
 
-  // Default to the active term of the current session
+  // Default to the intake's joining term, else the active term of the current session
   useEffect(() => {
-    if (!session || value.academicTermId) return
-    const term = calendar?.currentTerm ?? terms[0]
+    if (!session) return
+    if (value.academicTermId && value.academicSessionId === session.id) return
+    const term =
+      (admittedFor?.termId ? terms.find((t) => t.id === admittedFor.termId) : undefined) ??
+      (session.id === calendar?.currentSession?.id ? calendar?.currentTerm : undefined) ??
+      terms[0]
     if (term) onChange({ ...value, academicSessionId: session.id, academicTermId: term.id })
-  }, [session, calendar?.currentTerm, terms, value, onChange])
+  }, [session, admittedFor?.termId, calendar?.currentSession?.id, calendar?.currentTerm, terms, value, onChange])
 
   // Arms usable for this session: active, and either session-less or tied to this session
   const usableArms = useMemo(
@@ -94,7 +106,7 @@ export function ClassPlacementFields({
             className={selectCls}
           >
             <option value="" disabled>
-              {calendarLoading ? 'Loading calendar…' : session ? 'Select term' : 'No current session'}
+              {calendarLoading ? 'Loading calendar…' : session ? 'Select term' : admittedFor ? 'Session not found' : 'No current session'}
             </option>
             {session &&
               terms.map((t) => (
@@ -105,7 +117,13 @@ export function ClassPlacementFields({
               ))}
           </select>
           {!calendarLoading && !session ? (
-            <p className="text-xs text-amber-700">No current academic session. Ask your tenant admin to activate one in the Academic Calendar.</p>
+            <p className="text-xs text-amber-700">
+              {admittedFor
+                ? `The session of ${admittedFor.intakeName} is no longer in the calendar. Ask your admin to check the intake.`
+                : 'No current academic session. Ask your tenant admin to activate one in the Academic Calendar.'}
+            </p>
+          ) : admittedFor ? (
+            <p className="text-xs text-gray-500">Admitted through {admittedFor.intakeName}, for the {session?.name} session.</p>
           ) : (
             <p className="text-xs text-gray-500">From the active institutional calendar.</p>
           )}

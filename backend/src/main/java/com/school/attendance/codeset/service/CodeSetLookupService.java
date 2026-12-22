@@ -27,7 +27,8 @@ import java.util.stream.Collectors;
  * <ol>
  *   <li>Tenant = caller's session tenant (never from the request).</li>
  *   <li>School = caller's session school; a tenant admin may preview a school of their own tenant.</li>
- *   <li>Only PUBLISHED sets are returned.</li>
+ *   <li>Only PUBLISHED sets are returned: the tenant's own plus the general lists (one copy for
+ *       everyone, no tenant). A general list wins over a tenant set with the same code.</li>
  *   <li>Options = tenant values, plus the school's own values when the policy is APPEND.</li>
  *   <li>Retired values are excluded unless {@code includeRetired} (to display existing records).</li>
  * </ol>
@@ -62,9 +63,7 @@ public class CodeSetLookupService {
         UUID tenantId = requireTenant();
         UUID schoolId = resolveSchool(tenantId, requestedSchoolId);
 
-        List<CodeSet> sets = codeSetRepository.findByTenantIdAndCodeInAndStatusAndDeletedAtIsNull(
-                tenantId, new HashSet<>(codes), CodeSetStatus.PUBLISHED);
-        return build(sets, tenantId, schoolId, includeRetired);
+        return build(published(tenantId, codes), schoolId, includeRetired);
     }
 
     /**
@@ -75,10 +74,8 @@ public class CodeSetLookupService {
      */
     @Transactional(readOnly = true)
     public Map<String, Map<String, String>> labels(UUID tenantId, UUID schoolId, Collection<String> codeSetCodes) {
-        List<CodeSet> sets = codeSetRepository.findByTenantIdAndCodeInAndStatusAndDeletedAtIsNull(
-                tenantId, new HashSet<>(codeSetCodes), CodeSetStatus.PUBLISHED);
         Map<String, Map<String, String>> out = new HashMap<>();
-        build(sets, tenantId, schoolId, true).forEach((set, response) -> {
+        build(published(tenantId, codeSetCodes), schoolId, true).forEach((set, response) -> {
             Map<String, String> byCode = new HashMap<>();
             response.getOptions().forEach(o -> byCode.putIfAbsent(o.getCode(), o.getLabel()));
             out.put(set, byCode);
@@ -99,7 +96,7 @@ public class CodeSetLookupService {
     public String bundleVersion(UUID requestedSchoolId) {
         UUID tenantId = requireTenant();
         UUID schoolId = resolveSchool(tenantId, requestedSchoolId);
-        return fingerprint(tenantId, schoolId, publishedSets(tenantId), codeValueRepository.contentHashForTenant(tenantId));
+        return fingerprint(tenantId, schoolId, publishedSets(tenantId), valuesHash(tenantId));
     }
 
     @Transactional(readOnly = true)
@@ -108,16 +105,40 @@ public class CodeSetLookupService {
         UUID schoolId = resolveSchool(tenantId, requestedSchoolId);
         List<CodeSet> sets = publishedSets(tenantId);
         return CodeSetBundleResponse.builder()
-                .version(fingerprint(tenantId, schoolId, sets, codeValueRepository.contentHashForTenant(tenantId)))
+                .version(fingerprint(tenantId, schoolId, sets, valuesHash(tenantId)))
                 .schoolId(schoolId)
                 .generatedAt(LocalDateTime.now())
                 // Retired values included so existing records can still show their labels
-                .codeSets(build(sets, tenantId, schoolId, true))
+                .codeSets(build(sets, schoolId, true))
                 .build();
     }
 
     private List<CodeSet> publishedSets(UUID tenantId) {
-        return codeSetRepository.findByTenantIdAndStatusAndDeletedAtIsNull(tenantId, CodeSetStatus.PUBLISHED);
+        return merge(codeSetRepository.findByTenantIdIsNullAndStatusAndDeletedAtIsNull(CodeSetStatus.PUBLISHED),
+                codeSetRepository.findByTenantIdAndStatusAndDeletedAtIsNull(tenantId, CodeSetStatus.PUBLISHED));
+    }
+
+    /** Published sets with these codes that this tenant sees: the general lists plus its own. */
+    private List<CodeSet> published(UUID tenantId, Collection<String> codes) {
+        Set<String> wanted = new HashSet<>(codes);
+        return merge(codeSetRepository.findByTenantIdIsNullAndCodeInAndStatusAndDeletedAtIsNull(wanted, CodeSetStatus.PUBLISHED),
+                codeSetRepository.findByTenantIdAndCodeInAndStatusAndDeletedAtIsNull(tenantId, wanted, CodeSetStatus.PUBLISHED));
+    }
+
+    private Optional<CodeSet> publishedSet(UUID tenantId, String code) {
+        return published(tenantId, List.of(code)).stream().findFirst();
+    }
+
+    /** General lists first; a tenant set whose code is also general is ignored. */
+    private static List<CodeSet> merge(List<CodeSet> general, List<CodeSet> tenant) {
+        Set<String> generalCodes = general.stream().map(CodeSet::getCode).collect(Collectors.toSet());
+        List<CodeSet> out = new ArrayList<>(general);
+        tenant.stream().filter(t -> !generalCodes.contains(t.getCode())).forEach(out::add);
+        return out;
+    }
+
+    private String valuesHash(UUID tenantId) {
+        return codeValueRepository.contentHashForTenant(tenantId) + "|" + codeValueRepository.contentHashForGeneral();
     }
 
     private static String fingerprint(UUID tenantId, UUID schoolId, List<CodeSet> sets, String valuesHash) {
@@ -134,13 +155,12 @@ public class CodeSetLookupService {
         }
     }
 
-    private Map<String, CodeSetLookupResponse> build(List<CodeSet> sets, UUID tenantId, UUID schoolId,
-                                                     boolean includeRetired) {
+    /** {@code sets} are already limited to what the caller may see, so values are read by set. */
+    private Map<String, CodeSetLookupResponse> build(List<CodeSet> sets, UUID schoolId, boolean includeRetired) {
         if (sets.isEmpty()) return Map.of();
 
         Map<UUID, List<CodeValue>> valuesBySet = codeValueRepository
-                .findByCodeSetIdInAndTenantIdOrderBySortOrderAscLabelAsc(
-                        sets.stream().map(CodeSet::getId).toList(), tenantId)
+                .findByCodeSetIdInOrderBySortOrderAscLabelAsc(sets.stream().map(CodeSet::getId).toList())
                 .stream()
                 .collect(Collectors.groupingBy(CodeValue::getCodeSetId, LinkedHashMap::new, Collectors.toList()));
 
@@ -178,10 +198,9 @@ public class CodeSetLookupService {
     @Transactional(readOnly = true)
     public CodeValue requireSelectableValue(String codeSetCode, UUID valueId, UUID schoolId) {
         UUID tenantId = requireTenant();
-        CodeSet set = codeSetRepository.findByTenantIdAndCodeAndDeletedAtIsNull(tenantId, codeSetCode)
-                .filter(s -> s.getStatus() == CodeSetStatus.PUBLISHED)
+        CodeSet set = publishedSet(tenantId, codeSetCode)
                 .orElseThrow(() -> new BusinessException("Code set '" + codeSetCode + "' is not available."));
-        CodeValue value = codeValueRepository.findByIdAndCodeSetIdAndTenantId(valueId, set.getId(), tenantId)
+        CodeValue value = codeValueRepository.findByIdAndCodeSetId(valueId, set.getId())
                 .orElseThrow(() -> new BusinessException("Invalid value for " + set.getName() + "."));
         if (!isVisible(set, value, schoolId)) {
             throw new BusinessException("That " + set.getName() + " value is not available for this school.");
@@ -197,7 +216,7 @@ public class CodeSetLookupService {
      *
      * <ul>
      *   <li>blank code → accepted (the field is optional or validated elsewhere);</li>
-     *   <li>tenant hasn't published this code set yet → accepted, so a tenant that hasn't
+     *   <li>neither a general list nor the tenant has this code set published → accepted, so a tenant that hasn't
      *       finished setting up code sets isn't blocked from saving records;</li>
      *   <li>otherwise the code must be an <b>active</b> value visible to {@code schoolId}.</li>
      * </ul>
@@ -208,12 +227,10 @@ public class CodeSetLookupService {
     public void requireValidCode(String codeSetCode, String code, UUID schoolId, String fieldLabel) {
         if (code == null || code.isBlank()) return;
         UUID tenantId = requireTenant();
-        Optional<CodeSet> set = codeSetRepository.findByTenantIdAndCodeAndDeletedAtIsNull(tenantId, codeSetCode)
-                .filter(s -> s.getStatus() == CodeSetStatus.PUBLISHED);
+        Optional<CodeSet> set = publishedSet(tenantId, codeSetCode);
         if (set.isEmpty()) return;
 
-        boolean ok = codeValueRepository
-                .findByCodeSetIdAndTenantIdOrderBySortOrderAscLabelAsc(set.get().getId(), tenantId).stream()
+        boolean ok = codeValueRepository.findByCodeSetIdOrderBySortOrderAscLabelAsc(set.get().getId()).stream()
                 .anyMatch(v -> v.getCode().equals(code) && Boolean.TRUE.equals(v.getActive())
                         && isVisible(set.get(), v, schoolId));
         if (!ok) {

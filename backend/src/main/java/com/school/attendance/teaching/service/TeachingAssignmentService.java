@@ -1,8 +1,8 @@
 package com.school.attendance.teaching.service;
 
+import com.school.attendance.academiccalendar.service.CalendarScope;
 import com.school.attendance.academiccalendar.entity.AcademicSession;
 import com.school.attendance.academiccalendar.entity.AcademicTerm;
-import com.school.attendance.academiccalendar.repository.AcademicSessionRepository;
 import com.school.attendance.academiccalendar.repository.AcademicTermRepository;
 import com.school.attendance.attendance.repository.StudentMarkRepository;
 import com.school.attendance.attendance.service.SchoolDays;
@@ -51,7 +51,7 @@ public class TeachingAssignmentService {
     private final TeachingAssignmentRepository assignments;
     private final ClassSubjectService classSubjects;
     private final AcademicTermRepository terms;
-    private final AcademicSessionRepository sessions;
+    private final CalendarScope calendarScope;
     private final StaffRepository staffRepository;
     private final StudentMarkRepository marks;
     private final TenantContext tenantContext;
@@ -276,7 +276,7 @@ public class TeachingAssignmentService {
         UUID school = schoolId();
         LocalDate today = SchoolDays.today();
         Map<UUID, String> names = new HashMap<>();
-        Stream.concat(sessions.findByScope(tenant, school).stream(), sessions.findByScope(tenant, null).stream())
+        calendarScope.sessionsFor(tenant, school).stream()
                 .forEach(x -> names.putIfAbsent(x.getId(), x.getName()));
         Map<UUID, TermRef> out = new LinkedHashMap<>();
         if (!names.isEmpty()) {
@@ -297,7 +297,7 @@ public class TeachingAssignmentService {
         UUID school = schoolId();
         Optional<AcademicTerm> now = terms.findById(term.id());
         if (now.isEmpty() || now.get().getSequence() == null) return Optional.empty();
-        List<AcademicSession> all = Stream.concat(sessions.findByScope(tenant, school).stream(), sessions.findByScope(tenant, null).stream()).toList();
+        List<AcademicSession> all = calendarScope.sessionsFor(tenant, school).stream().toList();
         Optional<AcademicSession> mine = all.stream().filter(x -> x.getId().equals(now.get().getSessionId())).findFirst();
         if (mine.isEmpty() || mine.get().getStartDate() == null) return Optional.empty();
         Optional<AcademicSession> before = all.stream()
@@ -316,7 +316,7 @@ public class TeachingAssignmentService {
                 .max(Comparator.comparing(AcademicTerm::getStartDate));
         if (earlier.isPresent()) return ref(earlier.get(), session.getName(), today);
         if (session.getStartDate() == null) return null;
-        Optional<AcademicSession> before = Stream.concat(sessions.findByScope(tenant, school).stream(), sessions.findByScope(tenant, null).stream())
+        Optional<AcademicSession> before = calendarScope.sessionsFor(tenant, school).stream()
                 .filter(s -> s.getStartDate() != null && s.getStartDate().isBefore(session.getStartDate()))
                 .max(Comparator.comparing(AcademicSession::getStartDate));
         if (before.isEmpty()) return null;

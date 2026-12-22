@@ -82,6 +82,7 @@ public class AdmissionApplicationService {
 
     public AdmissionApplication register(UUID tenantId, UUID schoolId, AdmissionRequests.RegisterApplicant r, Actor actor) {
         AdmissionIntake intake = intakeService.get(r.intakeId(), schoolId);
+        AdmissionIntakeService.requireNotLegacy(intake, "new applicants");
         if (intake.getStatus() != AdmissionIntake.Status.OPEN) throw new BusinessException(intake.getName() + " is not open for applications.");
         if (!intake.getSections().contains(r.section())) {
             throw new BusinessException(intake.getName() + " does not admit into " + r.section().getDisplayName() + ".");
@@ -519,8 +520,12 @@ public class AdmissionApplicationService {
 
     // ---- Enrolment (called by StudentService inside the enrolment transaction) ------
 
-    /** Checks that the application may become a student now; returns it for {@link #markEnrolled}. */
-    public AdmissionApplication requireReadyForEnrolment(UUID id, UUID schoolId, SchoolSection section, Actor actor) {
+    /**
+     * Checks that the application may become a student now; returns it for {@link #markEnrolled}.
+     * The learner is placed in the session the intake admitted them for ({@code sessionId} is the
+     * placement session; intakes made before the calendar link accept any).
+     */
+    public AdmissionApplication requireReadyForEnrolment(UUID id, UUID schoolId, SchoolSection section, UUID sessionId, Actor actor) {
         if (!actor.schoolAdmin()) throw new BusinessException("Only the School Admin can confirm enrolment.");
         AdmissionApplication a = get(id, schoolId);
         if (a.getStatus() == Status.ENROLLED) throw new BusinessException("Application " + a.getRef() + " is already enrolled.");
@@ -531,6 +536,10 @@ public class AdmissionApplicationService {
         if (a.getStatus() != Status.ACCEPTED) throw new BusinessException("The offer for " + a.getRef() + " has not been accepted.");
         if (a.getSection() != section) {
             throw new BusinessException(a.getRef() + " applied for " + a.getSection().getDisplayName() + ", not " + section.getDisplayName() + ".");
+        }
+        AdmissionIntake intake = intakeService.get(a.getIntakeId(), schoolId);
+        if (intake.getSessionId() != null && sessionId != null && !intake.getSessionId().equals(sessionId)) {
+            throw new BusinessException(a.getRef() + " was admitted for the " + intake.getSession() + " session. Place the learner in that session.");
         }
         return a;
     }

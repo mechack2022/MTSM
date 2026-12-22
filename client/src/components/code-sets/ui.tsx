@@ -47,6 +47,18 @@ export function KindBadge({ kind }: { kind: CodeSetKind }) {
   )
 }
 
+/** A general list: kept by the platform, the same in every school. */
+export function GeneralBadge() {
+  return (
+    <span
+      title="General list: kept by the platform and the same in every school"
+      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md whitespace-nowrap bg-emerald-50 text-emerald-800 ${pill}`}
+    >
+      <Icon name="public" className="text-[13px]" /> General
+    </span>
+  )
+}
+
 export function CodeChip({ code, muted = false }: { code: string; muted?: boolean }) {
   return (
     <code

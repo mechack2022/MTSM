@@ -16,6 +16,8 @@ import java.util.UUID;
 @Repository
 public interface StudentRepository extends JpaRepository<Student, UUID> {
 
+    long countByAcademicSessionIdAndDeletedAtIsNull(UUID academicSessionId);
+
     List<Student> findBySchoolIdAndDeletedAtIsNullOrderByCreatedAtDesc(UUID schoolId);
 
     Optional<Student> findByIdAndSchoolIdAndDeletedAtIsNull(UUID id, UUID schoolId);

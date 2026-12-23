@@ -168,6 +168,14 @@ public class StaffImportService {
                 req.setDateOfBirth(d);
             }
             req.setSendInvitationEmail(sendInvitations);
+            String started = cell(r, col, "startdate");
+            if (started != null) {
+                LocalDate d = date(started);
+                if (d == null) problems.add("Start date '" + started + "' isn't a date. Use 2024-09-09 or 09/09/2024.");
+                else if (d.isAfter(LocalDate.now().plusYears(1))) problems.add("Start date " + d + " is more than a year away.");
+                else if (req.getDateOfBirth() != null && !d.isAfter(req.getDateOfBirth().plusYears(15))) problems.add("Start date " + d + " is too close to the date of birth.");
+                req.setDateOfEmployment(d);
+            }
 
             // Subjects I can teach: names or codes, separated by ; (empty = what the job title suggests)
             List<SubjectRef> subjectList = new ArrayList<>();
@@ -263,6 +271,8 @@ public class StaffImportService {
             Map.entry("gender", "gender"), Map.entry("sex", "gender"),
             Map.entry("employmenttype", "employmenttype"), Map.entry("type", "employmenttype"),
             Map.entry("employmentstatus", "employmentstatus"), Map.entry("status", "employmentstatus"),
+            Map.entry("startdate", "startdate"), Map.entry("dateofemployment", "startdate"), Map.entry("employmentdate", "startdate"),
+            Map.entry("datejoined", "startdate"), Map.entry("started", "startdate"),
             Map.entry("subjects", "subjects"), Map.entry("subjectsicanteach", "subjects"), Map.entry("canteach", "subjects"),
             Map.entry("subjectscanteach", "subjects"), Map.entry("teaches", "subjects"));
 

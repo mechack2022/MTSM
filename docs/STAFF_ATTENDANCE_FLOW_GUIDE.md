@@ -57,8 +57,22 @@ academic calendar (inside a term, Monday to Friday, not mid-term, not a holiday 
 closes the school). On other days the page says why, e.g. "Weekend: no school."
 
 **Who is on the staff register.** Staff of the school whose employment status is
-**Active** or **On leave** (on leave stays on the register, to be marked excused).
-Inactive, suspended and terminated staff are left out.
+**Active** or **On leave** (on leave stays on the register, to be marked excused),
+from their **start date** (date of employment; if none was given, the day they were added).
+A register for a day before someone started does not list them. Inactive, suspended and
+terminated staff are left out.
+
+**Closing the day.** Each school day closes, by itself at the **close time** (default 16:00,
+School Admin setting, can be turned off) or when a supervisor presses **Close the day** on the
+register (any open day, e.g. a past day left open). Everyone on that day's register who has not
+signed in and was not marked becomes **Absent**; staff **On leave** become **Excused, "On leave"**.
+Those marks show "day closed" and can still be corrected (with a note), and a staff member
+who was there asks for a correction as usual. If the server was down at the close time, the
+missed days (up to five school days back) close the next time the job runs. A day nobody
+marked or closed is not in anyone's rate, so each staff row and record shows **days not marked**.
+
+**Forgotten sign-out.** Once a day is over (past, or closed), anyone who signed in but never
+signed out is flagged **no sign-out** on the register. No time is made up for them.
 
 ---
 
@@ -246,6 +260,7 @@ Each staff member can open only their own record; supervisors can open anyone's.
 | Ask for a correction of own day | Yes | Yes | Yes |
 | Approve or reject correction requests | — | Yes (not their own; within the window) | Yes (not their own) |
 | Open another staff member's record | — | Yes | Yes |
+| Close a day (not signed in = absent) | — | Yes, within the back-fill window | Yes, any day |
 | Change staff attendance settings | — | — | Yes |
 
 ---
@@ -260,6 +275,7 @@ Category **Attendance**:
 | Staff attendance corrected | A supervisor changes a mark already made | Each change with its note, e.g. "Musa Bello: Present → Late, in 07:20 → 07:55 (Gate book shows 07:55)" |
 | Staff attendance corrected on request | A supervisor approves a request | Before → after, and the reason the staff member gave |
 | Staff correction request rejected | A supervisor rejects a request | The times asked for and why it was rejected |
+| Staff day closed | The day closes by itself (user "System") or a supervisor closes it | "Monday 7 December 2026: 3 not signed in marked absent, 1 on leave marked excused." |
 | Staff attendance settings changed | The School Admin saves the settings | "Staff are due at 07:30, late after 07:40; staff can sign themselves in." |
 
 Signing in is not an audit entry; the record keeps the server time and that it was self-made.
@@ -282,17 +298,21 @@ Base path `/api/v1/attendance/staff`. Times are `HH:mm`, school time.
 | GET | `/requests` | Supervisors | Waiting correction requests |
 | POST | `/requests/{id}/approve` | Supervisors | Approve (optional `{ "note" }`): sets the day from the request |
 | POST | `/requests/{id}/reject` | Supervisors | Reject: `{ "note" }` required |
+| POST | `/register/close?date=` | Supervisors | Close the day: those not marked become absent (on leave: excused). Returns `{ absent, excused, day }` |
 | GET | `/calendar?month=YYYY-MM` | Supervisors | The date picker's month: open or closed (with reason), staff marked |
 | GET | `/members/{staffId}` | Self or supervisors | A staff member's term record |
 | GET | `/settings` | Supervisors | The staff attendance settings |
-| PUT | `/settings` | School Admin | `{ "startTime": "07:30", "graceMinutes": 10, "selfSignIn": true, "editDays": 7 }` |
+| PUT | `/settings` | School Admin | `{ "startTime": "07:30", "graceMinutes": 10, "selfSignIn": true, "editDays": 7, "closeTime": "16:00", "autoClose": true }` (close time after the late time) |
 
 Supervisors are the roles `SCHOOL_ADMIN`, `HEAD_TEACHER` and `PRINCIPAL`.
 
 Tables: `staff_attendance` (one row per staff member per day: mark, sign-in and
-sign-out times, who marked it, `entry` = SELF / OFFICE / REQUEST and `entry_note`),
-`staff_attendance_requests` (correction requests and their answers), and the staff columns of
-`attendance_settings` (`staff_start_time`, `staff_grace_minutes`, `staff_self_sign_in`, `staff_edit_days`).
+sign-out times, who marked it, `entry` = SELF / OFFICE / REQUEST, `entry_note`,
+`auto_closed` when made by closing the day), `staff_attendance_requests` (correction requests and their
+answers), `staff_day_closures` (one row per school per closed day: when, by whom or automatic, how many
+marked), and the staff columns of `attendance_settings` (`staff_start_time`, `staff_grace_minutes`,
+`staff_self_sign_in`, `staff_edit_days`, `staff_close_time`, `staff_auto_close`).
+The job is `StaffDayCloseJob` (every 10 minutes, `app.attendance.staff-close.enabled`).
 
 Tests: `StaffAttendanceIT` (run with `-Dtest=StaffAttendanceIT`).
 
@@ -307,5 +327,5 @@ Tests: `StaffAttendanceIT` (run with `-Dtest=StaffAttendanceIT`).
 - **A check that sign-in happens at school.** Today a staff member can sign in from anywhere
   (the time is still the server's). Planned after launch feedback: a rotating QR code at the gate,
   with a location check as the backup.
-- Closing a month (lock records, e.g. for payroll) and marking those not signed in absent at the end of the day.
+- Closing a month (lock records, e.g. for payroll).
 - Staff attendance reports and export (by month, per staff member).

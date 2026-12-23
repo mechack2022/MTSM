@@ -4,7 +4,7 @@
 // The day's picture for the school (School Admin, Head Teacher, Principal) or
 // for a class teacher's own classes: today's rate, registers still to take,
 // the last school days, students missing most this term, and one card per
-// class arm that opens its register.
+// class arm that opens its register, and the registers nobody took this term.
 // Data: GET /api/v1/attendance/students/overview?date=
 // ============================================================================
 
@@ -12,7 +12,8 @@ import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { useAuth } from '@/store'
-import { useAttendanceOverview, useAttendanceSettings, useSaveAttendanceSettings } from '@/hooks/use-attendance'
+import { useAttendanceOverview, useAttendanceSettings, useMissedRegisters, useSaveAttendanceSettings } from '@/hooks/use-attendance'
+import { TablePager, usePagination } from '@/components/table/TablePager'
 import { SECTION_LABEL, errorText } from '@/lib/admissions/meta'
 import { STATUSES, STATUS_META, attendancePermissions, isoDate, longDate, rateTone, type ArmCard, type Overview } from '@/lib/attendance/meta'
 import { formatPersonName } from '@/lib/format-name'
@@ -121,6 +122,7 @@ export default function StudentAttendancePage() {
                 </Rise>
               </div>
               <Arms o={o} onOpen={openRegister} />
+              <MissedRegistersCard onOpen={openRegister} />
               {perms.canChangeSettings && <SettingsCard />}
             </>
           )}
@@ -128,6 +130,91 @@ export default function StudentAttendancePage() {
       )}
       {student && <StudentRecordDialog studentId={student} onClose={() => setStudent(null)} />}
     </AttendanceShell>
+  )
+}
+
+/** Registers nobody took this term (up to yesterday): nothing is marked for them, so they are not in any rate. */
+function MissedRegistersCard({ onOpen }: { onOpen: (armId: string, date: string) => void }) {
+  const { data: m } = useMissedRegisters()
+  const [armFilter, setArmFilter] = useState('all')
+  const list = useMemo(() => (m?.missed ?? []).filter((x) => armFilter === 'all' || x.armId === armFilter), [m, armFilter])
+  const pager = usePagination(list, { pageSize: 10, resetOn: [armFilter] })
+  const armsWithGaps = useMemo(() => {
+    const seen = new Map<string, { name: string; n: number }>()
+    for (const x of m?.missed ?? []) seen.set(x.armId, { name: x.arm, n: (seen.get(x.armId)?.n ?? 0) + 1 })
+    return [...seen.entries()].sort((a, b) => b[1].n - a[1].n)
+  }, [m])
+  if (!m || m.total === 0) {
+    if (!m || !m.term) return null
+    return (
+      <Card className="p-5 flex items-center gap-3">
+        <span className="w-10 h-10 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center">
+          <Icon name="fact_check" className="text-[22px]" />
+        </span>
+        <div>
+          <p className="text-sm font-semibold text-slate-900">No missed registers</p>
+          <p className="text-xs text-slate-500">Every class register was taken on every school day of {m.term} so far.</p>
+        </div>
+      </Card>
+    )
+  }
+  return (
+    <Card className="overflow-hidden">
+      <CardHeader
+        icon="event_busy"
+        title="Missed registers"
+        subtitle={`${m.total} register${m.total === 1 ? '' : 's'} in ${m.classes} class${m.classes === 1 ? '' : 'es'} not taken in ${m.term ?? 'this term'}. Those days are not in any rate, and nobody is marked absent for them.`}
+        right={
+          armsWithGaps.length > 1 ? (
+            <select
+              value={armFilter}
+              onChange={(e) => setArmFilter(e.target.value)}
+              className="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/30"
+            >
+              <option value="all">All classes</option>
+              {armsWithGaps.map(([id, a]) => (
+                <option key={id} value={id}>
+                  {a.name} ({a.n})
+                </option>
+              ))}
+            </select>
+          ) : undefined
+        }
+      />
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-[11px] uppercase tracking-wide text-slate-500 bg-slate-50 border-y border-slate-100">
+              <th className="px-5 py-2 font-semibold">Day</th>
+              <th className="px-5 py-2 font-semibold">Class</th>
+              <th className="px-5 py-2 font-semibold">Class teacher</th>
+              <th className="px-5 py-2 font-semibold text-right">Learners</th>
+              <th className="px-5 py-2" />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {pager.pageRows.map((x, i) => (
+              <tr key={`${x.armId}-${x.date}`} className="att-rise hover:bg-slate-50/70" style={{ '--d': `${i * 30}ms` } as React.CSSProperties}>
+                <td className="px-5 py-2.5 text-slate-900 font-medium whitespace-nowrap">{longDate(x.date)}</td>
+                <td className="px-5 py-2.5 text-slate-700">{x.arm}</td>
+                <td className="px-5 py-2.5 text-slate-600">{x.classTeacher ? formatPersonName(x.classTeacher) : <span className="text-amber-700">No class teacher</span>}</td>
+                <td className="px-5 py-2.5 text-right tabular-nums text-slate-700">{x.learners}</td>
+                <td className="px-5 py-2.5 text-right">
+                  {x.canFill ? (
+                    <button type="button" className="text-blue-700 font-semibold hover:underline inline-flex items-center gap-1" onClick={() => onOpen(x.armId, x.date)}>
+                      Take register <Icon name="arrow_forward" className="text-[16px]" />
+                    </button>
+                  ) : (
+                    <span className="text-xs text-slate-400" title="Older than your back-fill window. Ask the School Admin.">Past your window</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <TablePager pager={pager} noun="registers" />
+    </Card>
   )
 }
 

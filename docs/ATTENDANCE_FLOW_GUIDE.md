@@ -121,8 +121,12 @@ Every change is recorded in the audit log.
 4. The bar at the top counts each mark and the rate as you go.
 5. Click **Save register** in the bar at the bottom.
 
-The register must cover every learner in the class. The class card now shows
-the class's rate and "Taken by …".
+The register must cover every learner in the class **on that day**. A day's register lists
+the learners who were in the class then, from their class history (enrolment, class changes,
+archiving): a learner who joined today is not on last week's register, and a learner who moved
+to another class stays on their old class's registers for the days they were there.
+(Learners enrolled before class history was kept are on every register of their current class.)
+The class card now shows the class's rate and "Taken by …".
 
 **What a class teacher cannot do** (the page says why):
 
@@ -188,11 +192,13 @@ A learner who has left the class since keeps their mark on the days already take
 | Four tiles | Present, Late, Absent and Excused counts for the day, with their share |
 | Attendance rate by school day | The last 10 school days. A dashed mark means no register was taken. Click a bar to open that day |
 | Most absent this term | Top 5 learners by absences. Click one to open their record |
-| Class registers | One card per class with learners: rate ring, a bar split by mark, the term rate. Filter by All / Not taken / Taken, or search by class or teacher |
+| Class registers | One card per class with learners that day: rate ring, a bar split by mark, the term rate. Filter by All / Not taken / Taken, or search by class or teacher |
+| Missed registers | Every school day this term (up to yesterday) a class had learners but nobody took its register: the day, class, class teacher and learners, with **Take register** while it is inside the viewer's back-fill window. Nobody is marked absent for these days (a register not taken says nothing about who came), and they are not in any rate |
 
 **A learner's record** (click a learner's name on a register or in *Most absent*):
 the term rate, the count of each mark, one coloured square per school day marked
-(oldest first), and the list of days not present with their reasons.
+(oldest first), the list of days not present with their reasons, and **not recorded**:
+school days in a class here whose register wasn't taken.
 
 A class teacher sees all of this for their own classes only, and can only open the
 records of learners in those classes.
@@ -239,7 +245,8 @@ Head Teacher and Principal see the whole school.
 | GET | `/calendar?month=YYYY-MM` | The date picker's month: open or closed (with reason), register taken |
 | GET | `/arms/{armId}/register?date=` | A class's register for a day, with `canEdit` and `readOnlyReason` |
 | PUT | `/arms/{armId}/register?date=` | Save the register: `{ "entries": [{ "studentId", "status", "reason" }] }` |
-| GET | `/students/{studentId}` | A learner's term record |
+| GET | `/students/{studentId}` | A learner's term record (with `notRecordedDays`) |
+| GET | `/missed` | Registers not taken this term up to yesterday: `{ term, total, classes, missed: [{ armId, arm, classTeacher, date, learners, canFill }] }` (supervisors: every class; class teachers: their own) |
 | GET | `/settings` | The attendance settings |
 | PUT | `/settings` | Change them (School Admin): `{ "notifyGuardianOnAbsence", "teacherEditDays" }` |
 

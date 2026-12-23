@@ -37,6 +37,11 @@ public interface StudentMarkRepository extends JpaRepository<StudentMark, UUID> 
     @Query("SELECT s FROM Student s WHERE s.classArmId = :armId AND s.status = 'ACTIVE' AND s.deletedAt IS NULL ORDER BY LOWER(s.lastName), LOWER(s.firstName)")
     List<Student> activeStudentsOfArm(@Param("armId") UUID armId);
 
+    /** Active learners in an arm with no placement at all (from before placements): on every register of the arm. */
+    @Query("SELECT s FROM Student s WHERE s.schoolId = :schoolId AND s.status = 'ACTIVE' AND s.deletedAt IS NULL AND s.classArmId IS NOT NULL "
+            + "AND NOT EXISTS (SELECT 1 FROM LearnerPlacement p WHERE p.studentId = s.id)")
+    List<Student> activeWithoutPlacement(@Param("schoolId") UUID schoolId);
+
     @Query("SELECT s.classArmId, COUNT(s) FROM Student s WHERE s.schoolId = :schoolId AND s.status = 'ACTIVE' AND s.deletedAt IS NULL AND s.classArmId IS NOT NULL GROUP BY s.classArmId")
     List<Object[]> activeCountsByArm(@Param("schoolId") UUID schoolId);
 

@@ -73,6 +73,13 @@ public class StudentAttendanceController {
         return service.student(viewer(jwt), studentId);
     }
 
+    /** School days this term a class had learners but no register was taken (supervisors: every class; class teachers: theirs). */
+    @GetMapping("/missed")
+    @PreAuthorize(STAFF)
+    public AttendanceDtos.MissedRegisters missed(@AuthenticationPrincipal Jwt jwt) {
+        return service.missed(viewer(jwt));
+    }
+
     @GetMapping("/settings")
     @PreAuthorize(STAFF)
     public AttendanceDtos.Settings settings(@AuthenticationPrincipal Jwt jwt) {

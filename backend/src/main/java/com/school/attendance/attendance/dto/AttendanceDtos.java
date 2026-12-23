@@ -70,8 +70,16 @@ public final class AttendanceDtos {
 
     public record DayMark(LocalDate date, AttendanceStatus status, String reason) {}
 
+    /** {@code notRecordedDays}: school days this term, while in a class here, with no mark (the register wasn't taken). */
     public record StudentRecord(UUID studentId, String name, String admissionNumber, String arm, String term,
-                                Counts termToDate, List<DayMark> marks) {}
+                                Counts termToDate, List<DayMark> marks, int notRecordedDays) {}
+
+    /** A school day a class had learners but nobody took its register. {@code canFill}: the viewer can still take it. */
+    public record MissedRegister(UUID armId, String arm, SchoolSection section, String classTeacher, LocalDate date,
+                                 int learners, boolean canFill) {}
+
+    /** Missed registers this term up to yesterday, newest first (at most {@code shown} listed). */
+    public record MissedRegisters(String term, LocalDate from, LocalDate to, int total, int classes, List<MissedRegister> missed) {}
 
     // ---- Settings ---------------------------------------------------------------------
 

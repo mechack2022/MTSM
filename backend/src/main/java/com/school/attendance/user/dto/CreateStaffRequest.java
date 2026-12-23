@@ -70,4 +70,7 @@ public class CreateStaffRequest {
     private String employmentStatus;
 
     private Boolean sendInvitationEmail;
+
+    /** The day they started at the school (staff attendance counts from then). Empty: the day they are added. */
+    private LocalDate dateOfEmployment;
 }

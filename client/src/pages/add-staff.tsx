@@ -114,6 +114,7 @@ export default function AddStaffPage() {
       lastName: formData.get('last-name') as string,
       phone: formData.get('phone-whatsapp') as string || undefined,
       dateOfBirth: formData.get('dob') as string || undefined,
+      dateOfEmployment: (formData.get('date-of-employment') as string) || undefined,
       gender: (formData.get('gender') as string) || undefined,
 
       // Next of Kin
@@ -331,6 +332,26 @@ export default function AddStaffPage() {
                         />
                         <p className="text-xs text-[var(--md-sys-color-on-surface-variant,#434655)]">
                           Staff must be between 18 and 70 years old
+                        </p>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-[var(--md-sys-color-on-surface,#131b2e)] flex items-center gap-1" htmlFor="date-of-employment">
+                          Start date
+                        </label>
+                        <input
+                          className="w-full px-4 py-2.5 rounded-lg bg-[var(--md-sys-color-surface-container-low,#f2f3ff)] text-[var(--md-sys-color-on-surface,#131b2e)] text-sm focus:outline-none focus:bg-white focus:ring-2 focus:ring-[var(--md-sys-color-primary,#004ac6)] transition-all"
+                          id="date-of-employment"
+                          name="date-of-employment"
+                          type="date"
+                          max={(() => {
+                            const date = new Date()
+                            date.setFullYear(date.getFullYear() + 1)
+                            return date.toISOString().split('T')[0]
+                          })()}
+                        />
+                        <p className="text-xs text-[var(--md-sys-color-on-surface-variant,#434655)]">
+                          The day they started at the school. Staff attendance counts from then; empty means today.
                         </p>
                       </div>
                     </div>

@@ -4,7 +4,8 @@
 // Every staff member: sign in on arrival and sign out when leaving (late after
 // the start time plus the grace minutes), and see their own term.
 // School Admin, Head Teacher, Principal: the daily staff register - who has
-// signed in, mark the rest, correct any past school day - with the rate, the
+// signed in, mark the rest, correct any past school day, close the day (those
+// not signed in become absent, staff on leave excused) - with the rate, the
 // last 10 school days and the staff most absent or late this term.
 // Data: /api/v1/attendance/staff
 // ============================================================================
@@ -15,6 +16,7 @@ import toast from 'react-hot-toast'
 import { useAuth } from '@/store'
 import {
   useAnswerRequest,
+  useCloseStaffDay,
   useMyAttendance,
   usePendingRequests,
   useRequestCorrection,
@@ -336,6 +338,12 @@ function StaffRecordDialog({ staffId, onClose }: { staffId: string; onClose: () 
             {r.role ?? 'Staff'}
             {r.term ? ` · ${r.term}` : ''}
           </p>
+          {r.notMarkedDays > 0 && (
+            <p className="rounded-xl bg-amber-50 ring-1 ring-amber-200 px-3 py-2 text-sm text-amber-900 flex items-center gap-2">
+              <Icon name="help" className="text-[18px]" />
+              {r.notMarkedDays} school day{r.notMarkedDays === 1 ? '' : 's'} this term with no mark at all. They are not in the rate until someone marks or closes them.
+            </p>
+          )}
           <div className="-mx-5 -mb-5">
             <TermBody counts={r.termToDate} marks={r.marks} />
           </div>
@@ -380,8 +388,15 @@ function Headline({ d }: { d: StaffDay }) {
                 <Icon name="task_alt" className="text-[16px]" /> Everyone is marked
               </p>
             )}
+            {d.noSignOut > 0 && (
+              <p className="text-sm text-violet-800 mt-1 flex items-center gap-1.5">
+                <Icon name="logout" className="text-[16px]" />
+                {d.noSignOut} never signed out
+              </p>
+            )}
             <p className="text-xs text-slate-500 mt-3">
               Due {clockTime(d.rules.startTime)} · late after {clockTime(d.rules.lateAfter)}
+              {d.rules.autoClose ? ` · day closes ${clockTime(d.rules.closeTime)}` : ''}
             </p>
             {d.termToDate.rate !== null && (
               <p className="text-xs text-slate-500 mt-1">
@@ -472,6 +487,7 @@ function Register({ d, date, onOpen }: { d: StaffDay; date: string; onOpen: (id:
   const [q, setQ] = useState('')
   const [tried, setTried] = useState(false)
   const [justSaved, setJustSaved] = useState(false)
+  const [closing, setClosing] = useState(false)
   useEffect(() => {
     setWork(saved)
     setTried(false)
@@ -564,6 +580,7 @@ function Register({ d, date, onOpen }: { d: StaffDay; date: string; onOpen: (id:
           subtitle={`${d.day.today ? 'Today' : longDate(d.day.date)} · staff who sign themselves in appear here. Mark the rest.`}
           right={<StatusLegend className="hidden md:flex" />}
         />
+        <ClosureStrip d={d} />
         {!editable && d.readOnlyReason && (
           <div className="mx-5 mt-4 rounded-xl bg-amber-50 ring-1 ring-amber-200 px-4 py-3 text-sm text-amber-900 flex items-center gap-2">
             <Icon name="lock" className="text-[18px]" />
@@ -592,15 +609,16 @@ function Register({ d, date, onOpen }: { d: StaffDay; date: string; onOpen: (id:
               className="pl-9 pr-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-sm w-60 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600"
             />
           </div>
-          {editable && unmarked.length > 0 && (
+          {d.canClose && unmarked.length > 0 && (
             <button
               type="button"
               className={`${btn.ghost} ml-auto`}
-              onClick={() => setWork((w) => ({ ...w, ...Object.fromEntries(unmarked.map((r) => [r.staffId, { ...w[r.staffId], status: 'ABSENT' as AttendanceStatus }])) }))}
-              title="Marks everyone not signed in as absent. Save to keep it."
+              disabled={changedIds.length > 0}
+              onClick={() => setClosing(true)}
+              title={changedIds.length > 0 ? 'Save or undo your changes first' : 'Everyone not signed in or marked becomes absent; staff on leave are excused.'}
             >
-              <Icon name="person_off" className="text-[18px]" />
-              Mark {unmarked.length} not signed in as absent
+              <Icon name="event_busy" className="text-[18px]" />
+              Close the day ({unmarked.length} not marked)
             </button>
           )}
         </div>
@@ -644,6 +662,24 @@ function Register({ d, date, onOpen }: { d: StaffDay; date: string; onOpen: (id:
                             entered later
                           </span>
                         )}
+                        {r.onLeave && (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 rounded bg-violet-50 text-violet-800 text-[11px] font-semibold" title="Employment status is On leave: excused when the day closes">
+                            <Icon name="beach_access" className="text-[13px]" />
+                            on leave
+                          </span>
+                        )}
+                        {r.closedBySystem && (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 rounded bg-slate-100 text-slate-600 text-[11px] font-semibold" title="Not signed in or marked when the day closed">
+                            <Icon name="event_busy" className="text-[13px]" />
+                            day closed
+                          </span>
+                        )}
+                        {r.noSignOut && (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 rounded bg-amber-50 text-amber-800 text-[11px] font-semibold" title="Signed in but never signed out. Add the time they left if it is known.">
+                            <Icon name="logout" className="text-[13px]" />
+                            no sign-out
+                          </span>
+                        )}
                         {changed && <span className="text-[10px] font-bold text-blue-700 uppercase">changed</span>}
                       </p>
                       <p className="text-xs text-slate-500 truncate">
@@ -654,6 +690,7 @@ function Register({ d, date, onOpen }: { d: StaffDay; date: string; onOpen: (id:
                             {' · '}term <span className={rateTone(r.termRate).text}>{r.termRate}%</span>
                           </>
                         )}
+                        {r.notMarkedDays > 0 && <span className="text-amber-700">{` · ${r.notMarkedDays} day${r.notMarkedDays === 1 ? '' : 's'} not marked`}</span>}
 
                       </p>
                     </button>
@@ -713,6 +750,7 @@ function Register({ d, date, onOpen }: { d: StaffDay; date: string; onOpen: (id:
         )}
         <TablePager pager={pager} noun="staff" />
       </Card>
+      {closing && <CloseDayDialog d={d} date={date} unmarked={unmarked} onClose={() => setClosing(false)} />}
 
       {editable && (changedIds.length > 0 || justSaved) && <div className="h-36" />}
       {editable && (
@@ -758,6 +796,92 @@ function Register({ d, date, onOpen }: { d: StaffDay; date: string; onOpen: (id:
   )
 }
 
+/** Whether the day is closed, or when it will close. */
+function ClosureStrip({ d }: { d: StaffDay }) {
+  const c = d.closure
+  if (c) {
+    return (
+      <div className="mx-5 mt-4 rounded-xl bg-slate-50 ring-1 ring-slate-200 px-4 py-3 text-sm text-slate-700 flex items-center gap-2 att-slide">
+        <Icon name="event_busy" className="text-[18px] text-slate-500" />
+        <span>
+          <b className="text-slate-900">Day closed</b> {c.automatic ? `by itself at ${clockTime(d.rules.closeTime)}` : `by ${formatPersonName(c.closedBy ?? '')}`}
+          {' · '}
+          {c.absent} not signed in marked absent{c.excused ? `, ${c.excused} on leave excused` : ''}. Marks can still be corrected, saying why.
+        </span>
+      </div>
+    )
+  }
+  if (!d.day.today || !d.rules.autoClose || d.notMarked === 0) return null
+  return (
+    <div className="mx-5 mt-4 rounded-xl bg-blue-50/60 ring-1 ring-blue-100 px-4 py-3 text-sm text-blue-900 flex items-center gap-2">
+      <Icon name="schedule" className="text-[18px]" />
+      At {clockTime(d.rules.closeTime)} the day closes by itself: {d.notMarked - d.onLeave > 0 ? `${d.notMarked - d.onLeave} not signed in will be marked absent` : 'nobody will be marked absent'}
+      {d.onLeave > 0 ? `, ${d.onLeave} on leave excused` : ''}.
+    </div>
+  )
+}
+
+function CloseDayDialog({ d, date, unmarked, onClose }: { d: StaffDay; date: string; unmarked: StaffRow[]; onClose: () => void }) {
+  const close = useCloseStaffDay(date)
+  const leave = unmarked.filter((r) => r.onLeave)
+  const absent = unmarked.length - leave.length
+  return (
+    <Dialog
+      title={`Close ${d.day.today ? 'today' : longDate(d.day.date)}`}
+      icon="event_busy"
+      tone="amber"
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className={btn.secondary} onClick={onClose}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className={btn.primary}
+            disabled={close.isPending}
+            onClick={() =>
+              close.mutate(undefined, {
+                onSuccess: (r) => {
+                  toast.success(`Day closed · ${r.absent} absent${r.excused ? `, ${r.excused} excused (on leave)` : ''}`)
+                  onClose()
+                },
+                onError: (e) => toast.error(errorText(e, 'The day could not be closed')),
+              })
+            }
+          >
+            <Icon name="event_busy" className="text-[18px]" />
+            Close the day
+          </button>
+        </>
+      }
+    >
+      <p className="text-sm text-slate-700">
+        Everyone not signed in or marked is marked for the day. This goes in the audit log, and any mark can still be corrected afterwards.
+      </p>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-xl bg-red-50 ring-1 ring-red-100 p-3">
+          <p className="text-2xl font-bold text-red-700">{absent}</p>
+          <p className="text-xs text-red-800">marked absent</p>
+        </div>
+        <div className="rounded-xl bg-violet-50 ring-1 ring-violet-100 p-3">
+          <p className="text-2xl font-bold text-violet-700">{leave.length}</p>
+          <p className="text-xs text-violet-800">on leave, marked excused</p>
+        </div>
+      </div>
+      {unmarked.length > 0 && (
+        <p className="text-xs text-slate-500">
+          {unmarked
+            .slice(0, 8)
+            .map((r) => formatPersonName(r.name))
+            .join(', ')}
+          {unmarked.length > 8 ? ` and ${unmarked.length - 8} more` : ''}
+        </p>
+      )}
+    </Dialog>
+  )
+}
+
 function countWork(work: Record<string, Work>): Counts {
   const c = { present: 0, late: 0, absent: 0, excused: 0 }
   Object.values(work).forEach((w) => w.status && (c[w.status.toLowerCase() as keyof typeof c] += 1))
@@ -790,28 +914,36 @@ function SettingsCard() {
   const [grace, setGrace] = useState<string | null>(null)
   const [self, setSelf] = useState<boolean | null>(null)
   const [days, setDays] = useState<string | null>(null)
+  const [closeAt, setCloseAt] = useState<string | null>(null)
+  const [auto, setAuto] = useState<boolean | null>(null)
   if (!s) return null
+  const ct = closeAt ?? s.closeTime
+  const ac = auto ?? s.autoClose
   const st = startTime ?? s.startTime
   const g = grace ?? String(s.graceMinutes)
   const sf = self ?? s.selfSignIn
   const ed = days ?? String(s.editDays)
-  const dirty = st !== s.startTime || Number(g) !== s.graceMinutes || sf !== s.selfSignIn || Number(ed) !== s.editDays
+  const dirty = st !== s.startTime || Number(g) !== s.graceMinutes || sf !== s.selfSignIn || Number(ed) !== s.editDays || ct !== s.closeTime || ac !== s.autoClose
   const valid = /^\d{2}:\d{2}$/.test(st) && /^\d+$/.test(g) && Number(g) <= 120 && /^\d+$/.test(ed) && Number(ed) <= 60
   const lateAfter = valid ? (() => {
     const [h, m] = st.split(':').map(Number)
     const t = h * 60 + m + Number(g)
     return `${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
   })() : null
+  const closeOk = /^\d{2}:\d{2}$/.test(ct) && !!lateAfter && ct > lateAfter
+  const formOk = valid && closeOk
   const reset = () => {
     setStart(null)
     setGrace(null)
     setSelf(null)
     setDays(null)
+    setCloseAt(null)
+    setAuto(null)
   }
   return (
     <Card>
       <CardHeader icon="tune" title="Staff attendance settings" subtitle={s.updatedBy ? `Last changed by ${formatPersonName(s.updatedBy)}` : 'School Admin only'} />
-      <div className="p-5 grid md:grid-cols-2 xl:grid-cols-4 gap-5">
+      <div className="p-5 grid md:grid-cols-2 xl:grid-cols-3 gap-5">
         <div>
           <label className="block text-sm font-semibold text-slate-900">Staff are due at</label>
           <input
@@ -861,6 +993,37 @@ function SettingsCard() {
             <span className="block text-xs text-slate-500">When off, only the School Admin, Head Teacher or Principal mark the staff register.</span>
           </span>
         </label>
+        <div>
+          <label className="block text-sm font-semibold text-slate-900">The day closes at</label>
+          <input
+            type="time"
+            value={ct}
+            onChange={(e) => setCloseAt(e.target.value)}
+            className={`mt-1.5 w-32 px-3 py-2 rounded-lg border text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 ${
+              closeOk ? 'bg-slate-50 border-slate-200' : 'bg-red-50 border-red-400'
+            }`}
+          />
+          <p className={`text-xs mt-1 ${closeOk ? 'text-slate-500' : 'text-red-700'}`}>
+            {closeOk ? 'Staff not signed in or marked by then are absent; staff on leave are excused.' : `Must be after staff are late${lateAfter ? ` (${clockTime(lateAfter)})` : ''}.`}
+          </p>
+        </div>
+        <label className="flex items-start gap-3 cursor-pointer">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={ac}
+            onClick={() => setAuto(!ac)}
+            className={`mt-0.5 w-10 h-6 rounded-full relative transition-colors shrink-0 ${ac ? 'bg-blue-600' : 'bg-slate-300'}`}
+          >
+            <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${ac ? 'left-[18px]' : 'left-0.5'}`} />
+          </button>
+          <span>
+            <span className="block text-sm font-semibold text-slate-900">Close the day by itself</span>
+            <span className="block text-xs text-slate-500">
+              When off, a supervisor closes each day with "Close the day" on the register. Days left open are not counted, so absences don't show.
+            </span>
+          </span>
+        </label>
       </div>
       {dirty && (
         <div className="px-5 py-3 border-t border-slate-100 flex justify-end gap-2 att-slide">
@@ -870,10 +1033,10 @@ function SettingsCard() {
           <button
             type="button"
             className={btn.primary}
-            disabled={!valid || save.isPending}
+            disabled={!formOk || save.isPending}
             onClick={() =>
               save.mutate(
-                { startTime: st, graceMinutes: Number(g), selfSignIn: sf, editDays: Number(ed) },
+                { startTime: st, graceMinutes: Number(g), selfSignIn: sf, editDays: Number(ed), closeTime: ct, autoClose: ac },
                 {
                   onSuccess: () => {
                     toast.success('Staff attendance settings saved')

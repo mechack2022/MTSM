@@ -52,6 +52,14 @@ public class AttendanceSettings {
     @Column(name = "staff_edit_days")
     private Integer staffEditDays;
 
+    /** When the staff day closes: everyone on the register not yet marked becomes absent (on leave: excused). */
+    @Column(name = "staff_close_time")
+    private LocalTime staffCloseTime;
+
+    /** Close the staff day by itself at {@code staffCloseTime}. null = yes. */
+    @Column(name = "staff_auto_close")
+    private Boolean staffAutoClose;
+
     @Column(name = "updated_by_name", length = 200)
     private String updatedByName;
 
@@ -80,6 +88,16 @@ public class AttendanceSettings {
 
     public int staffDays() {
         return staffEditDays == null ? DEFAULT_STAFF_EDIT_DAYS : staffEditDays;
+    }
+
+    public static final LocalTime DEFAULT_STAFF_CLOSE = LocalTime.of(16, 0);
+
+    public LocalTime closeTime() {
+        return staffCloseTime == null ? DEFAULT_STAFF_CLOSE : staffCloseTime;
+    }
+
+    public boolean autoClose() {
+        return staffAutoClose == null || staffAutoClose;
     }
 
     /** Late when signing in after the start time plus the grace minutes. */

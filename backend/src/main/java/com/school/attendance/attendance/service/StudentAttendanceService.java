@@ -57,6 +57,7 @@ public class StudentAttendanceService {
     private final SchoolRepository schools;
     private final SchoolDays schoolDays;
     private final AttendanceEvents events;
+    private final com.school.attendance.student.repository.LearnerPlacementRepository placements;
 
     /**
      * The signed-in person. {@code userId} is the login id (Keycloak subject), which staff
@@ -75,8 +76,7 @@ public class StudentAttendanceService {
 
         List<ClassArm> visible = visibleArms(v);
         List<UUID> armIds = visible.stream().map(ClassArm::getId).toList();
-        Map<UUID, Long> sizes = new HashMap<>();
-        for (Object[] r : marks.activeCountsByArm(v.schoolId())) sizes.put((UUID) r[0], (Long) r[1]);
+        Map<UUID, Long> sizes = sizesOn(v.schoolId(), date);
         Map<UUID, StudentRegister> taken = registers.findBySchoolIdAndDate(v.schoolId(), date).stream()
                 .collect(Collectors.toMap(StudentRegister::getClassArmId, Function.identity()));
 
@@ -164,8 +164,8 @@ public class StudentAttendanceService {
         Map<UUID, StudentMark> saved = reg.map(r -> marks.findByRegisterId(r.getId()).stream()
                 .collect(Collectors.toMap(StudentMark::getStudentId, Function.identity()))).orElse(Map.of());
 
-        // Current students, plus anyone marked on that day who has since left the arm
-        List<Student> rows = new ArrayList<>(marks.activeStudentsOfArm(arm.getId()));
+        // The class as it was on the day, plus anyone marked on that day who has since left the arm
+        List<Student> rows = new ArrayList<>(roster(v.schoolId(), arm.getId(), date));
         Set<UUID> listed = rows.stream().map(Student::getId).collect(Collectors.toSet());
         List<UUID> extra = saved.keySet().stream().filter(id -> !listed.contains(id)).toList();
         if (!extra.isEmpty()) rows.addAll(students.findAllById(extra));
@@ -198,7 +198,7 @@ public class StudentAttendanceService {
         String readOnly = readOnlyReason(v, arm, day, today, settings);
         if (readOnly != null) throw new BusinessException(readOnly);
 
-        Map<UUID, Student> current = marks.activeStudentsOfArm(arm.getId()).stream().collect(Collectors.toMap(Student::getId, Function.identity()));
+        Map<UUID, Student> current = roster(v.schoolId(), arm.getId(), date).stream().collect(Collectors.toMap(Student::getId, Function.identity()));
         Optional<StudentRegister> existing = registers.findByClassArmIdAndDate(arm.getId(), date);
         Map<UUID, StudentMark> saved = existing.map(r -> marks.findByRegisterId(r.getId()).stream()
                 .collect(Collectors.toMap(StudentMark::getStudentId, Function.identity()))).orElse(new HashMap<>());
@@ -307,9 +307,94 @@ public class StudentAttendanceService {
             }
         }
         String armName = s.getClassArmId() == null ? null : arms.findById(s.getClassArmId()).map(ClassArm::getFullName).orElse(null);
+        int notRecorded = term.isEmpty() ? 0 : notRecorded(v.schoolId(), s, cal, from, to, today, list);
         return new StudentRecord(s.getId(), s.getFirstName() + " " + s.getLastName(), s.getAdmissionNumber(), armName,
                 term.map(SchoolDays.Term::name).orElse(null), Counts.of(p, l, a, e),
-                list.stream().map(m -> new DayMark(m.getDate(), m.getStatus(), m.getReason())).toList());
+                list.stream().map(m -> new DayMark(m.getDate(), m.getStatus(), m.getReason())).toList(), notRecorded);
+    }
+
+    /** School days while in a class here (up to yesterday; today once marked) with no mark: registers nobody took. */
+    private int notRecorded(UUID schoolId, Student s, SchoolDays.Calendar cal, LocalDate from, LocalDate to, LocalDate today, List<StudentMark> list) {
+        Set<LocalDate> markedDays = list.stream().map(StudentMark::getDate).collect(Collectors.toSet());
+        var mine = placements.findBySchoolIdAndStudentId(schoolId, s.getId());
+        int n = 0;
+        for (LocalDate d : cal.schoolDays(from, to)) {
+            if (!d.isBefore(today) || markedDays.contains(d)) continue;
+            boolean inClass = mine.isEmpty()
+                    || mine.stream().anyMatch(p -> !p.getStartDate().isAfter(d) && (p.getEndDate() == null || p.getEndDate().isAfter(d)));
+            if (inClass) n++;
+        }
+        return n;
+    }
+
+    // ---- Missed registers ---------------------------------------------------------------
+
+    /**
+     * School days this term, up to yesterday, on which a class had learners but nobody took its
+     * register. Supervisors see every class; a class teacher their own. Nothing is marked for
+     * them: a register not taken says nothing about who came.
+     */
+    @Transactional(readOnly = true, noRollbackFor = BusinessException.class)
+    public MissedRegisters missed(Viewer v) {
+        SchoolDays.Calendar cal = schoolDays.calendar(v.tenantId(), v.schoolId());
+        LocalDate today = SchoolDays.today();
+        Optional<SchoolDays.Term> term = cal.currentOrLast(today);
+        List<ClassArm> visible = visibleArms(v);
+        if (term.isEmpty() || visible.isEmpty()) return new MissedRegisters(term.map(SchoolDays.Term::name).orElse(null), null, null, 0, 0, List.of());
+        LocalDate from = term.get().start();
+        LocalDate to = min(term.get().end(), today.minusDays(1));
+        if (to.isBefore(from)) return new MissedRegisters(term.get().name(), from, to, 0, 0, List.of());
+
+        Map<UUID, ClassArm> armsById = visible.stream().collect(Collectors.toMap(ClassArm::getId, Function.identity()));
+        Set<String> taken = registers.findBySchoolIdAndDateBetween(v.schoolId(), from, to).stream()
+                .map(r -> r.getClassArmId() + "|" + r.getDate()).collect(Collectors.toSet());
+        var spans = placements.overlapping(v.schoolId(), from, to).stream().filter(p -> armsById.containsKey(p.getClassArmId())).toList();
+        Map<UUID, Long> legacy = marks.activeWithoutPlacement(v.schoolId()).stream()
+                .filter(st -> armsById.containsKey(st.getClassArmId()))
+                .collect(Collectors.groupingBy(Student::getClassArmId, Collectors.counting()));
+        AttendanceSettings settings = settings(v);
+        Map<UUID, String> teachers = teacherNames(visible);
+
+        List<MissedRegister> out = new ArrayList<>();
+        List<LocalDate> days = cal.schoolDays(from, to);
+        for (int i = days.size() - 1; i >= 0; i--) {
+            LocalDate d = days.get(i);
+            Map<UUID, Long> size = new HashMap<>(legacy);
+            for (var p : spans) {
+                if (!p.getStartDate().isAfter(d) && (p.getEndDate() == null || p.getEndDate().isAfter(d))) size.merge(p.getClassArmId(), 1L, Long::sum);
+            }
+            DayInfo info = dayInfo(cal, d, today);
+            for (Map.Entry<UUID, Long> e : size.entrySet()) {
+                if (e.getValue() == 0 || taken.contains(e.getKey() + "|" + d)) continue;
+                ClassArm a = armsById.get(e.getKey());
+                out.add(new MissedRegister(a.getId(), a.getFullName(), a.getSchoolSection(), teachers.get(a.getId()), d,
+                        e.getValue().intValue(), readOnlyReason(v, a, info, today, settings) == null));
+            }
+        }
+        out.sort(Comparator.comparing(MissedRegister::date).reversed().thenComparing(MissedRegister::arm));
+        int classes = (int) out.stream().map(MissedRegister::armId).distinct().count();
+        return new MissedRegisters(term.get().name(), from, to, out.size(), classes, out.stream().limit(300).toList());
+    }
+
+    /** The learners in a class on a day: from their placements, plus learners from before placements (always in their class). */
+    private List<Student> roster(UUID schoolId, UUID armId, LocalDate date) {
+        List<Student> list = new ArrayList<>(placements.learnersOn(schoolId, armId, date));
+        Set<UUID> ids = list.stream().map(Student::getId).collect(Collectors.toSet());
+        List<Student> current = marks.activeStudentsOfArm(armId).stream().filter(st -> !ids.contains(st.getId())).toList();
+        if (!current.isEmpty()) {
+            Set<UUID> placed = new HashSet<>(placements.withPlacements(current.stream().map(Student::getId).toList()));
+            current.stream().filter(st -> !placed.contains(st.getId())).forEach(list::add);
+        }
+        list.sort(Comparator.comparing((Student st) -> st.getLastName().toLowerCase()).thenComparing(st -> st.getFirstName().toLowerCase()));
+        return list;
+    }
+
+    /** How many learners each class had on a day. */
+    private Map<UUID, Long> sizesOn(UUID schoolId, LocalDate date) {
+        Map<UUID, Long> sizes = new HashMap<>();
+        for (var p : placements.overlapping(schoolId, date, date)) sizes.merge(p.getClassArmId(), 1L, Long::sum);
+        for (Student st : marks.activeWithoutPlacement(schoolId)) sizes.merge(st.getClassArmId(), 1L, Long::sum);
+        return sizes;
     }
 
     // ---- Date picker ----------------------------------------------------------------------

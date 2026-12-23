@@ -105,6 +105,7 @@ public class StaffService {
                 .trcnLicenseNumber(request.getTrcnLicenseNumber())
                 .trcnVerified(false)
                 .dateOfBirth(request.getDateOfBirth())
+                .dateOfEmployment(request.getDateOfEmployment())
                 .gender(request.getGender())
                 .nextOfKin(request.getNextOfKin())
                 .employmentType(request.getEmploymentType())
@@ -364,7 +365,8 @@ public class StaffService {
             staff.setInvitationAcceptedAt(LocalDateTime.now());
         }
         if (staff.getDateOfEmployment() == null) {
-            staff.setDateOfEmployment(LocalDateTime.now().toLocalDate());
+            // The day they were added, not the day they first signed in: staff attendance counts from then
+            staff.setDateOfEmployment(staff.getCreatedAt() != null ? staff.getCreatedAt().toLocalDate() : LocalDateTime.now().toLocalDate());
         }
 
         Staff updatedStaff = staffRepository.save(staff);

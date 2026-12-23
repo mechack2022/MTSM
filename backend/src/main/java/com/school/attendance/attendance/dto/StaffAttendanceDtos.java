@@ -28,7 +28,8 @@ public final class StaffAttendanceDtos {
      * back Head Teachers and Principals may mark staff, and staff may ask for a correction.
      */
     public record Rules(@JsonFormat(pattern = "HH:mm") LocalTime startTime, int graceMinutes,
-                        @JsonFormat(pattern = "HH:mm") LocalTime lateAfter, boolean selfSignIn, int editDays) {}
+                        @JsonFormat(pattern = "HH:mm") LocalTime lateAfter, boolean selfSignIn, int editDays,
+                        @JsonFormat(pattern = "HH:mm") LocalTime closeTime, boolean autoClose) {}
 
     // ---- The staff register (School Admin, Head Teacher, Principal) ----------------------
 
@@ -38,14 +39,22 @@ public final class StaffAttendanceDtos {
                            @JsonFormat(pattern = "HH:mm") LocalTime signOutAt,
                            String reason, boolean selfSignedIn, String markedBy, String updatedBy, Integer termRate,
                            StaffEntrySource entry, String entryNote, boolean enteredLater,
-                           LocalDateTime markedAt, LocalDateTime updatedAt) {}
+                           LocalDateTime markedAt, LocalDateTime updatedAt,
+                           boolean onLeave, boolean closedBySystem, boolean noSignOut, int notMarkedDays) {}
+
+    /** The day was closed: those not marked became absent (on leave: excused). closedBy null = by itself. */
+    public record Closure(LocalDateTime closedAt, String closedBy, boolean automatic, int absent, int excused) {}
 
     public record StaffFlag(UUID staffId, String name, String role, long absent, long late, Integer rate) {}
 
     public record StaffDay(DayInfo day, boolean canEdit, String readOnlyReason, Rules rules,
                            int staff, int notMarked, Counts counts, List<StaffRow> rows,
                            List<TrendPoint> trend, String term, Counts termToDate, List<StaffFlag> mostAbsent,
-                           long pendingRequests) {}
+                           long pendingRequests,
+                           Closure closure, boolean canClose, int noSignOut, int onLeave) {}
+
+    /** What closing the day did. */
+    public record CloseResult(int absent, int excused, StaffDay day) {}
 
     public record StaffEntry(@NotNull(message = "Pick a staff member") UUID staffId,
                              @NotNull(message = "Pick a mark") AttendanceStatus status,
@@ -61,7 +70,7 @@ public final class StaffAttendanceDtos {
     public record DayMark(LocalDate date, AttendanceStatus status,
                           @JsonFormat(pattern = "HH:mm") LocalTime signInAt,
                           @JsonFormat(pattern = "HH:mm") LocalTime signOutAt, String reason,
-                          StaffEntrySource entry, boolean enteredLater) {}
+                          StaffEntrySource entry, boolean enteredLater, boolean closedBySystem) {}
 
     // ---- Correction requests ---------------------------------------------------------------
 
@@ -85,14 +94,23 @@ public final class StaffAttendanceDtos {
                      boolean canSignIn, boolean canSignOut, String cannotReason,
                      String term, Counts termToDate, List<DayMark> marks, List<CorrectionRequest> requests) {}
 
-    public record StaffRecord(UUID staffId, String name, String role, String term, Counts termToDate, List<DayMark> marks) {}
+    /** notMarkedDays: school days this term (since they started) with no mark at all. */
+    public record StaffRecord(UUID staffId, String name, String role, String term, Counts termToDate, List<DayMark> marks,
+                              int notMarkedDays) {}
 
     // ---- Settings ---------------------------------------------------------------------------
 
     public record StaffSettings(@JsonFormat(pattern = "HH:mm") LocalTime startTime, int graceMinutes, boolean selfSignIn,
-                                int editDays, String updatedBy, LocalDateTime updatedAt) {}
+                                int editDays, String updatedBy, LocalDateTime updatedAt,
+                                @JsonFormat(pattern = "HH:mm") LocalTime closeTime, boolean autoClose) {}
 
+    /** closeTime / autoClose null: keep what is set. */
     public record SaveStaffSettings(@NotNull(message = "Give the start time") @JsonFormat(pattern = "HH:mm") LocalTime startTime,
                                     @Min(0) @Max(120) int graceMinutes, boolean selfSignIn,
-                                    @Min(0) @Max(60) int editDays) {}
+                                    @Min(0) @Max(60) int editDays,
+                                    @JsonFormat(pattern = "HH:mm") LocalTime closeTime, Boolean autoClose) {
+        public SaveStaffSettings(LocalTime startTime, int graceMinutes, boolean selfSignIn, int editDays) {
+            this(startTime, graceMinutes, selfSignIn, editDays, null, null);
+        }
+    }
 }

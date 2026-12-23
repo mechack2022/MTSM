@@ -24,6 +24,7 @@ const COLUMNS: { name: string; required?: boolean; note: string }[] = [
   { name: 'Gender', note: 'Male or Female' },
   { name: 'Employment type', note: 'Empty = Full Time' },
   { name: 'Employment status', note: 'Empty = Active' },
+  { name: 'Start date', note: 'The day they started at the school, e.g. 2024-09-09. Staff attendance counts from then; empty = the day of the import' },
   { name: 'Subjects', note: 'Subjects they can teach, separated by ; e.g. General Mathematics; Further Mathematics. Empty = suggested from the job title' },
 ]
 
@@ -69,7 +70,7 @@ const csvCell = (v: string) => (/[",;\n]/.test(v) ? `"${v.replace(/"/g, '""')}"`
 /** A sample file for this school's sections. Emails get a fresh tag so the sample can be imported more than once. */
 function sampleCsv(sections: string[]): string {
   const tag = Math.random().toString(36).slice(2, 6)
-  const header = ['First name', 'Last name', 'Email', 'Section', 'Job title', 'Phone', 'App access', 'Department', 'Qualification', 'TRCN number', 'Date of birth', 'Gender', 'Employment type', 'Employment status']
+  const header = ['First name', 'Last name', 'Email', 'Section', 'Job title', 'Phone', 'App access', 'Department', 'Qualification', 'TRCN number', 'Date of birth', 'Gender', 'Employment type', 'Employment status', 'Start date']
   const lines = [header.join(',')]
   let n = 0
   for (const s of sections) {
@@ -77,7 +78,7 @@ function sampleCsv(sections: string[]): string {
       n++
       const year = 1975 + ((n * 7) % 22)
       lines.push(
-        [first, last, `${first}.${last}.${tag}@example.com`.toLowerCase(), SECTION_LABEL[s], job, '', '', dept, qual, `TRCN/${year}/${String(1000 + n * 37)}`, `${year}-0${(n % 9) + 1}-1${n % 9}`, gender, n % 5 === 0 ? 'Contract' : '', '']
+        [first, last, `${first}.${last}.${tag}@example.com`.toLowerCase(), SECTION_LABEL[s], job, '', '', dept, qual, `TRCN/${year}/${String(1000 + n * 37)}`, `${year}-0${(n % 9) + 1}-1${n % 9}`, gender, n % 5 === 0 ? 'Contract' : '', '', `20${String(15 + (n % 10)).padStart(2, '0')}-09-0${(n % 5) + 1}`]
           .map(csvCell)
           .join(',')
       )

@@ -7,7 +7,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import api from '@/lib/api-client'
-import type { AttendanceSettings, AttendanceStatus, CalendarDay, Overview, Register, StudentRecord } from '@/lib/attendance/meta'
+import type { AttendanceSettings, AttendanceStatus, CalendarDay, Overview, Register, StudentRecord, MissedRegisters } from '@/lib/attendance/meta'
 
 const base = '/attendance/students'
 
@@ -56,6 +56,10 @@ export function useSaveRegister(armId: string, date: string) {
 
 export const useStudentAttendance = (studentId: string | null) =>
   useQuery({ queryKey: attendanceKeys.student(studentId ?? ''), queryFn: () => get<StudentRecord>(`${base}/students/${studentId}`), enabled: !!studentId })
+
+/** Registers nobody took this term, up to yesterday. */
+export const useMissedRegisters = () =>
+  useQuery({ queryKey: ['attendance', 'missed'] as const, queryFn: () => get<MissedRegisters>(`${base}/missed`) })
 
 export const useAttendanceSettings = () => useQuery({ queryKey: attendanceKeys.settings, queryFn: () => get<AttendanceSettings>(`${base}/settings`) })
 

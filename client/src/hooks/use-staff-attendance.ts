@@ -58,10 +58,23 @@ export function useSaveStaffRegister(date: string) {
   })
 }
 
+/** Close a day: everyone not signed in or marked becomes absent (on leave: excused). */
+export function useCloseStaffDay(date: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async () =>
+      (await api.post<{ absent: number; excused: number; day: StaffDay }>(`${base}/register/close?date=${date}`)).data,
+    onSuccess: (r) => {
+      qc.setQueryData(staffAttendanceKeys.day(date), r.day)
+      qc.invalidateQueries({ queryKey: ['attendance'] })
+    },
+  })
+}
+
 export function useSaveStaffSettings() {
   const done = useAfter()
   return useMutation({
-    mutationFn: async (body: { startTime: string; graceMinutes: number; selfSignIn: boolean; editDays: number }) =>
+    mutationFn: async (body: { startTime: string; graceMinutes: number; selfSignIn: boolean; editDays: number; closeTime?: string; autoClose?: boolean }) =>
       (await api.put<StaffSettings>(`${base}/settings`, body)).data as StaffSettings,
     onSuccess: done,
   })

@@ -63,6 +63,7 @@ public class StaffAttendanceService {
     private final AttendanceSettingsRepository settingsRepository;
     private final SchoolDays schoolDays;
     private final AttendanceEvents events;
+    private final com.school.attendance.attendance.repository.StaffDayClosureRepository closures;
 
     /** School time; replaced in tests. */
     private Clock clock = Clock.system(CalendarMath.ZONE);
@@ -82,14 +83,18 @@ public class StaffAttendanceService {
         DayInfo day = StudentAttendanceService.dayInfo(cal, date, today);
         AttendanceSettings s = settings(v);
 
-        List<Staff> roll = roll(v.schoolId());
+        List<Staff> roll = roll(v.schoolId(), date);
         Map<UUID, StaffAttendance> marked = records.findBySchoolIdAndDate(v.schoolId(), date).stream()
                 .collect(Collectors.toMap(StaffAttendance::getStaffId, Function.identity()));
+        Optional<com.school.attendance.attendance.entity.StaffDayClosure> closure = closures.findBySchoolIdAndDate(v.schoolId(), date);
+        // A day is over once it is past, or closed: an open sign-in then means a missing sign-out
+        boolean over = date.isBefore(today) || closure.isPresent();
 
         Optional<SchoolDays.Term> term = cal.currentOrLast(date);
         LocalDate termFrom = term.map(SchoolDays.Term::start).orElse(date);
         LocalDate termTo = term.map(t -> min(t.end(), min(date, today))).orElse(date);
         Map<UUID, Counts> termByStaff = termTo.isBefore(termFrom) ? Map.of() : countsBy(records.countByStaff(v.schoolId(), termFrom, termTo));
+        List<LocalDate> countable = countableDays(v.schoolId(), cal, termFrom, termTo, today);
 
         // Everyone on the roll, plus anyone marked that day who has since left
         Map<UUID, Staff> people = new LinkedHashMap<>();
@@ -99,7 +104,8 @@ public class StaffAttendanceService {
         }
         List<StaffRow> rows = people.values().stream()
                 .sorted(Comparator.comparing((Staff p) -> p.getLastName().toLowerCase()).thenComparing(p -> p.getFirstName().toLowerCase()))
-                .map(p -> row(p, marked.get(p.getId()), termByStaff.getOrDefault(p.getId(), Counts.NONE)))
+                .map(p -> row(p, marked.get(p.getId()), termByStaff.getOrDefault(p.getId(), Counts.NONE), over,
+                        notMarked(p, countable, termByStaff.getOrDefault(p.getId(), Counts.NONE))))
                 .toList();
 
         Counts counts = count(marked.values());
@@ -128,9 +134,119 @@ public class StaffAttendanceService {
                 .toList();
 
         String blocked = readOnlyReason(v, day, today, s);
+        int noSignOut = (int) rows.stream().filter(StaffRow::noSignOut).count();
+        int onLeave = (int) rows.stream().filter(r -> r.onLeave()).count();
         return new StaffDay(day, blocked == null, blocked, rules(s), rows.size(), notMarked, counts, rows,
                 trend, term.map(SchoolDays.Term::name).orElse(null), sum(termByStaff.values()), flags,
-                requests.countBySchoolIdAndStatus(v.schoolId(), Status.PENDING));
+                requests.countBySchoolIdAndStatus(v.schoolId(), Status.PENDING),
+                closure.map(c -> new Closure(c.getClosedAt(), c.getClosedByName(), c.isAutomatic(), c.getAbsent(), c.getExcused())).orElse(null),
+                blocked == null && notMarked > 0, noSignOut, onLeave);
+    }
+
+    // ---- Closing the day ----------------------------------------------------------------
+
+    /**
+     * A supervisor closes a day: everyone on that day's register not yet signed in or marked is
+     * marked absent (staff on leave: excused, "On leave"). Marks can still be corrected.
+     */
+    public CloseResult closeDay(Viewer v, LocalDate requested) {
+        requireSupervisor(v);
+        LocalDate today = today();
+        LocalDate date = requested != null ? requested : today;
+        SchoolDays.Calendar cal = schoolDays.calendar(v.tenantId(), v.schoolId());
+        DayInfo day = StudentAttendanceService.dayInfo(cal, date, today);
+        AttendanceSettings s = settings(v);
+        String blocked = readOnlyReason(v, day, today, s);
+        if (blocked != null) throw new BusinessException(blocked);
+        int[] n = close(v.tenantId(), v.schoolId(), date, v.name(), false);
+        if (n[0] + n[1] > 0) {
+            events.audit(v.tenantId(), v.schoolId(), v.schoolId(), "Staff register · " + date, "Staff attendance", "Staff day closed",
+                    date.format(LONG_DATE) + (date.isBefore(today) ? " (closed later, on " + today.format(LONG_DATE) + ")" : "")
+                            + ": " + n[0] + " not signed in marked absent" + (n[1] > 0 ? ", " + n[1] + " on leave marked excused" : "") + ".",
+                    v.userId(), v.name(), v.role());
+        }
+        return new CloseResult(n[0], n[1], day(v, date));
+    }
+
+    /**
+     * The nightly-ish job, for one school: once today's close time has passed on a school day, the
+     * day closes by itself. Days the job missed (the server was down) are closed too, up to five
+     * school days back, but only for schools already closing days, so nothing is closed backwards
+     * the first time.
+     */
+    public int closeIfDue(UUID tenantId, UUID schoolId, LocalDateTime now) {
+        AttendanceSettings s = settingsRepository.findById(schoolId).orElse(AttendanceSettings.defaults(schoolId, tenantId));
+        if (!s.autoClose()) return 0;
+        SchoolDays.Calendar cal = schoolDays.calendar(tenantId, schoolId);
+        LocalDate today = now.toLocalDate();
+        List<LocalDate> due = new ArrayList<>();
+        Optional<com.school.attendance.attendance.entity.StaffDayClosure> last = closures.findFirstBySchoolIdOrderByDateDesc(schoolId);
+        if (last.isPresent()) {
+            LocalDate from = last.get().getDate().plusDays(1);
+            LocalDate earliest = today.minusDays(7);
+            for (LocalDate d = from.isBefore(earliest) ? earliest : from; d.isBefore(today); d = d.plusDays(1)) {
+                if (cal.day(d).schoolDay()) due.add(d);
+            }
+            if (due.size() > 5) due = due.subList(due.size() - 5, due.size());
+        }
+        if (!now.toLocalTime().isBefore(s.closeTime()) && cal.day(today).schoolDay()) due.add(today);
+        int closed = 0;
+        for (LocalDate d : due) {
+            if (closures.findBySchoolIdAndDate(schoolId, d).isPresent()) continue;
+            int[] n = close(tenantId, schoolId, d, null, true);
+            closed++;
+            if (n[0] + n[1] > 0) {
+                events.audit(tenantId, schoolId, schoolId, "Staff register · " + d, "Staff attendance", "Staff day closed",
+                        d.format(LONG_DATE) + " closed by itself at " + s.closeTime().format(HM) + ": " + n[0] + " not signed in marked absent"
+                                + (n[1] > 0 ? ", " + n[1] + " on leave marked excused" : "") + ".",
+                        null, "System", "SYSTEM");
+            }
+        }
+        return closed;
+    }
+
+    /** Marks everyone on the day's register who has no mark; records the closure. Returns {absent, excused}. */
+    private int[] close(UUID tenantId, UUID schoolId, LocalDate date, String by, boolean automatic) {
+        AttendanceSettings s = settingsRepository.findById(schoolId).orElse(AttendanceSettings.defaults(schoolId, tenantId));
+        Set<UUID> marked = records.findBySchoolIdAndDate(schoolId, date).stream().map(StaffAttendance::getStaffId).collect(Collectors.toSet());
+        LocalDateTime stamp = LocalDateTime.now(clock);
+        String note = automatic ? "Not signed in or marked when the day closed at " + s.closeTime().format(HM)
+                : "Not signed in or marked when " + by + " closed the day";
+        int absent = 0, excused = 0;
+        for (Staff p : roll(schoolId, date)) {
+            if (marked.contains(p.getId())) continue;
+            boolean leave = onLeave(p);
+            records.save(StaffAttendance.builder().tenantId(tenantId).schoolId(schoolId).staffId(p.getId()).date(date)
+                    .status(leave ? AttendanceStatus.EXCUSED : AttendanceStatus.ABSENT).reason(leave ? "On leave" : null)
+                    .selfSignedIn(false).entry(StaffEntrySource.OFFICE).entryNote(note).autoClosed(true)
+                    .markedByName(automatic ? "System (day closed)" : by).markedAt(stamp).build());
+            if (leave) excused++; else absent++;
+        }
+        var c = closures.findBySchoolIdAndDate(schoolId, date).orElse(null);
+        if (c == null) {
+            closures.save(com.school.attendance.attendance.entity.StaffDayClosure.builder().tenantId(tenantId).schoolId(schoolId).date(date)
+                    .closedAt(stamp).closedByName(by).automatic(automatic).absent(absent).excused(excused).build());
+        } else {
+            c.setAbsent(c.getAbsent() + absent);
+            c.setExcused(c.getExcused() + excused);
+            closures.save(c);
+        }
+        return new int[]{absent, excused};
+    }
+
+    /** School days this term that count as missed when unmarked: up to yesterday, and today once it is closed. */
+    private List<LocalDate> countableDays(UUID schoolId, SchoolDays.Calendar cal, LocalDate from, LocalDate to, LocalDate today) {
+        if (to.isBefore(from)) return List.of();
+        LocalDate last = to;
+        if (!to.isBefore(today)) last = closures.findBySchoolIdAndDate(schoolId, today).isPresent() ? today : today.minusDays(1);
+        return last.isBefore(from) ? List.of() : cal.schoolDays(from, last);
+    }
+
+    /** School days since they started with no mark at all. */
+    private static int notMarked(Staff p, List<LocalDate> countable, Counts marked) {
+        LocalDate start = startDate(p);
+        long days = countable.stream().filter(d -> !d.isBefore(start)).count();
+        return (int) Math.max(0, days - marked.marked());
     }
 
     /** Marks the staff given; others are left as they are. One audit entry per save. */
@@ -145,7 +261,7 @@ public class StaffAttendanceService {
 
         boolean past = date.isBefore(today);
         LocalTime now = LocalTime.now(clock);
-        Map<UUID, Staff> roll = roll(v.schoolId()).stream().collect(Collectors.toMap(Staff::getId, Function.identity()));
+        Map<UUID, Staff> roll = roll(v.schoolId(), date).stream().collect(Collectors.toMap(Staff::getId, Function.identity()));
         Map<UUID, StaffAttendance> existing = records.findBySchoolIdAndDate(v.schoolId(), date).stream()
                 .collect(Collectors.toMap(StaffAttendance::getStaffId, Function.identity()));
         Set<UUID> seen = new HashSet<>();
@@ -194,6 +310,7 @@ public class StaffAttendanceService {
             a.setSignInAt(in);
             a.setSignOutAt(out);
             a.setReason(reason);
+            a.setAutoClosed(null);
             if (typedTimes) a.setEntry(StaffEntrySource.OFFICE);
             if (note != null) a.setEntryNote(note);
             a.setUpdatedByName(v.name());
@@ -343,6 +460,7 @@ public class StaffAttendanceService {
             a.setSignInAt(r.getSignInAt());
             a.setSignOutAt(r.getSignOutAt());
             a.setReason(null);
+            a.setAutoClosed(null);
             a.setEntry(StaffEntrySource.REQUEST);
             a.setEntryNote(note);
             a.setUpdatedByName(v.name());
@@ -392,8 +510,10 @@ public class StaffAttendanceService {
         Optional<SchoolDays.Term> term = schoolDays.calendar(v.tenantId(), v.schoolId()).currentOrLast(today);
         List<StaffAttendance> list = term.map(t -> records.findByStaffIdAndDateBetweenOrderByDateDesc(p.getId(), t.start(), min(t.end(), today)))
                 .orElse(List.of());
+        SchoolDays.Calendar cal = schoolDays.calendar(v.tenantId(), v.schoolId());
+        int notMarked = term.map(t -> notMarked(p, countableDays(v.schoolId(), cal, t.start(), min(t.end(), today), today), count(list))).orElse(0);
         return new StaffRecord(p.getId(), name(p), role(p), term.map(SchoolDays.Term::name).orElse(null), count(list),
-                list.stream().map(this::mark).toList());
+                list.stream().map(this::mark).toList(), notMarked);
     }
 
     /** The date picker's month for the staff register: open or closed, and days with any staff marked. */
@@ -415,14 +535,22 @@ public class StaffAttendanceService {
     @Transactional(readOnly = true, noRollbackFor = BusinessException.class)
     public StaffSettings getSettings(Viewer v) {
         AttendanceSettings s = settings(v);
-        return new StaffSettings(s.startTime(), s.graceMinutes(), s.selfSignIn(), s.staffDays(), s.getUpdatedByName(), s.getUpdatedAt());
+        return new StaffSettings(s.startTime(), s.graceMinutes(), s.selfSignIn(), s.staffDays(), s.getUpdatedByName(), s.getUpdatedAt(),
+                s.closeTime(), s.autoClose());
     }
 
     public StaffSettings saveSettings(Viewer v, SaveStaffSettings r) {
         if (!isAdmin(v)) throw new BusinessException("Only the School Admin can change attendance settings.");
         AttendanceSettings s = settings(v);
+        LocalTime close = r.closeTime() == null ? s.closeTime() : r.closeTime().truncatedTo(ChronoUnit.MINUTES);
+        boolean auto = r.autoClose() == null ? s.autoClose() : r.autoClose();
+        if (!close.isAfter(r.startTime().plusMinutes(r.graceMinutes()))) {
+            throw new BusinessException("The day must close after staff are late (" + r.startTime().plusMinutes(r.graceMinutes()).format(HM) + "), e.g. 16:00.");
+        }
         boolean changed = !r.startTime().equals(s.startTime()) || r.graceMinutes() != s.graceMinutes() || r.selfSignIn() != s.selfSignIn()
-                || r.editDays() != s.staffDays();
+                || r.editDays() != s.staffDays() || !close.equals(s.closeTime()) || auto != s.autoClose();
+        s.setStaffCloseTime(close);
+        s.setStaffAutoClose(auto);
         s.setStaffStartTime(r.startTime().truncatedTo(ChronoUnit.MINUTES));
         s.setStaffGraceMinutes(r.graceMinutes());
         s.setStaffSelfSignIn(r.selfSignIn());
@@ -436,7 +564,9 @@ public class StaffAttendanceService {
             events.audit(v.tenantId(), v.schoolId(), v.schoolId(), "Attendance settings", "Attendance settings", "Staff attendance settings changed",
                     "Staff are due at " + s.startTime().format(HM) + ", late after " + s.startTime().plusMinutes(s.graceMinutes()).format(HM)
                             + "; staff " + (s.selfSignIn() ? "can" : "cannot") + " sign themselves in; Head Teachers and Principals can mark staff, and staff can ask for corrections, up to "
-                            + days(s.staffDays()) + " back.",
+                            + days(s.staffDays()) + " back; "
+                            + (s.autoClose() ? "the day closes by itself at " + s.closeTime().format(HM) + " (not signed in = absent, on leave = excused)."
+                                    : "the day is not closed by itself."),
                     v.userId(), v.name(), v.role());
         }
         return getSettings(v);
@@ -460,6 +590,10 @@ public class StaffAttendanceService {
         if (!s.selfSignIn()) return "Signing in is done by the school office. Ask them to mark you.";
         if (a == null) return null;
         if (a.getSignInAt() != null && a.getStatus().attended()) return "You signed in at " + a.getSignInAt().format(HM) + ".";
+        if (a.closedBySystem()) {
+            return "The day closed at " + s.closeTime().format(HM) + " before you signed in, so you were marked "
+                    + a.getStatus().name().toLowerCase() + ". If you were here, ask for a correction.";
+        }
         return "The school office has marked you " + a.getStatus().name().toLowerCase() + " today. Ask them to change it.";
     }
 
@@ -483,10 +617,22 @@ public class StaffAttendanceService {
 
     // ---- Helpers ------------------------------------------------------------------------
 
-    private List<Staff> roll(UUID schoolId) {
+    /** Staff on the register for a day: still at the school (active or on leave) and started by then. */
+    private List<Staff> roll(UUID schoolId, LocalDate date) {
         return staffRepository.findBySchoolIdAndDeletedAtIsNull(schoolId).stream()
                 .filter(p -> p.getEmploymentStatus() == null || ON_ROLL.contains(p.getEmploymentStatus().toUpperCase()))
+                .filter(p -> !startDate(p).isAfter(date))
                 .toList();
+    }
+
+    /** The day they started: their date of employment, else the day they were added. */
+    static LocalDate startDate(Staff p) {
+        if (p.getDateOfEmployment() != null) return p.getDateOfEmployment();
+        return p.getCreatedAt() != null ? p.getCreatedAt().toLocalDate() : LocalDate.MIN;
+    }
+
+    private static boolean onLeave(Staff p) {
+        return "ON_LEAVE".equalsIgnoreCase(p.getEmploymentStatus());
     }
 
     private Optional<Staff> self(Viewer v) {
@@ -502,20 +648,23 @@ public class StaffAttendanceService {
     }
 
     private static Rules rules(AttendanceSettings s) {
-        return new Rules(s.startTime(), s.graceMinutes(), s.startTime().plusMinutes(s.graceMinutes()), s.selfSignIn(), s.staffDays());
+        return new Rules(s.startTime(), s.graceMinutes(), s.startTime().plusMinutes(s.graceMinutes()), s.selfSignIn(), s.staffDays(),
+                s.closeTime(), s.autoClose());
     }
 
     private LocalDate today() {
         return LocalDate.now(clock);
     }
 
-    private StaffRow row(Staff p, StaffAttendance a, Counts term) {
+    private StaffRow row(Staff p, StaffAttendance a, Counts term, boolean dayOver, int notMarkedDays) {
+        boolean noSignOut = dayOver && a != null && a.getStatus().attended() && a.getSignInAt() != null && a.getSignOutAt() == null;
         return new StaffRow(p.getId(), name(p), p.getStaffNumber(), role(p), p.getSchoolSection(),
                 a == null ? null : a.getStatus(), a == null ? null : a.getSignInAt(), a == null ? null : a.getSignOutAt(),
                 a == null ? null : a.getReason(), a != null && a.isSelfSignedIn(),
                 a == null ? null : a.getMarkedByName(), a == null ? null : a.getUpdatedByName(), term.rate(),
                 a == null ? null : a.entry(), a == null ? null : a.getEntryNote(), a != null && enteredLater(a),
-                a == null ? null : a.getMarkedAt(), a == null ? null : a.getUpdatedAt());
+                a == null ? null : a.getMarkedAt(), a == null ? null : a.getUpdatedAt(),
+                onLeave(p), a != null && a.closedBySystem(), noSignOut, notMarkedDays);
     }
 
     /** Made, or last changed, on a later day than the day it is for. */
@@ -525,7 +674,7 @@ public class StaffAttendanceService {
     }
 
     private DayMark mark(StaffAttendance a) {
-        return new DayMark(a.getDate(), a.getStatus(), a.getSignInAt(), a.getSignOutAt(), a.getReason(), a.entry(), enteredLater(a));
+        return new DayMark(a.getDate(), a.getStatus(), a.getSignInAt(), a.getSignOutAt(), a.getReason(), a.entry(), enteredLater(a), a.closedBySystem());
     }
 
     private CorrectionRequest view(StaffCorrectionRequest r, Staff p) {

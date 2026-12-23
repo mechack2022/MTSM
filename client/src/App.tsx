@@ -83,6 +83,7 @@ import ExamPortalPage from '@/pages/exam-portal'
 import AdmissionOfferPage from '@/pages/admission-offer'
 import { AdmissionLetterPrintPage, ExamSlipPrintPage, PaperSlipsPrintPage } from '@/pages/admission-print'
 import EnrollStudentPage from '@/pages/enroll-student'
+import DirectEnrolmentsPage from '@/pages/direct-enrolments'
 import StudentProfilePage from '@/pages/student-profile'
 import EditStudentPage from '@/pages/edit-student'
 import AcademicRecordsGradesPage from '@/pages/academic-records-grades'
@@ -778,6 +779,14 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <EditStudentPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/direct-enrolments"
+        element={
+          <ProtectedRoute>
+            <DirectEnrolmentsPage />
           </ProtectedRoute>
         }
       />

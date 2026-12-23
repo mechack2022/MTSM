@@ -74,6 +74,16 @@ public class EnrollStudentRequest {
     @NotBlank(message = "Admission type is required")
     private String admissionType;
 
+    /**
+     * Direct enrolment only (no admission application): how the learner is joining. Required
+     * then; through admissions it is set to ADMISSIONS automatically.
+     */
+    private com.school.attendance.student.entity.JoiningRoute joiningRoute;
+
+    /** Previous school, placement letter, or the reason for a special placement (required for that one). */
+    @jakarta.validation.constraints.Size(max = 300, message = "Keep the note under 300 characters")
+    private String joiningNote;
+
     // ---- Section III: guardian & contacts
     @NotNull(message = "Primary guardian details are required")
     @Valid

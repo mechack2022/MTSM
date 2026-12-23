@@ -20,6 +20,9 @@ public interface StudentRepository extends JpaRepository<Student, UUID> {
 
     List<Student> findBySchoolIdAndDeletedAtIsNullOrderByCreatedAtDesc(UUID schoolId);
 
+    /** Learners enrolled in a period, for the direct-enrolment report. */
+    List<Student> findByTenantIdAndDeletedAtIsNullAndCreatedAtBetweenOrderByCreatedAtDesc(UUID tenantId, java.time.LocalDateTime from, java.time.LocalDateTime to);
+
     Optional<Student> findByIdAndSchoolIdAndDeletedAtIsNull(UUID id, UUID schoolId);
 
     boolean existsBySchoolIdAndNinAndDeletedAtIsNull(UUID schoolId, String nin);

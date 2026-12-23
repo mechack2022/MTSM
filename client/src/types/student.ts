@@ -42,6 +42,9 @@ export interface EnrollStudentRequest {
   religion?: string
   nationality?: string
   admissionType?: string
+  /** Direct enrolment only: how the learner is joining (required then). */
+  joiningRoute?: string
+  joiningNote?: string
 
   guardian: EnrollGuardianDetails
   emergencyContactPhone?: string
@@ -105,6 +108,9 @@ export interface Student {
   religion: string | null
   nationality: string | null
   admissionType: string | null
+  joiningRoute: string | null
+  joiningRouteLabel: string | null
+  joiningNote: string | null
   /** Primary guardian */
   guardian: StudentGuardianSummary | null
   /** All current guardians, primary first */

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
+import { JOINING_ROUTES, type JoiningRoute } from '@/lib/students/joining'
 import { useGuardianLookup, detailsFromAccount } from '@/hooks/use-guardian-lookup'
 import { GuardianEmailHint } from '@/components/students/GuardianEmailHint'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useApplication, useIntakes } from '@/hooks/use-admissions'
 import toast from 'react-hot-toast'
 import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
@@ -89,6 +90,8 @@ export default function EnrollStudentPage() {
   const [religion, setReligion] = useState('')
   const [nationality, setNationality] = useState('NG')
   const [admissionType, setAdmissionType] = useState('')
+  const [joiningRoute, setJoiningRoute] = useState<JoiningRoute | ''>('')
+  const [joiningNote, setJoiningNote] = useState('')
   const [stateOfOrigin, setStateOfOrigin] = useState('')
   const [lga, setLga] = useState('')
   const [residency, setResidency] = useState('')
@@ -177,6 +180,9 @@ export default function EnrollStudentPage() {
   if (isNigerian && !lga) errors.lga = 'Select the LGA'
   if (!nationality) errors.nationality = 'Select the nationality'
   if (!admissionType) errors.admissionType = 'Select the admission type'
+  // A direct enrolment says how the learner is joining (new applicants go through Admissions)
+  if (!application && !joiningRoute) errors.joiningRoute = 'Say how this learner is joining'
+  if (!application && joiningRoute === 'SPECIAL_PLACEMENT' && !joiningNote.trim()) errors.joiningNote = 'Give the reason for a special placement'
   if (!guardianFromAccount && !guardianFirstName.trim()) errors.guardianFirstName = "Enter the guardian's first name"
   if (!guardianFromAccount && !guardianLastName.trim()) errors.guardianLastName = "Enter the guardian's surname"
   if (!guardianRelationship) errors.guardianRelationship = 'Select the relationship to the learner'
@@ -289,6 +295,8 @@ export default function EnrollStudentPage() {
         religion: religion || undefined,
         nationality: nationality || undefined,
         admissionType: admissionType || undefined,
+        joiningRoute: application ? undefined : joiningRoute || undefined,
+        joiningNote: application ? undefined : joiningNote.trim() || undefined,
         // An existing parent account supplies the name and phone (the server fills them)
         guardian: {
           firstName: guardianFromAccount ? '' : guardianFirstName.trim(),
@@ -550,6 +558,57 @@ export default function EnrollStudentPage() {
 
           {/* Main Form */}
           <form onSubmit={handleSubmit} noValidate className="space-y-6">
+            {!application && (
+              <div data-field="joiningRoute" className="bg-white rounded-2xl shadow-sm p-6">
+                <div className="flex items-start justify-between gap-4 flex-wrap">
+                  <div>
+                    <h2 className="text-lg font-bold text-gray-900">How is this learner joining?</h2>
+                    <p className="text-sm text-gray-600 mt-0.5">
+                      This is a direct enrolment, without Admissions. The learner is active straight away, so the reason is recorded on their file and in the
+                      direct-enrolment report.
+                    </p>
+                  </div>
+                  <Link to="/admissions/new" className="text-sm font-semibold text-blue-700 hover:underline whitespace-nowrap">
+                    New applicant? Register in Admissions →
+                  </Link>
+                </div>
+                <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3" role="radiogroup" aria-label="How is this learner joining?">
+                  {JOINING_ROUTES.map((r) => {
+                    const on = joiningRoute === r.value
+                    return (
+                      <button
+                        key={r.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => setJoiningRoute(r.value)}
+                        className={`text-left rounded-xl p-3.5 ring-1 transition ${on ? 'ring-2 ring-blue-600 bg-blue-50' : 'ring-gray-200 hover:ring-blue-300 bg-white'}`}
+                      >
+                        <span className={`material-symbols-outlined text-[22px] ${on ? 'text-blue-700' : 'text-gray-500'}`}>{r.icon}</span>
+                        <span className="block font-semibold text-sm text-gray-900 mt-1">{r.label}</span>
+                        <span className="block text-xs text-gray-600 mt-0.5">{r.hint}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+                <FieldError k="joiningRoute" />
+                {joiningRoute && (
+                  <div data-field="joiningNote" className="mt-4">
+                    <label className="block text-sm font-semibold text-gray-900 mb-2">
+                      Note {joiningRoute === 'SPECIAL_PLACEMENT' ? <span className="text-red-600">*</span> : <span className="font-normal text-gray-500">(optional)</span>}
+                    </label>
+                    <input
+                      value={joiningNote}
+                      onChange={(e) => setJoiningNote(e.target.value)}
+                      maxLength={300}
+                      placeholder={JOINING_ROUTES.find((r) => r.value === joiningRoute)?.notePlaceholder}
+                      className={"w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600" + bad('joiningNote')}
+                    />
+                    <FieldError k="joiningNote" />
+                  </div>
+                )}
+              </div>
+            )}
             {/* SECTION 1: Academic Placement (Tier-Specific) */}
             <div className="bg-white rounded-2xl shadow-sm p-6 space-y-6">
               <div className="flex items-center justify-between pb-4 border-b border-gray-200">

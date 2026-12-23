@@ -161,6 +161,15 @@ export const SIDEBAR_MENU: MenuItem[] = [
     accessScopes: ['TENANT'],
   },
 
+  // ========== DIRECT ENROLMENTS (Tenant Admin: every school) ==========
+  {
+    id: 'tenant-direct-enrolments',
+    label: 'Direct Enrolments',
+    icon: 'userAdd',
+    path: '/direct-enrolments',
+    accessScopes: ['TENANT'],
+  },
+
   // ========== STAFF MANAGEMENT ==========
   {
     id: 'staff-management',
@@ -277,6 +286,12 @@ export const SIDEBAR_MENU: MenuItem[] = [
         label: 'Learner Directory / Profiles',
         icon: 'students',
         path: '/student-directory',
+      },
+      {
+        id: 'direct-enrolments',
+        label: 'Direct Enrolments',
+        icon: 'userAdd',
+        path: '/direct-enrolments',
       },
       {
         id: 'student-attendance',

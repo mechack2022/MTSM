@@ -88,6 +88,7 @@ const RULES: Rule[] = [
   ['/students/:id', ADMIN_LEADERS],
   ['/students/:id/edit', ADMIN_LEADERS],
   ['/enroll-student', ADMIN_LEADERS],
+  ['/direct-enrolments', [...ADMIN_LEADERS, ...TENANT]],
   ['/student-attendance', ADMIN_LEADERS],
   ['/lesson-notes/review', ADMIN_LEADERS],
   ['/lesson-notes/template', ADMIN_LEADERS],

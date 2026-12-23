@@ -315,6 +315,10 @@ export default function StudentProfilePage() {
                     <Field label="Admission type" locked={lockedAtAdmission}>
                       <CodeSetLabel codeSet="ADMISSION_TYPE" value={s.admissionType} />
                     </Field>
+                    <Field label="How they joined" locked={lockedAtAdmission}>
+                      {s.joiningRouteLabel ?? 'Not recorded'}
+                      {s.joiningNote && <span className="block text-xs text-gray-500 font-normal mt-0.5">{s.joiningNote}</span>}
+                    </Field>
                     <Field label="Enrolled on" locked={lockedAtAdmission}>
                       {fmtDate(s.createdAt)}
                     </Field>

@@ -1,5 +1,6 @@
 package com.school.attendance.student.service;
 
+import com.school.attendance.student.entity.JoiningRoute;
 import com.school.attendance.academiccalendar.entity.AcademicSession;
 import com.school.attendance.academiccalendar.entity.AcademicTerm;
 import com.school.attendance.academiccalendar.entity.SessionStatus;
@@ -201,6 +202,20 @@ public class StudentService {
         // ---- Admitted applicant: must be at placement with an accepted offer (School Admin only)
         AdmissionApplication application = request.getAdmissionApplicationId() == null ? null
                 : admissionApplications.requireReadyForEnrolment(request.getAdmissionApplicationId(), schoolId, section, session.getId(), actor);
+        // ---- How the learner joins: admissions, or a direct enrolment that says why
+        JoiningRoute route = application != null ? JoiningRoute.ADMISSIONS : request.getJoiningRoute();
+        String joiningNote = blankToNull(request.getJoiningNote());
+        if (application == null) {
+            if (route == null || route == JoiningRoute.ADMISSIONS) {
+                throw new com.school.attendance.common.exception.FieldValidationException(Map.of("joiningRoute",
+                        "Say how this learner is joining: existing learner, transfer, government placement, returning or special placement. "
+                                + "New applicants are enrolled from Admissions."));
+            }
+            if (route == JoiningRoute.SPECIAL_PLACEMENT && joiningNote == null) {
+                throw new com.school.attendance.common.exception.FieldValidationException(Map.of("joiningNote",
+                        "Give the reason for a special placement (for example a staff child or a scholarship)."));
+            }
+        }
         if (application != null) {
             List<String> changed = changedFromApplication(application, request, arm);
             if (!changed.isEmpty()) {
@@ -240,6 +255,8 @@ public class StudentService {
                 .religion(blankToNull(request.getReligion()))
                 .nationality(blankToNull(request.getNationality()))
                 .admissionType(blankToNull(request.getAdmissionType()))
+                .joiningRoute(route)
+                .joiningNote(application != null ? null : joiningNote)
                 .guardianUserId(guardian.user().getId())
                 .guardianRelationship(request.getGuardian().getRelationship())
                 .emergencyContactPhone(emergencyPhone)
@@ -262,7 +279,8 @@ public class StudentService {
         placements.enrolled(student, term.getStartDate(), actor.userId());
         guardianService.linkOnEnroll(student, guardian.user(), request.getGuardian().getRelationship(), actor);
         history.record(student, StudentHistory.Action.ENROLLED,
-                "Enrolled into " + arm.getFullName() + " (" + session.getName() + ", " + term.getName() + ")",
+                "Enrolled into " + arm.getFullName() + " (" + session.getName() + ", " + term.getName() + ") · " + route.label()
+                        + (application == null && joiningNote != null ? ": " + joiningNote : ""),
                 List.of(), null, actor);
         if (application != null) {
             admissionApplications.markEnrolled(application, student.getId(), student.getAdmissionNumber(), actor);
@@ -671,6 +689,9 @@ public class StudentService {
                 .religion(s.getReligion())
                 .nationality(s.getNationality())
                 .admissionType(s.getAdmissionType())
+                .joiningRoute(s.getJoiningRoute() == null ? null : s.getJoiningRoute().name())
+                .joiningRouteLabel(s.getJoiningRoute() == null ? null : s.getJoiningRoute().label())
+                .joiningNote(s.getJoiningNote())
                 .guardian(primary)
                 .guardians(guardians)
                 .emergencyContactPhone(s.getEmergencyContactPhone())

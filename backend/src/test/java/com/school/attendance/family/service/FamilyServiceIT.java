@@ -292,6 +292,36 @@ class FamilyServiceIT {
         assertThat(lookup.decide(tenantId, college, mother.getEmail()).status().name()).isEqualTo("UNUSABLE");
     }
 
+    @Test
+    void directEnrolmentReportListsLearnersWhoSkippedAdmissions_perSchoolOrGroup() {
+        tolu.setJoiningRoute(com.school.attendance.student.entity.JoiningRoute.ADMISSIONS);
+        students.save(tolu);
+        neighbour.setJoiningRoute(com.school.attendance.student.entity.JoiningRoute.TRANSFER);
+        neighbour.setJoiningNote("From Kings College, Abuja");
+        students.save(neighbour);
+        when(schoolRepository.findAllByTenantId(tenantId)).thenReturn(List.of(school(college, "Bright Future College"), school(primary, "Bright Future Primary")));
+        var report = new com.school.attendance.student.service.DirectEnrolmentService(students, schoolRepository, arms, users);
+
+        var college = report.report(tenantId, this.college, today.minusDays(1), today);
+        // Tolulope came through admissions: not listed. Chidi is a transfer with the note.
+        assertThat(college.rows()).extracting(r -> r.name()).doesNotContain("Tolulope Adeyemi").contains("Chidi Adeyemi");
+        assertThat(college.rows()).filteredOn(r -> r.name().equals("Chidi Adeyemi")).singleElement()
+                .satisfies(r -> {
+                    assertThat(r.routeLabel()).isEqualTo("Transfer from another school");
+                    assertThat(r.note()).isEqualTo("From Kings College, Abuja");
+                    assertThat(r.className()).isEqualTo("JSS 1 Sunshine");
+                });
+        assertThat(college.rows()).allMatch(r -> r.schoolId().equals(this.college));
+        assertThat(college.byRoute()).filteredOn(c -> c.key().equals("TRANSFER")).singleElement().extracting(c -> c.count()).isEqualTo(1L);
+
+        // The group (tenant admin) sees every school of the tenant, never another tenant's learners
+        var group = report.report(tenantId, null, today.minusDays(1), today);
+        assertThat(group.rows()).extracting(r -> r.name()).contains("Ifeoluwa Adeyemi").doesNotContain("Ada Adeyemi");
+        assertThat(group.bySchool()).hasSize(2);
+        // Outside the period: nothing
+        assertThat(report.report(tenantId, null, today.minusDays(30), today.minusDays(10)).total()).isZero();
+    }
+
     private User user(String first, String last) {
         return User.builder().email(first.toLowerCase() + "." + UUID.randomUUID().toString().substring(0, 8) + "@example.com")
                 .firstName(first).lastName(last).phone("+23480" + String.format("%08d", (long) (Math.random() * 100_000_000L)))

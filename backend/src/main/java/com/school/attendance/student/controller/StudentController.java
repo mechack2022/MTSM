@@ -47,6 +47,7 @@ public class StudentController {
     private static final String ADMIN = "hasRole('SCHOOL_ADMIN')";
 
     private final StudentService studentService;
+    private final com.school.attendance.student.service.DirectEnrolmentService directEnrolments;
     private final StudentGuardianService guardianService;
 
     /** Enrolls a learner and creates (or links) the primary guardian's account. */
@@ -182,6 +183,20 @@ public class StudentController {
             throw new BusinessException("Missing " + name + " in your session. Sign in with a school account.");
         }
         return UUID.fromString(value);
+    }
+
+    /**
+     * Learners who joined without admissions, enrolled between {@code from} and {@code to}.
+     * Tenant admin: every school of the tenant. School leaders: their own school.
+     */
+    @GetMapping("/direct-enrolments")
+    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER')")
+    public com.school.attendance.student.service.DirectEnrolmentService.Report directEnrolments(
+            @RequestParam java.time.LocalDate from, @RequestParam java.time.LocalDate to, @AuthenticationPrincipal Jwt jwt) {
+        if (to.isBefore(from)) throw new BusinessException("The end date must be on or after the start date.");
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean tenantAdmin = auth != null && auth.getAuthorities().stream().anyMatch(a -> "ROLE_TENANT_ADMIN".equals(a.getAuthority()));
+        return directEnrolments.report(claim(jwt, "tenant_id"), tenantAdmin ? null : school(jwt), from, to);
     }
 
     private static Actor actor(Jwt jwt) {

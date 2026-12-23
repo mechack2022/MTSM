@@ -46,6 +46,9 @@ public class StudentResponse {
     private String religion;
     private String nationality;
     private String admissionType;
+    private String joiningRoute;
+    private String joiningRouteLabel;
+    private String joiningNote;
 
     private GuardianSummary guardian;
     private String emergencyContactPhone;

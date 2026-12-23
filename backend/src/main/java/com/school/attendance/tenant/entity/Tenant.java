@@ -80,6 +80,13 @@ public class Tenant {
     @Column(columnDefinition = "TEXT")
     private String metadata;
 
+    /**
+     * May schools run their own academic calendar? "ENFORCE": no, every school uses the group
+     * calendar. null or "ALLOW": yes (School Settings › Academic Calendar).
+     */
+    @Column(name = "calendar_policy", length = 20)
+    private String calendarPolicy;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant createdAt;

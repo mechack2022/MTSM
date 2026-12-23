@@ -2,9 +2,9 @@
 // TENANT CONFIGURATION - ACADEMIC CALENDAR
 // ============================================================================
 // Manage academic sessions, terms and holiday schedules inherited by every
-// campus. Sessions and terms come from /api/v1/academic-calendar
-// (see docs/ACADEMIC_CALENDAR_API.md). The school-adoption panel above the
-// metrics still uses the dummy config-inheritance store.
+// campus. Everything comes from /api/v1/academic-calendar (see
+// docs/ACADEMIC_CALENDAR_API.md): sessions and terms, and the group overview
+// (schools on the group calendar or their own, learners per session, policy).
 // ============================================================================
 
 import { SessionStartBanner } from '@/components/academic-calendar/SessionStartBanner'
@@ -15,23 +15,22 @@ import {
   useActivateSession,
   useCreateSession,
   useDeleteSession,
+  useSetCalendarPolicy,
+  useTenantCalendarOverview,
   useUpdateSession,
+  type TenantCalendarOverview,
 } from '@/hooks/use-academic-calendar'
+import { calendarAdoption } from '@/lib/academic-calendar/adoption'
 import { useNavigate } from 'react-router-dom'
 import { downloadSessionCsv, SessionDetailsDrawer } from '@/components/academic-calendar/SessionDetailsDrawer'
 import type { AcademicSession as ApiSession, SessionInput } from '@/types'
 import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
 import { InheritancePanel } from '@/components/config-inheritance/ConfigInheritance'
-import {
-  calendarSnapshot,
-  inheritanceActions,
-} from '@/components/config-inheritance/store'
+import { useModuleConfig } from '@/components/config-inheritance/store'
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
 import { SessionFormModal, type CreateOpts } from '@/components/academic-calendar/SessionFormModal'
-
-const DEFAULT_TERM_LABELS = ['First Term', 'Second Term', 'Third Term']
 
 // ----------------------------------------------------------------------------
 // Types & dummy data
@@ -75,7 +74,6 @@ interface AcademicSession {
   historical?: boolean
 }
 
-const CAMPUS_COUNT = 15
 
 /** "28–31 Oct" style label for a mid-term break, or "Not set". */
 function midTermLabel(start: string | null, end: string | null) {
@@ -88,9 +86,21 @@ function midTermLabel(start: string | null, end: string | null) {
   return sameMonth ? `${mon(s)} ${day(s)}–${day(e)}` : `${mon(s)} ${day(s)} – ${mon(e)} ${day(e)}`
 }
 
-/** Maps an API session onto the shape the cards below render. */
-function fromApi(a: ApiSession): AcademicSession {
+/** Maps an API session onto the shape the cards below render (learner figures from the group overview). */
+function fromApi(a: ApiSession, overview?: TenantCalendarOverview): AcademicSession {
+  const st = overview?.sessions.find((x) => x.sessionId === a.id)
   return {
+    enrolled: st && a.status === 'CURRENT' ? st.learners : undefined,
+    archive:
+      st && a.status === 'ARCHIVED'
+        ? {
+            enrolled: st.learners,
+            passRate: 0, // no promotion results yet: shown as Pending
+            campuses: st.schools,
+            closedBy: a.historical ? 'records (past session)' : (st.archivedBy ?? 'the Tenant Admin'),
+            checksum: st.checksum ?? '—',
+          }
+        : undefined,
     id: a.id,
     name: a.name,
     start: a.startDate,
@@ -162,7 +172,27 @@ type Filter = 'all' | 'current' | 'upcoming' | 'archived'
 
 export default function TenantConfigAcademicCalendarPage() {
   const { data: apiSessions, isLoading, isError, refetch } = useAcademicSessions()
-  const sessions = useMemo(() => (apiSessions ?? []).map(fromApi), [apiSessions])
+  const overview = useTenantCalendarOverview()
+  const setPolicy = useSetCalendarPolicy()
+  const sessions = useMemo(() => (apiSessions ?? []).map((a) => fromApi(a, overview.data)), [apiSessions, overview.data])
+  // Schools of the group, and how many follow this calendar
+  const CAMPUS_COUNT = overview.data?.schools.length ?? 0
+  const ownCalendarCount = overview.data?.schools.filter((s) => s.ownCalendar).length ?? 0
+  const sampleCalendar = useModuleConfig('academic-calendar')
+  const live = useMemo(
+    () =>
+      overview.data
+        ? calendarAdoption(
+            sampleCalendar,
+            apiSessions ?? [],
+            overview.data,
+            async (p) => (await setPolicy.mutateAsync(p === 'enforce' ? 'ENFORCE' : 'ALLOW')).schoolsMoved,
+            new Date(overview.dataUpdatedAt || Date.now()).toISOString(),
+          )
+        : undefined,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [overview.data, overview.dataUpdatedAt, apiSessions, sampleCalendar]
+  )
   const createMutation = useCreateSession()
   const activateMutation = useActivateSession()
   const deleteMutation = useDeleteSession()
@@ -194,15 +224,19 @@ export default function TenantConfigAcademicCalendarPage() {
     [sessions, filter]
   )
 
-  const handleSync = () => {
+  // Schools read the group calendar directly: "sync" reloads it and confirms who follows it
+  const handleSync = async () => {
     setSyncing(true)
     setSyncBanner(false)
-    // Simulated sync until the backend exists
-    setTimeout(() => {
-      setSyncing(false)
+    try {
+      const [o] = await Promise.all([overview.refetch(), refetch()])
+      const n = o.data?.schools.length ?? 0
+      const own = o.data?.schools.filter((s) => s.ownCalendar).length ?? 0
       setSyncBanner(true)
-      toast.success(`Calendar synced to all ${CAMPUS_COUNT} campuses`)
-    }, 1200)
+      toast.success(`${n - own} of ${n} school${n === 1 ? '' : 's'} on the group calendar are up to date`)
+    } finally {
+      setSyncing(false)
+    }
   }
 
   const activateSession = (id: string) => {
@@ -242,21 +276,14 @@ export default function TenantConfigAcademicCalendarPage() {
         '.'
     )
 
-    // Journey 1 & 4: publish as the tenant default (dummy inheritance store for now)
+    // Journey 1 & 4: the group calendar is every inheriting school's default; the policy is saved for real
     if (opts.defaultPolicy) {
-      const reverted = inheritanceActions.setPolicy('academic-calendar', opts.defaultPolicy)
-      const res = inheritanceActions.publish(
-        'academic-calendar',
-        calendarSnapshot(
-          `${created.name} Academic Calendar`,
-          created.terms.map((t, i) => ({ name: DEFAULT_TERM_LABELS[i] ?? t.name, start: t.startDate, end: t.endDate }))
-        ),
-        `${created.name} published as the default calendar`
-      )
+      const res = await setPolicy.mutateAsync(opts.defaultPolicy === 'enforce' ? 'ENFORCE' : 'ALLOW')
+      const reach = CAMPUS_COUNT - (opts.defaultPolicy === 'enforce' ? 0 : ownCalendarCount)
       toast.success(
-        `Default calendar v${res.version} published to ${res.reached} school${res.reached === 1 ? '' : 's'}` +
-          (res.skipped ? ` · ${res.skipped} custom unaffected` : '') +
-          (reverted ? ` · ${reverted} custom archived (enforced)` : '')
+        `${created.name} is the default calendar for ${reach} school${reach === 1 ? '' : 's'}` +
+          (opts.defaultPolicy === 'allow' && ownCalendarCount ? ` · ${ownCalendarCount} with their own calendar unaffected` : '') +
+          (res.schoolsMoved ? ` · ${res.schoolsMoved} moved back to the group calendar (enforced)` : '')
       )
     }
   }
@@ -334,7 +361,8 @@ export default function TenantConfigAcademicCalendarPage() {
                   <div>
                     <p className="text-sm font-semibold leading-tight">Master Calendar Distributed</p>
                     <p className="text-xs opacity-90">
-                      All {CAMPUS_COUNT} campuses received the updated session, term and holiday schedule.
+                      {CAMPUS_COUNT - ownCalendarCount} of {CAMPUS_COUNT} campuses run on this calendar and see every session, term and
+                      holiday change at once{ownCalendarCount ? `; ${ownCalendarCount} run their own calendar` : ''}.
                     </p>
                   </div>
                 </div>
@@ -350,7 +378,9 @@ export default function TenantConfigAcademicCalendarPage() {
 
             {/* ── School adoption & override policy ─────────────────── */}
             <div className="mb-8">
-              <InheritancePanel moduleKey="academic-calendar" />
+              <div id="school-adoption">
+                <InheritancePanel moduleKey="academic-calendar" live={live} />
+              </div>
             </div>
 
             {/* ── Overview metrics ────────────────────────────────────── */}
@@ -525,6 +555,8 @@ export default function TenantConfigAcademicCalendarPage() {
                   <CurrentSessionCard
                     key={s.id}
                     session={s}
+                    campusCount={CAMPUS_COUNT}
+                    ownCalendarCount={ownCalendarCount}
                     onDetails={() => setDetails({ id: s.id, tab: 'terms' })}
                     onEdit={() => setEditId(s.id)}
                   />
@@ -631,6 +663,8 @@ export default function TenantConfigAcademicCalendarPage() {
           onClose={() => setModalOpen(false)}
           onCreate={createSession}
           saving={createMutation.isPending}
+          campusCount={CAMPUS_COUNT}
+          calendarConfig={live?.module}
         />
       )}
     </div>
@@ -697,11 +731,16 @@ function CurrentSessionCard({
   session: s,
   onDetails,
   onEdit,
+  campusCount,
+  ownCalendarCount,
 }: {
   session: AcademicSession
   onDetails: () => void
   onEdit: () => void
+  campusCount: number
+  ownCalendarCount: number
 }) {
+  const CAMPUS_COUNT = campusCount - ownCalendarCount
   const activeIndex = s.terms.findIndex((t) => t.status === 'active')
 
   return (
@@ -770,12 +809,18 @@ function CurrentSessionCard({
             <Icon name="edit_calendar" className="text-[17px] text-teal-600" /> Edit Dates
           </button>
           <button
-            disabled
-            title="School-specific calendars aren't available yet. Every school currently follows this trust calendar."
-            className={`${btnSoft} opacity-50 cursor-not-allowed hover:bg-slate-100`}
+            onClick={() => document.getElementById('school-adoption')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            title={
+              ownCalendarCount
+                ? `${ownCalendarCount} school${ownCalendarCount === 1 ? ' runs its' : 's run their'} own calendar. See School Adoption.`
+                : 'Every school follows this calendar. Schools may add their own in School Settings, unless you enforce it.'
+            }
+            className={btnSoft}
           >
             <Icon name="tune" className="text-[17px] text-slate-500" /> Calendar Overrides
-            <span className={`${pill} ml-1 px-1.5 py-0.5 rounded bg-slate-200 text-slate-500 uppercase`}>Not available yet</span>
+            <span className={`${pill} ml-1 px-1.5 py-0.5 rounded bg-slate-200 text-slate-500 uppercase`}>
+              {ownCalendarCount ? `${ownCalendarCount} school${ownCalendarCount === 1 ? '' : 's'}` : 'None'}
+            </span>
           </button>
         </div>
         <button

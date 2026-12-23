@@ -44,6 +44,7 @@ public class StaffService {
     private final CodeSetLookupService codeSetLookupService;
     private final EmailService emailService;
     private final KeycloakUserService keycloakUserService;
+    private final com.school.attendance.teaching.service.TeacherSubjectService teacherSubjects;
 
     @Value("${app.mail.app-url:http://localhost:3000}")
     private String appUrl;
@@ -114,6 +115,8 @@ public class StaffService {
 
         Staff savedStaff = staffRepository.save(staff);
         log.info("Created staff: {} - {} {}", savedStaff.getStaffNumber(), savedStaff.getFirstName(), savedStaff.getLastName());
+        // "Subjects I can teach" starts with what the job title suggests; leaders adjust it on the profile
+        teacherSubjects.prefill(savedStaff, createdBy == null ? null : createdBy.toString());
 
         String tempPassword = null;
         try {

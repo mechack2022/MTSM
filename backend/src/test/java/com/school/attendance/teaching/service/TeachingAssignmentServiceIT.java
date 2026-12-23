@@ -34,6 +34,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -45,7 +46,7 @@ import static org.mockito.Mockito.when;
 @DataJpaTest
 @ActiveProfiles("test")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({com.school.attendance.academiccalendar.service.CalendarScope.class, TeachingAssignmentService.class, ClassSubjectService.class, SubjectService.class})
+@Import({com.school.attendance.academiccalendar.service.CalendarScope.class, TeachingAssignmentService.class, ClassSubjectService.class, SubjectService.class, com.school.attendance.teaching.service.TeacherSubjectService.class, com.school.attendance.school.service.SchoolTiers.class})
 class TeachingAssignmentServiceIT {
 
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
@@ -72,6 +73,7 @@ class TeachingAssignmentServiceIT {
     @Autowired ClassArmRepository arms;
     @Autowired StaffRepository staff;
     @Autowired TeachingAssignmentRepository assignments;
+    @Autowired TeacherSubjectService teacherSubjects;
 
     final UUID tenant = UUID.randomUUID();
     final UUID school = UUID.randomUUID();
@@ -121,6 +123,49 @@ class TeachingAssignmentServiceIT {
 
     ArmPlan plan(Overview o, ClassArm arm) {
         return o.arms().stream().filter(a -> a.armId().equals(arm.getId())).findFirst().orElseThrow();
+    }
+
+    @Test
+    void aSubjectOutsideTheTeachersListNeedsAReasonAndIsFlagged() {
+        UUID maths = subjectId("JSS_MATH");
+        UUID english = subjectId("JSS_ENG");
+        UUID science = subjectId("JSS_BSC");
+
+        // Ada has no subjects on her list yet: a reason is needed
+        assertThatThrownBy(() -> service.assign(now.getId(), jss2a.getId(), maths, ada.getId(), null, null))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("isn't one of Ada Teacher's subjects");
+        assertThatThrownBy(() -> service.assign(now.getId(), jss2a.getId(), maths, ada.getId(), "OTHER", " "))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("note");
+        Overview o = service.assign(now.getId(), jss2a.getId(), maths, ada.getId(), "COVER", null);
+        Slot m = plan(o, jss2a).slots().stream().filter(x -> x.subjectId().equals(maths)).findFirst().orElseThrow();
+        assertThat(m.outside()).isTrue();
+        assertThat(m.outsideReason()).isEqualTo("Covering an absence");
+        assertThat(o.totals().outside()).isEqualTo(1);
+        assertThat(o.subjectPolicy()).isEqualTo("GUIDE");
+
+        // On her list, the same assignment is no longer outside
+        teacherSubjects.setList(ada.getId(), List.of(maths));
+        o = service.overview(now.getId());
+        assertThat(o.totals().outside()).isZero();
+        assertThat(o.teachers().stream().filter(t -> t.staffId().equals(ada.getId())).findFirst().orElseThrow().subjectIds()).containsExactly(maths);
+
+        // "She can teach it" puts the subject on her list
+        o = service.assign(now.getId(), jss2a.getId(), english, ada.getId(), "QUALIFIED", null);
+        assertThat(o.totals().outside()).isZero();
+        assertThat(teacherSubjects.approvedBySchool(school).get(ada.getId())).containsExactlyInAnyOrder(maths, english);
+
+        // A teacher proposes a subject; a leader approves it
+        when(ctx.getCurrentUserId()).thenReturn(Optional.of(ada.getUserId().toString()));
+        var mine = teacherSubjects.propose(science, "I studied Integrated Science");
+        assertThat(mine.proposals()).singleElement().satisfies(p -> assertThat(p.status()).isEqualTo("PROPOSED"));
+        assertThatThrownBy(() -> teacherSubjects.propose(science, null)).hasMessageContaining("already asked");
+        when(ctx.getCurrentUserId()).thenReturn(Optional.of("tester"));
+        assertThat(teacherSubjects.pending()).singleElement().satisfies(p -> assertThat(p.staffName()).isEqualTo("Ada Teacher"));
+        assertThat(service.overview(now.getId()).pendingProposals()).isEqualTo(1);
+        assertThatThrownBy(() -> teacherSubjects.decline(teacherSubjects.pending().get(0).id(), " ")).hasMessageContaining("Say why");
+        var profile = teacherSubjects.approve(teacherSubjects.pending().get(0).id());
+        assertThat(profile.subjects()).extracting(l -> l.subject().subjectId()).containsExactlyInAnyOrder(maths, english, science);
+        assertThat(teacherSubjects.pending()).isEmpty();
     }
 
     @Test

@@ -16,13 +16,18 @@ import { TablePager, usePagination } from '@/components/table/TablePager'
 import { useAssignTeacher, useCopyPreviousTerm, useTeachingOverview } from '@/hooks/use-teaching'
 import { errorText } from '@/lib/admissions/meta'
 import { SECTION_META, SECTION_ORDER } from '@/lib/subjects/types'
-import { TERM_STATUS_LABEL, statusLabel, type ArmPlan, type Slot, type TeacherLoad, type TeachingOverview } from '@/lib/teaching/types'
+import { TERM_STATUS_LABEL, statusLabel, type ArmPlan, type OutsideReason, type Slot, type TeacherLoad, type TeachingOverview } from '@/lib/teaching/types'
+import { ReasonDialog, SubjectCover, SubjectFitBar } from '@/components/teaching/SubjectFit'
 
-type Tab = 'class' | 'teacher'
+type Tab = 'class' | 'teacher' | 'subject'
 
 export default function TeachingAssignmentsPage() {
   const [termId, setTermId] = useState<string | null>(null)
-  const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(window.location.search).get('tab') === 'teacher' ? 'teacher' : 'class'))
+  const [tab, setTab] = useState<Tab>(() => {
+    const t = new URLSearchParams(window.location.search).get('tab')
+    return t === 'teacher' || t === 'subject' ? t : 'class'
+  })
+  const [outsideOnly, setOutsideOnly] = useState(false)
   const [armId, setArmId] = useState<string | null>(null)
   const [openOnly, setOpenOnly] = useState(false)
   const [copying, setCopying] = useState(false)
@@ -30,7 +35,13 @@ export default function TeachingAssignmentsPage() {
   const copy = useCopyPreviousTerm()
   const o = q.data
 
-  const arms = useMemo(() => (o?.arms ?? []).filter((a) => !openOnly || a.open > 0 || a.needsStream), [o, openOnly])
+  const arms = useMemo(
+    () =>
+      (o?.arms ?? [])
+        .filter((a) => !openOnly || a.open > 0 || a.needsStream)
+        .filter((a) => !outsideOnly || a.slots.some((s) => s.outside)),
+    [o, openOnly, outsideOnly]
+  )
   useEffect(() => {
     if (o && (!armId || !o.arms.some((a) => a.armId === armId)) && o.arms.length) setArmId(o.arms[0].armId)
   }, [o, armId])
@@ -87,8 +98,10 @@ export default function TeachingAssignmentsPage() {
               hint={o.totals.overloaded ? `${o.totals.overloaded} over ${o.maxTeacherPeriods} periods a week` : `Up to ${o.maxTeacherPeriods} periods a week each`} />
           </div>
 
+          <SubjectFitBar overview={o} outsideOnly={outsideOnly} onOutsideOnly={(v) => { setOutsideOnly(v); if (v) setTab('class') }} />
+
           <div className="flex gap-1 p-1 rounded-lg bg-slate-100 w-fit" role="tablist">
-            {([['class', 'By class', 'meeting_room'], ['teacher', 'By teacher', 'person']] as const).map(([id, label, icon]) => (
+            {([['class', 'By class', 'meeting_room'], ['teacher', 'By teacher', 'person'], ['subject', 'By subject', 'menu_book']] as const).map(([id, label, icon]) => (
               <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
                 className={`px-4 py-1.5 rounded-md text-sm font-semibold flex items-center gap-1.5 ${tab === id ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>
                 <Icon name={icon} className="text-[18px]" /> {label}
@@ -122,10 +135,12 @@ export default function TeachingAssignmentsPage() {
                 })}
                 {arms.length === 0 && <Card className="p-6 text-center text-sm text-slate-500">Every class has a teacher for each subject.</Card>}
               </div>
-              <div className="xl:col-span-8">{arm && <ArmPanel key={arm.armId + o.term.id} arm={arm} overview={o} />}</div>
+              <div className="xl:col-span-8">{arm && <ArmPanel key={arm.armId + o.term.id} arm={arm} overview={o} outsideOnly={outsideOnly} />}</div>
             </div>
-          ) : (
+          ) : tab === 'teacher' ? (
             <TeacherTable overview={o} />
+          ) : (
+            <SubjectCover overview={o} />
           )}
         </div>
       )}
@@ -184,22 +199,34 @@ function ArmButton({ arm, active, onClick }: { arm: ArmPlan; active: boolean; on
   )
 }
 
-function ArmPanel({ arm, overview }: { arm: ArmPlan; overview: TeachingOverview }) {
+function ArmPanel({ arm, overview, outsideOnly }: { arm: ArmPlan; overview: TeachingOverview; outsideOnly: boolean }) {
   const assign = useAssignTeacher()
   const [busy, setBusy] = useState<string | null>(null)
-  const pager = usePagination(arm.slots, { pageSize: 20, resetOn: [arm.armId] })
+  const [asking, setAsking] = useState<{ slot: Slot; teacher: TeacherLoad } | null>(null)
+  const slots = useMemo(() => (outsideOnly ? arm.slots.filter((s) => s.outside) : arm.slots), [arm.slots, outsideOnly])
+  const pager = usePagination(slots, { pageSize: 20, resetOn: [arm.armId, outsideOnly] })
   const teachers = useMemo(() => new Map(overview.teachers.map((t) => [t.staffId, t])), [overview.teachers])
   const choices = overview.teachers.filter((t) => t.assignable)
 
-  const pick = (s: Slot, staffId: string | null) => {
+  const save = (s: Slot, staffId: string | null, reason?: OutsideReason, note?: string) => {
     setBusy(s.subjectId)
     assign.mutate(
-      { termId: overview.term.id, armId: arm.armId, subjectId: s.subjectId, staffId },
+      { termId: overview.term.id, armId: arm.armId, subjectId: s.subjectId, staffId, reason, note },
       {
-        onSuccess: () => toast.success(staffId ? `${teachers.get(staffId)?.name} now teaches ${arm.name} ${s.name}` : `${arm.name} ${s.name} has no teacher now`),
+        onSuccess: () => {
+          setAsking(null)
+          toast.success(staffId ? `${teachers.get(staffId)?.name} now teaches ${arm.name} ${s.name}` : `${arm.name} ${s.name} has no teacher now`)
+        },
         onSettled: () => setBusy(null),
       },
     )
+  }
+
+  // A teacher without the subject on their list: ask why first
+  const pick = (s: Slot, staffId: string | null) => {
+    const t = staffId ? teachers.get(staffId) : undefined
+    if (t && !t.subjectIds.includes(s.subjectId)) return setAsking({ slot: s, teacher: t })
+    save(s, staffId)
   }
 
   return (
@@ -255,12 +282,27 @@ function ArmPanel({ arm, overview }: { arm: ArmPlan; overview: TeachingOverview 
                           disabled={!overview.editable || busy !== null} onChange={(e) => pick(s, e.target.value || null)}>
                           <option value="">No teacher yet</option>
                           {left && <option value={s.staffId!} disabled>{s.staffName} (left)</option>}
-                          {choices.map((c) => (
-                            <option key={c.staffId} value={c.staffId}>
-                              {c.name} · {c.periods} periods{c.status === 'ON_LEAVE' ? ' · on leave' : ''}
-                            </option>
-                          ))}
+                          <optgroup label={`Can teach ${s.name}`}>
+                            {choices.filter((c) => c.subjectIds.includes(s.subjectId)).sort((a, b) => a.periods - b.periods).map((c) => (
+                              <option key={c.staffId} value={c.staffId}>
+                                ✓ {c.name} · {c.periods} periods{c.status === 'ON_LEAVE' ? ' · on leave' : ''}
+                              </option>
+                            ))}
+                          </optgroup>
+                          <optgroup label={overview.subjectPolicy === 'STRICT' ? "Not on their subjects (add it first)" : 'Not on their subjects (needs a reason)'}>
+                            {choices.filter((c) => !c.subjectIds.includes(s.subjectId)).map((c) => (
+                              <option key={c.staffId} value={c.staffId}>
+                                {c.name} · {c.role ?? 'staff'}{c.status === 'ON_LEAVE' ? ' · on leave' : ''}
+                              </option>
+                            ))}
+                          </optgroup>
                         </select>
+                        {s.outside && (
+                          <p className="mt-1 text-xs text-amber-800 flex items-start gap-1">
+                            <Icon name="rule" className="text-[14px] mt-px" />
+                            <span>Outside their subjects · {s.outsideReason}{s.outsideNote ? ` — ${s.outsideNote}` : ''}</span>
+                          </p>
+                        )}
                         {busy === s.subjectId && <p className="mt-1 text-xs text-slate-500">Saving…</p>}
                         {left && <p className="mt-1 text-xs text-red-700">{s.staffName} is no longer active here ({statusLabel(s.staffStatus)}). Choose another teacher.</p>}
                         {t?.status === 'ON_LEAVE' && <p className="mt-1 text-xs text-amber-700">{t.name} is on leave.</p>}
@@ -276,6 +318,10 @@ function ArmPanel({ arm, overview }: { arm: ArmPlan; overview: TeachingOverview 
           </div>
           <TablePager pager={pager} noun="subjects" />
         </>
+      )}
+      {asking && (
+        <ReasonDialog teacher={asking.teacher} subject={asking.slot.name} className={arm.name} strict={overview.subjectPolicy === 'STRICT'}
+          busy={busy !== null} onClose={() => setAsking(null)} onConfirm={(reason, note) => save(asking.slot, asking.teacher.staffId, reason, note)} />
       )}
     </Card>
   )
@@ -331,8 +377,11 @@ function TeacherRow({ t, max }: { t: TeacherLoad; max: number }) {
   return (
     <tr className="align-top">
       <td className="px-5 py-3">
-        <p className="font-semibold text-slate-900">{t.name}</p>
+        <Link to={`/edit-staff/${t.staffId}`} className="font-semibold text-slate-900 hover:text-blue-700">{t.name}</Link>
         <p className="text-xs text-slate-500">{[t.role, t.staffNumber].filter(Boolean).join(' · ')}</p>
+        <p className={`text-xs ${t.subjectIds.length ? 'text-slate-500' : 'text-amber-700'}`}>
+          {t.subjectIds.length ? `Can teach ${t.subjectIds.length} subject${t.subjectIds.length === 1 ? '' : 's'}` : 'No subjects on their list yet'}
+        </p>
         {t.status !== 'ACTIVE' && (
           <Pill cls={t.assignable ? 'bg-amber-50 text-amber-800' : 'bg-red-50 text-red-700'}>{statusLabel(t.status)}</Pill>
         )}

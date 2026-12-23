@@ -10,6 +10,7 @@ import com.school.attendance.common.util.PhoneNumberValidator;
 import com.school.attendance.school.service.SchoolTiers;
 import com.school.attendance.user.dto.CreateStaffRequest;
 import com.school.attendance.user.dto.StaffResponse;
+import com.school.attendance.teaching.dto.TeacherSubjectDtos.SubjectRef;
 import com.school.attendance.user.entity.AccessRole;
 import com.school.attendance.user.entity.SchoolSection;
 import com.school.attendance.user.entity.StaffRole;
@@ -44,8 +45,9 @@ public class StaffImportService {
             DateTimeFormatter.ISO_LOCAL_DATE, DateTimeFormatter.ofPattern("d/M/yyyy"), DateTimeFormatter.ofPattern("d-M-yyyy"));
 
     /** READY / ERROR on a check; ADDED / FAILED / ERROR after an import. */
+    /** subjects: the "subjects I can teach" from the file, or those the job title suggests when the column is empty. */
     public record Row(int line, String name, String email, String section, String jobTitle, String access,
-                      String status, List<String> problems, String staffNumber) {}
+                      String status, List<String> problems, String staffNumber, String subjects) {}
 
     public record Result(boolean imported, int total, int ready, int added, int failed, List<Row> rows) {}
 
@@ -56,6 +58,7 @@ public class StaffImportService {
     private final SchoolTiers schoolTiers;
     private final CodeSetLookupService codeSets;
     private final ObjectProvider<AuditLogService> auditLogs;
+    private final com.school.attendance.teaching.service.TeacherSubjectService teacherSubjects;
 
     public Result run(UUID schoolId, UUID tenantId, UUID userId, String userName, byte[] file,
                       boolean doImport, boolean sendInvitations, boolean byAdmin) {
@@ -80,6 +83,7 @@ public class StaffImportService {
 
         Map<String, Map<String, String>> lists = codeSets.labels(tenantId, schoolId,
                 List.of("GENDER", "STAFF_DEPARTMENT", "QUALIFICATION", "EMPLOYMENT_TYPE"));
+        List<SubjectRef> offered = teacherSubjects.offered(tenantId, schoolId);
         Set<String> emailsInFile = new HashSet<>();
         Set<String> phonesInFile = new HashSet<>();
         List<Row> out = new ArrayList<>();
@@ -165,31 +169,56 @@ public class StaffImportService {
             }
             req.setSendInvitationEmail(sendInvitations);
 
+            // Subjects I can teach: names or codes, separated by ; (empty = what the job title suggests)
+            List<SubjectRef> subjectList = new ArrayList<>();
+            String subjectsText = cell(r, col, "subjects");
+            if (subjectsText != null) {
+                for (String part : subjectsText.split("[;|\n]")) {
+                    if (part.isBlank()) continue;
+                    SubjectMatch m = subject(part.trim(), section, offered);
+                    if (m.problem() != null) problems.add(m.problem());
+                    else if (!subjectList.contains(m.subject())) subjectList.add(m.subject());
+                }
+            }
+
             String name = ((req.getFirstName() == null ? "" : req.getFirstName()) + " " + (req.getLastName() == null ? "" : req.getLastName())).trim();
             String sectionLabel = section == null ? sectionText : section.getDisplayName();
             String jobLabel = job == null ? jobText : job.getDisplayName();
             String accessLabel = job == null && access == null ? null : effective.label();
+            String subjectsLabel;
+            if (!subjectList.isEmpty()) {
+                subjectsLabel = subjectList.stream().map(x -> x.name() + " (" + x.sectionLabel() + ")").collect(java.util.stream.Collectors.joining(", "));
+            } else if (job != null && section != null) {
+                com.school.attendance.user.entity.Staff probe = new com.school.attendance.user.entity.Staff();
+                probe.setPrimaryRole(job);
+                probe.setSchoolSection(section);
+                List<SubjectRef> sug = com.school.attendance.teaching.service.TeacherSubjectService.suggestions(probe, offered);
+                subjectsLabel = sug.isEmpty() ? null : "Suggested: " + sug.stream().map(SubjectRef::name).collect(java.util.stream.Collectors.joining(", "));
+            } else subjectsLabel = null;
 
             if (!problems.isEmpty()) {
-                out.add(new Row(line, name, email, sectionLabel, jobLabel, accessLabel, "ERROR", problems, null));
+                out.add(new Row(line, name, email, sectionLabel, jobLabel, accessLabel, "ERROR", problems, null, subjectsLabel));
                 continue;
             }
             ready++;
             if (!doImport) {
-                out.add(new Row(line, name, email, sectionLabel, jobLabel, accessLabel, "READY", List.of(), null));
+                out.add(new Row(line, name, email, sectionLabel, jobLabel, accessLabel, "READY", List.of(), null, subjectsLabel));
                 continue;
             }
             try {
                 StaffResponse s = staffService.createStaff(schoolId, tenantId, userId, req, byAdmin);
+                if (!subjectList.isEmpty() && s.getId() != null) {
+                    teacherSubjects.setFromImport(s.getId(), subjectList.stream().map(SubjectRef::subjectId).toList(), userId.toString());
+                }
                 added++;
-                out.add(new Row(line, name, email, sectionLabel, jobLabel, accessLabel, "ADDED", List.of(), s.getStaffNumber()));
+                out.add(new Row(line, name, email, sectionLabel, jobLabel, accessLabel, "ADDED", List.of(), s.getStaffNumber(), subjectsLabel));
             } catch (RuntimeException e) {
                 failed++;
                 String why = e.getCause() != null && e.getMessage() != null && e.getMessage().startsWith("Failed to provision")
                         ? "The login couldn't be created: " + e.getCause().getMessage()
                         : e.getMessage();
                 log.warn("Staff import line {} ({}) failed: {}", line, email, why);
-                out.add(new Row(line, name, email, sectionLabel, jobLabel, accessLabel, "FAILED", List.of(why == null ? "Could not be added." : why), null));
+                out.add(new Row(line, name, email, sectionLabel, jobLabel, accessLabel, "FAILED", List.of(why == null ? "Could not be added." : why), null, subjectsLabel));
             }
         }
 
@@ -233,7 +262,9 @@ public class StaffImportService {
             Map.entry("dateofbirth", "dateofbirth"), Map.entry("dob", "dateofbirth"), Map.entry("birthdate", "dateofbirth"),
             Map.entry("gender", "gender"), Map.entry("sex", "gender"),
             Map.entry("employmenttype", "employmenttype"), Map.entry("type", "employmenttype"),
-            Map.entry("employmentstatus", "employmentstatus"), Map.entry("status", "employmentstatus"));
+            Map.entry("employmentstatus", "employmentstatus"), Map.entry("status", "employmentstatus"),
+            Map.entry("subjects", "subjects"), Map.entry("subjectsicanteach", "subjects"), Map.entry("canteach", "subjects"),
+            Map.entry("subjectscanteach", "subjects"), Map.entry("teaches", "subjects"));
 
     private static Map<String, Integer> header(List<String> row) {
         Map<String, Integer> col = new HashMap<>();
@@ -303,6 +334,42 @@ public class StaffImportService {
         }
         problems.add(label + " '" + text + "' isn't on the list" + (values.isEmpty() ? "." : ". Use one of: " + String.join(", ", new TreeSet<>(values.values())) + "."));
         return null;
+    }
+
+    record SubjectMatch(SubjectRef subject, String problem) {}
+
+    /**
+     * A subject written as its name or code. Looked for in the teacher's section first ("Mathematics"
+     * for an SSS teacher is SSS Mathematics), then in any section; "JSS Mathematics" names the section.
+     */
+    static SubjectMatch subject(String text, SchoolSection section, List<SubjectRef> offered) {
+        String n = norm(text);
+        // A code names one subject exactly (SSS_FMATH)
+        for (SubjectRef s : offered) if (n.equals(norm(s.code()))) return new SubjectMatch(s, null);
+        String sectionHint = null;
+        for (SchoolSection sec : SchoolSection.values()) {
+            for (String p : List.of(norm(sec.getDisplayName()), sec == SchoolSection.JUNIOR_SECONDARY ? "jss" : sec == SchoolSection.SENIOR_SECONDARY ? "sss" : sec == SchoolSection.PRIMARY ? "primary" : "earlyyears")) {
+                if (n.startsWith(p) && n.length() > p.length()) { sectionHint = sec.name(); n = n.substring(p.length()); break; }
+            }
+            if (sectionHint != null) break;
+        }
+        String hint = sectionHint != null ? sectionHint : section == null ? null : section.name();
+        String key = n;
+        List<List<SubjectRef>> tiers = new ArrayList<>();
+        tiers.add(offered.stream().filter(s -> hint == null || hint.equals(s.section())).toList());
+        if (sectionHint == null) tiers.add(offered);
+        for (List<SubjectRef> pool : tiers) {
+            List<SubjectRef> exact = pool.stream().filter(s -> key.equals(norm(s.name())) || key.equals(norm(s.code()))).toList();
+            if (exact.size() == 1) return new SubjectMatch(exact.get(0), null);
+            if (exact.size() > 1 && pool != offered) return new SubjectMatch(exact.get(0), null);
+            List<SubjectRef> near = pool.stream().filter(s -> norm(s.name()).contains(key)).toList();
+            if (near.size() == 1) return new SubjectMatch(near.get(0), null);
+            if (near.size() > 1) {
+                return new SubjectMatch(null, "'" + text + "' could be " + near.stream().limit(4).map(x -> x.name() + " (" + x.sectionLabel() + ")").distinct()
+                        .collect(java.util.stream.Collectors.joining(" or ")) + ". Write the full name, e.g. 'JSS " + near.get(0).name() + "'.");
+            }
+        }
+        return new SubjectMatch(null, "The school doesn't offer a subject called '" + text + "'.");
     }
 
     static LocalDate date(String text) {

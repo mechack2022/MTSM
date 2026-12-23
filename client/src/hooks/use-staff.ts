@@ -249,6 +249,8 @@ export interface StaffImportRow {
   status: 'READY' | 'ERROR' | 'ADDED' | 'FAILED'
   problems: string[]
   staffNumber: string | null
+  /** Subjects I can teach: from the file, or "Suggested: …" from the job title */
+  subjects: string | null
 }
 
 export interface StaffImportResult {

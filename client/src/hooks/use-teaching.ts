@@ -18,8 +18,12 @@ export function useTeachingOverview(termId: string | null) {
 export function useAssignTeacher() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (a: { termId: string; armId: string; subjectId: string; staffId: string | null }) =>
-      (await api.put<TeachingOverview>(`/teaching-assignments/terms/${a.termId}/arms/${a.armId}/subjects/${a.subjectId}`, { staffId: a.staffId })).data!,
+    mutationFn: async (a: { termId: string; armId: string; subjectId: string; staffId: string | null; reason?: string; note?: string }) =>
+      (await api.put<TeachingOverview>(`/teaching-assignments/terms/${a.termId}/arms/${a.armId}/subjects/${a.subjectId}`, {
+        staffId: a.staffId,
+        reason: a.reason ?? null,
+        note: a.note ?? null,
+      })).data!,
     onSuccess: (data) => {
       qc.setQueryData(['teaching-assignments', data.term.id], data)
       qc.invalidateQueries({ queryKey: ['teaching-assignments', 'default'] })

@@ -61,6 +61,17 @@ public class TeachingAssignment {
     @Column(name = "updated_by", length = 100)
     private String updatedBy;
 
+    /**
+     * Set when the teacher didn't have the subject on their list when given it: COVER, SHORTAGE or
+     * OTHER (with {@code outsideNote}). Kept for the record; whether it is still outside is worked
+     * out from the teacher's list each time.
+     */
+    @Column(name = "outside_reason", length = 30)
+    private String outsideReason;
+
+    @Column(name = "outside_note", length = 300)
+    private String outsideNote;
+
     @PrePersist
     void onCreate() {
         if (createdAt == null) createdAt = LocalDateTime.now();

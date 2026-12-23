@@ -34,12 +34,19 @@ class StaffImportServiceTest {
     CodeSetLookupService codeSets = mock(CodeSetLookupService.class);
     @SuppressWarnings("unchecked")
     ObjectProvider<com.school.attendance.audit.service.AuditLogService> audit = mock(ObjectProvider.class);
+    com.school.attendance.teaching.service.TeacherSubjectService teacherSubjects = mock(com.school.attendance.teaching.service.TeacherSubjectService.class);
     StaffImportService service;
+    static final UUID SSS_MATH = UUID.randomUUID(), SSS_FMATH = UUID.randomUUID(), SSS_PHY = UUID.randomUUID(), JSS_MATH = UUID.randomUUID();
     UUID school = UUID.randomUUID(), tenant = UUID.randomUUID(), user = UUID.randomUUID();
 
     @BeforeEach
     void setUp() {
-        service = new StaffImportService(staffService, staffRepository, userRepository, contactRules, tiers, codeSets, audit);
+        service = new StaffImportService(staffService, staffRepository, userRepository, contactRules, tiers, codeSets, audit, teacherSubjects);
+        when(teacherSubjects.offered(any(), any())).thenReturn(List.of(
+                new com.school.attendance.teaching.dto.TeacherSubjectDtos.SubjectRef(SSS_MATH, "SSS_MATH", "General Mathematics", null, "SENIOR_SECONDARY", "Senior Secondary"),
+                new com.school.attendance.teaching.dto.TeacherSubjectDtos.SubjectRef(SSS_FMATH, "SSS_FMATH", "Further Mathematics", null, "SENIOR_SECONDARY", "Senior Secondary"),
+                new com.school.attendance.teaching.dto.TeacherSubjectDtos.SubjectRef(SSS_PHY, "SSS_PHY", "Physics", null, "SENIOR_SECONDARY", "Senior Secondary"),
+                new com.school.attendance.teaching.dto.TeacherSubjectDtos.SubjectRef(JSS_MATH, "JSS_MATH", "General Mathematics", null, "JUNIOR_SECONDARY", "Junior Secondary")));
         when(tiers.offers(any(), any())).thenAnswer(a -> a.getArgument(1) != SchoolSection.EARLY_YEARS);
         when(codeSets.labels(any(), any(), anyCollection())).thenReturn(Map.of(
                 "GENDER", Map.of("MALE", "Male", "FEMALE", "Female"),
@@ -101,6 +108,23 @@ class StaffImportServiceTest {
         assertThat(bisi.getDateOfBirth()).isEqualTo(LocalDate.of(1988, 7, 2));
         assertThat(bisi.getSendInvitationEmail()).isTrue();
         assertThat(captor.getAllValues().get(0).getEmploymentType()).isEqualTo("FULL_TIME");
+    }
+
+    @Test
+    void theSubjectsColumnFindsSubjectsByNameOrCodeInTheTeachersSection() {
+        StaffResponse added = new StaffResponse();
+        UUID staffId = UUID.randomUUID();
+        added.setId(staffId);
+        when(staffService.createStaff(any(), any(), any(), any(), anyBoolean())).thenReturn(added);
+        String file = "First name,Last name,Email,Section,Job title,Subjects\n"
+                + "Ada,Eze,ada@example.com,Senior Secondary,Mathematics Teacher,General Mathematics; ssS_fmath; JSS General Mathematics\n"
+                + "Bayo,Ojo,bayo@example.com,Senior Secondary,Physics Teacher,Mathematics\n"
+                + "Chi,Obi,chi@example.com,Senior Secondary,Physics Teacher,Astrology\n";
+        var r = service.run(school, tenant, user, "Admin", file.getBytes(StandardCharsets.UTF_8), true, false, true);
+        assertThat(r.rows()).extracting(StaffImportService.Row::status).containsExactly("ADDED", "ERROR", "ERROR");
+        assertThat(r.rows().get(1).problems()).anyMatch(p -> p.contains("could be") && p.contains("Further Mathematics"));
+        assertThat(r.rows().get(2).problems()).anyMatch(p -> p.contains("doesn't offer a subject called 'Astrology'"));
+        verify(teacherSubjects).setFromImport(eq(staffId), eq(List.of(SSS_MATH, SSS_FMATH, JSS_MATH)), any());
     }
 
     @Test

@@ -64,6 +64,13 @@ public class School {
     private String physicalAddress;
 
     /**
+     * Teaching assignments: may a subject go to a teacher who doesn't have it on their "subjects I
+     * can teach" list? null or "GUIDE": yes, with a reason, and it is flagged. "STRICT": no.
+     */
+    @Column(name = "teaching_subject_policy", length = 20)
+    private String teachingSubjectPolicy;
+
+    /**
      * Reference to the school head/administrator.
      * This user will have SCHOOL_ADMIN role assigned in the user_roles table.
      */

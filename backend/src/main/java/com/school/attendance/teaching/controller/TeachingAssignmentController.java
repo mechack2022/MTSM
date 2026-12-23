@@ -31,7 +31,7 @@ public class TeachingAssignmentController {
     @PreAuthorize(LEADERS)
     public Overview assign(@PathVariable UUID termId, @PathVariable UUID armId, @PathVariable UUID subjectId,
                            @RequestBody AssignRequest req) {
-        return service.assign(termId, armId, subjectId, req.staffId());
+        return service.assign(termId, armId, subjectId, req.staffId(), req.reason(), req.note());
     }
 
     @PostMapping("/terms/{termId}/copy-previous")

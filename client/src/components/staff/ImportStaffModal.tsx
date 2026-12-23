@@ -24,6 +24,7 @@ const COLUMNS: { name: string; required?: boolean; note: string }[] = [
   { name: 'Gender', note: 'Male or Female' },
   { name: 'Employment type', note: 'Empty = Full Time' },
   { name: 'Employment status', note: 'Empty = Active' },
+  { name: 'Subjects', note: 'Subjects they can teach, separated by ; e.g. General Mathematics; Further Mathematics. Empty = suggested from the job title' },
 ]
 
 // Sample teachers per section: only the sections the school offers go in the file
@@ -308,6 +309,7 @@ export function ImportStaffModal({ onClose }: { onClose: () => void }) {
                         <td className="px-4 py-3 text-slate-700">
                           {r.section ?? '—'}
                           <span className="block text-xs text-slate-500">{r.jobTitle ?? '—'}</span>
+                          {r.subjects && <span className="block text-xs text-teal-700 mt-0.5">{r.subjects}</span>}
                         </td>
                         <td className="px-4 py-3 text-slate-700">{r.access ?? '—'}</td>
                         <td className="px-4 py-3">

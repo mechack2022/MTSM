@@ -3,6 +3,7 @@ package com.school.attendance.user.controller;
 import com.school.attendance.common.exception.ErrorResponse;
 import com.school.attendance.user.dto.CreateStaffRequest;
 import com.school.attendance.user.dto.StaffResponse;
+import com.school.attendance.user.dto.StaffLoginStatus;
 import com.school.attendance.user.dto.UpdateStaffRequest;
 import com.school.attendance.user.entity.SchoolSection;
 import com.school.attendance.user.entity.StaffRole;
@@ -14,6 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import com.school.attendance.user.entity.AccessRole;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
@@ -33,6 +35,7 @@ public class StaffController {
     public ResponseEntity<?> createStaff(
             @Valid @RequestBody CreateStaffRequest request,
             @org.springframework.security.core.annotation.AuthenticationPrincipal Jwt jwt,
+            org.springframework.security.core.Authentication auth,
             HttpServletRequest httpRequest) {
         log.info("Creating staff - JWT claims: {}", jwt.getClaims());
 
@@ -61,13 +64,14 @@ public class StaffController {
                 UUID.fromString(schoolId),
                 UUID.fromString(tenantId),
                 UUID.fromString(userId),
-                request
+                request,
+                auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_SCHOOL_ADMIN"))
         );
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER', 'TEACHER', 'STAFF')")
+    @PreAuthorize("hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER')") // staff records: not for teachers
     public ResponseEntity<List<StaffResponse>> getAllStaff(
             @RequestParam(required = false) String section,
             @RequestParam(required = false) String role,
@@ -95,7 +99,7 @@ public class StaffController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER', 'TEACHER', 'STAFF')")
+    @PreAuthorize("hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER')") // staff records: not for teachers
     public ResponseEntity<StaffResponse> getStaffById(
             @PathVariable UUID id,
             @org.springframework.security.core.annotation.AuthenticationPrincipal Jwt jwt) {
@@ -177,6 +181,73 @@ public class StaffController {
 
         List<StaffResponse> pendingStaff = staffService.getPendingActivationStaff(UUID.fromString(schoolId));
         return ResponseEntity.ok(pendingStaff);
+    }
+
+    /** Job titles for a section and the access levels, with the suggested access per title. */
+    @GetMapping("/role-options")
+    @PreAuthorize("hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER')")
+    public RoleOptions roleOptions(@RequestParam String section, org.springframework.security.core.Authentication auth) {
+        boolean admin = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_SCHOOL_ADMIN"));
+        List<JobOption> jobs = staffService.getRolesForSection(SchoolSection.valueOf(section)).stream()
+                .map(r -> new JobOption(r.name(), r.getDisplayName(), r.getCategory(), AccessRole.defaultFor(r).name()))
+                .toList();
+        List<AccessOption> access = java.util.Arrays.stream(AccessRole.values())
+                .map(a -> new AccessOption(a.name(), a.label(), a.description(), admin || !AccessRole.ADMIN_GRANTS.contains(a)))
+                .toList();
+        return new RoleOptions(jobs, access);
+    }
+
+    public record JobOption(String code, String label, String category, String suggestedAccess) {}
+    public record AccessOption(String code, String label, String description, boolean allowed) {}
+    public record RoleOptions(List<JobOption> jobs, List<AccessOption> access) {}
+
+    // ---- Login and app access ------------------------------------------------
+
+    private static boolean isAdmin(org.springframework.security.core.Authentication auth) {
+        return auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_SCHOOL_ADMIN"));
+    }
+
+    private static UUID caller(Jwt jwt) {
+        String id = jwt.getClaimAsString("user_id");
+        return UUID.fromString(id != null ? id : jwt.getSubject());
+    }
+
+    private static UUID school(Jwt jwt) {
+        String id = jwt.getClaimAsString("school_id");
+        if (id == null) throw new com.school.attendance.common.exception.BusinessException("Your login is not linked to a school.");
+        return UUID.fromString(id);
+    }
+
+    public record AccessChange(AccessRole accessRole) {}
+
+    @GetMapping("/{id}/login")
+    @PreAuthorize("hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER')")
+    public StaffLoginStatus loginStatus(@PathVariable UUID id,
+            @org.springframework.security.core.annotation.AuthenticationPrincipal Jwt jwt) {
+        return staffService.loginStatus(id, school(jwt));
+    }
+
+    @PostMapping("/{id}/login")
+    @PreAuthorize("hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER')")
+    public StaffLoginStatus createLogin(@PathVariable UUID id, @RequestBody AccessChange body,
+            @org.springframework.security.core.annotation.AuthenticationPrincipal Jwt jwt,
+            org.springframework.security.core.Authentication auth) {
+        return staffService.createLogin(id, school(jwt), caller(jwt), body.accessRole(), isAdmin(auth));
+    }
+
+    @PostMapping("/{id}/login/resend")
+    @PreAuthorize("hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER')")
+    public StaffLoginStatus resendLogin(@PathVariable UUID id,
+            @org.springframework.security.core.annotation.AuthenticationPrincipal Jwt jwt) {
+        return staffService.resendLogin(id, school(jwt));
+    }
+
+    @PutMapping("/{id}/access")
+    @PreAuthorize("hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER')")
+    public StaffLoginStatus changeAccess(@PathVariable UUID id, @RequestBody AccessChange body,
+            @org.springframework.security.core.annotation.AuthenticationPrincipal Jwt jwt,
+            org.springframework.security.core.Authentication auth) {
+        return staffService.changeAccess(id, school(jwt), caller(jwt), body.accessRole(), isAdmin(auth));
     }
 
     @GetMapping("/roles")

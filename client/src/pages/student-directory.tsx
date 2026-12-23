@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { useCurrentSchool } from '@/hooks/use-schools'
-import { useStudents } from '@/hooks/use-students'
+import { Link, useNavigate } from 'react-router-dom'
+import { useCurrentSchool, useSchoolTiers } from '@/hooks/use-schools'
+import { useLeavingNotices, useStudents } from '@/hooks/use-students'
 import { useClassArms } from '@/hooks/use-class-arms'
 import { useReferenceData, type ReferenceData } from '@/hooks/use-locations'
 import { useCodeSetBundle } from '@/hooks/use-application-code-sets'
 import type { Student } from '@/types/student'
 import type { SchoolSection } from '@/types/class-arm'
-import { Sidebar } from '@/components/layout/Sidebar'
+import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
 import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -177,6 +177,9 @@ export default function StudentDirectoryPage() {
   const activeCount = allRows.filter((r) => r.status === 'Active').length
   const offeredTiers = ((school as { educationalTiers?: string[] } | undefined)?.educationalTiers ?? []).length || 4
   const topology = (school as { topology?: string } | undefined)?.topology
+  // Only the tiers this school offers get a filter button and a count
+  const schoolTiers = useSchoolTiers()
+  const shownTiers = (Object.keys(TIER_SECTION) as Exclude<TierFilter, 'all'>[]).filter((t) => schoolTiers.offers(TIER_SECTION[t]))
 
   const rows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -232,7 +235,7 @@ export default function StudentDirectoryPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Shared Sidebar Component */}
-      <Sidebar />
+      <UnifiedSidebar />
 
       {/* Main Content */}
       <div className="pl-72">
@@ -295,6 +298,8 @@ export default function StudentDirectoryPage() {
               </div>
             </div>
 
+            <LeavingNoticesBanner />
+
             {/* Stats Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
               <div className="p-4 bg-white rounded-xl shadow-sm flex items-start justify-between">
@@ -320,7 +325,9 @@ export default function StudentDirectoryPage() {
                     <span className="text-3xl font-bold text-gray-900">{offeredTiers} Tier{offeredTiers === 1 ? '' : 's'}</span>
                     <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-700 text-xs font-bold">{topology ? titleCase(topology) : 'Composite'}</span>
                   </div>
-                  <p className="text-xs text-gray-600">EY: {tierCount('early_years')} | Pri: {tierCount('primary')} | JSS: {tierCount('jss')} | SSS: {tierCount('sss')}</p>
+                  <p className="text-xs text-gray-600">
+                    {shownTiers.map((t) => `${({ early_years: 'EY', primary: 'Pri', jss: 'JSS', sss: 'SSS' } as const)[t]}: ${tierCount(t)}`).join(' | ')}
+                  </p>
                 </div>
                 <div className="w-11 h-11 rounded-xl bg-blue-100 flex items-center justify-center text-blue-600 flex-shrink-0 shadow-sm">
                   <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -374,6 +381,7 @@ export default function StudentDirectoryPage() {
               >
                 All Tiers ({total.toLocaleString()} Learners)
               </button>
+              {shownTiers.includes('early_years') && (
               <button
                 onClick={() => resetPage(setSelectedTier)('early_years')}
                 className={`px-4 py-2 rounded-lg font-medium text-sm transition-all flex items-center gap-2 ${
@@ -385,6 +393,8 @@ export default function StudentDirectoryPage() {
                 <span className="w-2 h-2 rounded-full bg-green-500"></span>
                 <span>Early Years & Nursery ({tierCount('early_years')} • {pct(tierCount('early_years'), total)})</span>
               </button>
+              )}
+              {shownTiers.includes('primary') && (
               <button
                 onClick={() => resetPage(setSelectedTier)('primary')}
                 className={`px-4 py-2 rounded-lg font-medium text-sm transition-all flex items-center gap-2 ${
@@ -396,6 +406,8 @@ export default function StudentDirectoryPage() {
                 <span className="w-2 h-2 rounded-full bg-blue-600"></span>
                 <span>Primary Basic 1–6 ({tierCount('primary')} • {pct(tierCount('primary'), total)})</span>
               </button>
+              )}
+              {shownTiers.includes('jss') && (
               <button
                 onClick={() => resetPage(setSelectedTier)('jss')}
                 className={`px-4 py-2 rounded-lg font-medium text-sm transition-all flex items-center gap-2 ${
@@ -407,6 +419,8 @@ export default function StudentDirectoryPage() {
                 <span className="w-2 h-2 rounded-full bg-orange-600"></span>
                 <span>Junior Secondary (JSS 1–3) ({tierCount('jss')} • {pct(tierCount('jss'), total)})</span>
               </button>
+              )}
+              {shownTiers.includes('sss') && (
               <button
                 onClick={() => resetPage(setSelectedTier)('sss')}
                 className={`px-4 py-2 rounded-lg font-medium text-sm transition-all flex items-center gap-2 ${
@@ -418,6 +432,7 @@ export default function StudentDirectoryPage() {
                 <span className="w-2 h-2 rounded-full bg-gray-700"></span>
                 <span>Senior Secondary (SSS 1–3) ({tierCount('sss')} • {pct(tierCount('sss'), total)})</span>
               </button>
+              )}
             </div>
 
             {/* Search & Filter Bar */}
@@ -887,5 +902,40 @@ export default function StudentDirectoryPage() {
         <PageFooter />
       </div>
     </div>
+  )
+}
+
+/** Parents' reports (family portal) that a learner has left: archive them so they leave the registers. */
+function LeavingNoticesBanner() {
+  const { data: notices = [] } = useLeavingNotices()
+  if (notices.length === 0) return null
+  return (
+    <section className="rounded-2xl bg-amber-50 ring-1 ring-amber-200 p-5">
+      <h2 className="font-bold text-amber-900 flex items-center gap-2">
+        <span className="material-symbols-outlined text-[20px]">logout</span>
+        {notices.length === 1 ? 'A parent says their child has left' : `Parents say ${notices.length} learners have left`}
+      </h2>
+      <p className="text-sm text-amber-900/80 mt-0.5">
+        Reported in the parent portal. Archive each learner so they're no longer marked absent, or open them to dismiss the report if they haven't left.
+      </p>
+      <ul className="mt-3 divide-y divide-amber-100 bg-white rounded-xl ring-1 ring-amber-100">
+        {notices.map((n) => (
+          <li key={n.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+            <div className="text-sm">
+              <p className="font-semibold text-gray-900">
+                <Link to={`/students/${n.studentId}`} className="hover:underline">{formatPersonName(n.learnerName)}</Link> <span className="font-normal text-gray-500">· {n.admissionNumber}{n.className ? ` · ${n.className}` : ''}</span>
+              </p>
+              <p className="text-gray-600">
+                {n.reportedBy ? formatPersonName(n.reportedBy) : 'A parent'}, {new Date(n.reportedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                {n.note ? `: "${n.note}"` : ''}
+              </p>
+            </div>
+            <Link to={`/students/${n.studentId}?archive=1`} className="px-3 py-1.5 rounded-lg bg-orange-600 text-white text-sm font-semibold hover:bg-orange-700">
+              Archive
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }

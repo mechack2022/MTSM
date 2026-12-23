@@ -74,6 +74,26 @@ public class EnrollStudentRequest {
     @NotBlank(message = "Admission type is required")
     private String admissionType;
 
+    /**
+     * Direct enrolment only (no admission application): how the learner is joining. Required
+     * then; through admissions it is set to ADMISSIONS automatically.
+     */
+    private com.school.attendance.student.entity.JoiningRoute joiningRoute;
+
+    /** Previous school, placement letter, or the reason for a special placement (required for that one). */
+    @jakarta.validation.constraints.Size(max = 300, message = "Keep the note under 300 characters")
+    private String joiningNote;
+
+    /**
+     * The number the school already gave the learner: required for an existing learner,
+     * optional for a returning one. Ignored for other routes (a new number is generated).
+     */
+    @jakarta.validation.constraints.Size(max = 40, message = "Keep the admission number under 40 characters")
+    private String existingAdmissionNumber;
+
+    /** The school confirmed this is a different child from a learner with the same name and date of birth. */
+    private boolean confirmNotDuplicate;
+
     // ---- Section III: guardian & contacts
     @NotNull(message = "Primary guardian details are required")
     @Valid
@@ -96,11 +116,11 @@ public class EnrollStudentRequest {
 
     @Data
     public static class GuardianDetails {
-        @NotBlank(message = "Guardian first name is required")
+        // Name and phone may be blank when the email already has a parent account: they come
+        // from that account (GuardianAccountService.complete). Otherwise they are required.
         @Size(max = 100)
         private String firstName;
 
-        @NotBlank(message = "Guardian surname is required")
         @Size(max = 100)
         private String lastName;
 
@@ -108,7 +128,6 @@ public class EnrollStudentRequest {
         @Email(message = "Guardian email is invalid")
         private String email;
 
-        @NotBlank(message = "Guardian phone is required")
         @NigerianPhone
         private String phone;
 

@@ -47,8 +47,13 @@ public class EntranceTestPaper {
     @Column(name = "intake_id", nullable = false)
     private UUID intakeId;
 
+    /** Built from the class and intake (+ label), e.g. "JSS 1 Entrance Test – 2026/2027 First Term – Resit". */
     @Column(name = "name", nullable = false, length = 150)
     private String name;
+
+    /** Optional words that tell two papers of one class and intake apart. */
+    @Column(name = "label", length = 60)
+    private String label;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "section", nullable = false, length = 30)

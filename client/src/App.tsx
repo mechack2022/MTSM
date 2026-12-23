@@ -13,12 +13,13 @@
 import * as React from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import { queryClient } from '@/lib/query-client'
 import { useSyncManager, NetworkStatusIndicator } from '@/lib/sync-manager'
 import { useAuth } from '@/store'
 import { KeycloakProvider } from '@/lib/keycloak-provider'
+import { accessScopeOf, canOpen } from '@/config/route-access'
 
 // ============================================================================
 // PAGES (Placeholder imports - to be created)
@@ -34,11 +35,6 @@ import DashboardPage from '@/pages/dashboard'
 import TenantsPage from '@/pages/tenants'
 import CreateTenantPage from '@/pages/create-tenant'
 import UpdateTenantPage from '@/pages/update-tenant'
-import ProvisionNewTenantPage from '@/pages/provision-new-tenant'
-import TenantDeployedPage from '@/pages/tenant-deployed'
-import TenantObserverPage from '@/pages/tenant-observer'
-import TenantGazettePage from '@/pages/tenant-gazette'
-import TrusteeFirstLoginPage from '@/pages/trustee-first-login'
 import TenantAdminDashboardPage from '@/pages/tenant-admin-dashboard'
 import MySchoolsCampusesPage from '@/pages/my-schools-campuses'
 import UpdateSchoolPage from '@/pages/update-school'
@@ -47,20 +43,31 @@ import AuditLogsPage from '@/pages/audit-logs'
 import GeneralSettingsPage from '@/pages/general-settings'
 import CampusArchitecturePage from '@/pages/campus-architecture'
 import PrincipalsRegistrarsPage from '@/pages/principals-registrars'
-import SchoolsPage from '@/pages/schools'
-import AttendancePage from '@/pages/attendance'
-import LearnersPage from '@/pages/learners'
-import ClassesPage from '@/pages/classes'
-import ReportsPage from '@/pages/reports'
 import StaffOnboardingPage from '@/pages/staff-onboarding'
 import StaffOnboardingSuccessPage from '@/pages/staff-onboarding-success'
-import CompositeCampusDashboard from '@/pages/composite-campus-dashboard'
-import HeadTeacherDashboard from '@/pages/head-teacher-dashboard'
 import SchoolAdminStaffDirectoryPage from '@/pages/school-admin-staff-directory'
 import AddStaffPage from '@/pages/add-staff'
 import EditStaffPage from '@/pages/edit-staff'
-import AddStaffSuccessPage from '@/pages/add-staff-success'
-import EmploymentAssignmentsPage from '@/pages/employment-assignments'
+import TeachingAssignmentsPage from '@/pages/teaching-assignments'
+import TenantConfigAssessmentPage from '@/pages/tenant-config-assessment'
+import SchoolAssessmentPage from '@/pages/school-assessment'
+import ScoreSheetPage from '@/pages/score-sheet'
+import ScoreEntryPage from '@/pages/score-entry'
+import LessonNotesPage from '@/pages/lesson-notes'
+import { MyLessonNotePage, ViewLessonNotePage } from '@/pages/lesson-note'
+import LessonNoteReviewPage from '@/pages/lesson-note-review'
+import LessonNoteTemplatePage from '@/pages/lesson-note-template'
+import SchemeOfWorkPage, { SchemeSubjectPage } from '@/pages/scheme-of-work'
+import FamilyDashboardPage from '@/pages/family-dashboard'
+import { FamilyChildrenPage, FamilyChildProfilePage } from '@/pages/family-children'
+import { FamilyPerformancePage, FamilyHomeworkPage, FamilyTimetablePage, FamilyResultsPage } from '@/pages/family-academics'
+import { FamilyAttendancePage, FamilyHealthPage, FamilyMealsPage, FamilyTransportPage, FamilyActivitiesPage } from '@/pages/family-school-life'
+import { FamilyFeesPage, FamilyPaymentsPage } from '@/pages/family-finance'
+import { FamilyMessagesPage, FamilyAnnouncementsPage, FamilyMeetingsPage, FamilyRequestsPage } from '@/pages/family-communication'
+import { FamilyAccountPage, FamilySettingsPage } from '@/pages/family-account'
+import ResultsPage from '@/pages/results'
+import ClassResultsPage from '@/pages/class-results'
+import ImportPastResultsPage from '@/pages/import-past-results'
 import ClassesManagementPage from '@/pages/classes-management'
 import ClassStreamConfigurationPage from '@/pages/class-stream-configuration'
 import StudentDirectoryPage from '@/pages/student-directory'
@@ -76,6 +83,7 @@ import ExamPortalPage from '@/pages/exam-portal'
 import AdmissionOfferPage from '@/pages/admission-offer'
 import { AdmissionLetterPrintPage, ExamSlipPrintPage, PaperSlipsPrintPage } from '@/pages/admission-print'
 import EnrollStudentPage from '@/pages/enroll-student'
+import DirectEnrolmentsPage from '@/pages/direct-enrolments'
 import StudentProfilePage from '@/pages/student-profile'
 import EditStudentPage from '@/pages/edit-student'
 import AcademicRecordsGradesPage from '@/pages/academic-records-grades'
@@ -83,8 +91,10 @@ import StudentAttendancePage from '@/pages/student-attendance'
 import AttendanceRegisterPage from '@/pages/attendance-register'
 import StaffAttendancePage from '@/pages/staff-attendance'
 import TeacherHomePage from '@/pages/teacher-home'
+import SchoolOverviewPage from '@/pages/school-overview'
 import TeacherClassPage from '@/pages/teacher-class'
 import TeacherProfilePage from '@/pages/teacher-profile'
+import TeacherTeachingPage from '@/pages/teacher-teaching'
 import ClassesSectionsPage from '@/pages/classes-sections'
 import DocumentsIdsPage from '@/pages/documents-ids'
 import DisciplineBehaviorPage from '@/pages/discipline-behavior'
@@ -92,19 +102,46 @@ import ImportExportPage from '@/pages/import-export'
 import TenantConfigOverviewPage from '@/pages/tenant-config-overview'
 import TenantConfigAcademicCalendarPage from '@/pages/tenant-config-academic-calendar'
 import TenantConfigCodeSetsPage from '@/pages/tenant-config-code-sets'
+import PlatformCodeSetsPage from '@/pages/platform-code-sets'
 import TenantConfigSubjectsPage from '@/pages/tenant-config-subjects'
 import TenantConfigSportsHousesPage from '@/pages/tenant-config-sports-houses'
 import TenantConfigFeeTemplatesPage from '@/pages/tenant-config-fee-templates'
 import TenantConfigGeneralDefaultsPage from '@/pages/tenant-config-general-defaults'
 import SchoolSettingsPage from '@/pages/school-settings'
+import SchoolAcademicCalendarPage from '@/pages/school-academic-calendar'
+import SchoolSubjectsPage from '@/pages/school-subjects'
+import ClassSubjectsPage from '@/pages/class-subjects'
 import { usePrefetchCodeSetBundle } from '@/hooks/use-application-code-sets'
 
 // ============================================================================
 // PROTECTED ROUTE COMPONENT
 // ============================================================================
 
+/** Shown when a signed-in user opens a page their role may not use. */
+function NoAccessPage() {
+  const navigate = useNavigate()
+  return (
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center px-6">
+      <div className="max-w-md w-full bg-white rounded-2xl shadow-sm ring-1 ring-slate-200/70 p-8 text-center">
+        <span className="material-symbols-outlined text-[40px] text-rose-500">lock</span>
+        <h1 className="text-xl font-bold text-slate-900 mt-2">You don’t have access to this page</h1>
+        <p className="text-sm text-slate-600 mt-2">
+          This page isn’t part of your account. If you think you should be able to see it, ask your school administrator.
+        </p>
+        <button
+          onClick={() => navigate('/dashboard', { replace: true })}
+          className="mt-6 px-4 py-2.5 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700"
+        >
+          Go to my home page
+        </button>
+      </div>
+    </div>
+  )
+}
+
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, token } = useAuth()
+  const location = useLocation()
   const [isHydrated, setIsHydrated] = React.useState(false)
 
   // Wait for Zustand to hydrate from localStorage
@@ -133,6 +170,11 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
       token: token ? 'exists' : 'null'
     })
     return <Navigate to="/" replace />
+  }
+
+  // Signed in is not enough: the user's role must be allowed on this page
+  if (!canOpen(location.pathname, accessScopeOf(user))) {
+    return <NoAccessPage />
   }
 
   console.log('✅ ProtectedRoute: AUTHENTICATED as', user.fullName, 'role:', user.roleName)
@@ -222,7 +264,6 @@ function AppRoutes() {
       <Route path="/signup" element={<SignupPage />} />
       <Route path="/verify-email" element={<VerifyEmailPage />} />
       <Route path="/resend-verification" element={<ResendVerificationPage />} />
-      <Route path="/trustee-first-login" element={<TrusteeFirstLoginPage />} />
 
       {/* Protected Routes */}
       <Route
@@ -230,6 +271,14 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <DashboardPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/platform/code-sets"
+        element={
+          <ProtectedRoute>
+            <PlatformCodeSetsPage />
           </ProtectedRoute>
         }
       />
@@ -254,38 +303,6 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <UpdateTenantPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/provision-new-tenant"
-        element={
-          <ProtectedRoute>
-            <ProvisionNewTenantPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/tenant-deployed/:tenantId"
-        element={
-          <ProtectedRoute>
-            <TenantDeployedPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/tenant-observer/:tenantId"
-        element={
-          <ProtectedRoute>
-            <TenantObserverPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/tenant-gazette/:tenantId"
-        element={
-          <ProtectedRoute>
-            <TenantGazettePage />
           </ProtectedRoute>
         }
       />
@@ -411,58 +428,167 @@ function AppRoutes() {
       />
       <Route path="/school-settings" element={<Navigate to="/school-settings/academic-calendar" replace />} />
       <Route
+        path="/class-subjects"
+        element={
+          <ProtectedRoute>
+            <ClassSubjectsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/school-settings/subjects"
+        element={
+          <ProtectedRoute>
+            <SchoolSubjectsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/scores/:termId/:armId/:subjectId"
+        element={
+          <ProtectedRoute>
+            <ScoreSheetPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/results"
+        element={
+          <ProtectedRoute>
+            <ResultsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/results/import"
+        element={
+          <ProtectedRoute>
+            <ImportPastResultsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/results/:armId"
+        element={
+          <ProtectedRoute>
+            <ClassResultsPage />
+          </ProtectedRoute>
+        }
+      />
+      {/* Parents & guardians (sample data for now) */}
+      <Route path="/family" element={<ProtectedRoute><FamilyDashboardPage /></ProtectedRoute>} />
+      <Route path="/family/children" element={<ProtectedRoute><FamilyChildrenPage /></ProtectedRoute>} />
+      <Route path="/family/profile" element={<ProtectedRoute><FamilyChildProfilePage /></ProtectedRoute>} />
+      <Route path="/family/performance" element={<ProtectedRoute><FamilyPerformancePage /></ProtectedRoute>} />
+      <Route path="/family/homework" element={<ProtectedRoute><FamilyHomeworkPage /></ProtectedRoute>} />
+      <Route path="/family/timetable" element={<ProtectedRoute><FamilyTimetablePage /></ProtectedRoute>} />
+      <Route path="/family/results" element={<ProtectedRoute><FamilyResultsPage /></ProtectedRoute>} />
+      <Route path="/family/attendance" element={<ProtectedRoute><FamilyAttendancePage /></ProtectedRoute>} />
+      <Route path="/family/health" element={<ProtectedRoute><FamilyHealthPage /></ProtectedRoute>} />
+      <Route path="/family/meals" element={<ProtectedRoute><FamilyMealsPage /></ProtectedRoute>} />
+      <Route path="/family/transport" element={<ProtectedRoute><FamilyTransportPage /></ProtectedRoute>} />
+      <Route path="/family/activities" element={<ProtectedRoute><FamilyActivitiesPage /></ProtectedRoute>} />
+      <Route path="/family/fees" element={<ProtectedRoute><FamilyFeesPage /></ProtectedRoute>} />
+      <Route path="/family/payments" element={<ProtectedRoute><FamilyPaymentsPage /></ProtectedRoute>} />
+      <Route path="/family/messages" element={<ProtectedRoute><FamilyMessagesPage /></ProtectedRoute>} />
+      <Route path="/family/announcements" element={<ProtectedRoute><FamilyAnnouncementsPage /></ProtectedRoute>} />
+      <Route path="/family/meetings" element={<ProtectedRoute><FamilyMeetingsPage /></ProtectedRoute>} />
+      <Route path="/family/requests" element={<ProtectedRoute><FamilyRequestsPage /></ProtectedRoute>} />
+      <Route path="/family/account" element={<ProtectedRoute><FamilyAccountPage /></ProtectedRoute>} />
+      <Route path="/family/settings" element={<ProtectedRoute><FamilySettingsPage /></ProtectedRoute>} />
+      <Route
+        path="/lesson-notes"
+        element={
+          <ProtectedRoute>
+            <LessonNotesPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/lesson-notes/review"
+        element={
+          <ProtectedRoute>
+            <LessonNoteReviewPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/lesson-notes/template"
+        element={
+          <ProtectedRoute>
+            <LessonNoteTemplatePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/lesson-notes/view/:id"
+        element={
+          <ProtectedRoute>
+            <ViewLessonNotePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/lesson-notes/:termId/:className/:subjectId/:week"
+        element={
+          <ProtectedRoute>
+            <MyLessonNotePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/scheme-of-work"
+        element={
+          <ProtectedRoute>
+            <SchemeOfWorkPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/scheme-of-work/:termId/:className/:subjectId"
+        element={
+          <ProtectedRoute>
+            <SchemeSubjectPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/score-entry"
+        element={
+          <ProtectedRoute>
+            <ScoreEntryPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/assessment-setup"
+        element={
+          <ProtectedRoute>
+            <SchoolAssessmentPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/tenant-config/assessment"
+        element={
+          <ProtectedRoute>
+            <TenantConfigAssessmentPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/school-settings/academic-calendar"
+        element={
+          <ProtectedRoute>
+            <SchoolAcademicCalendarPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/school-settings/:module"
         element={
           <ProtectedRoute>
             <SchoolSettingsPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/schools"
-        element={
-          <ProtectedRoute>
-            <SchoolsPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/attendance"
-        element={
-          <ProtectedRoute>
-            <AttendancePage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/learners"
-        element={
-          <ProtectedRoute>
-            <LearnersPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/classes"
-        element={
-          <ProtectedRoute>
-            <ClassesPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/reports"
-        element={
-          <ProtectedRoute>
-            <ReportsPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/composite-campus-dashboard"
-        element={
-          <ProtectedRoute>
-            <CompositeCampusDashboard />
           </ProtectedRoute>
         }
       />
@@ -507,18 +633,10 @@ function AppRoutes() {
         }
       />
       <Route
-        path="/add-staff-success"
+        path="/teaching-assignments"
         element={
           <ProtectedRoute>
-            <AddStaffSuccessPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/employment-assignments"
-        element={
-          <ProtectedRoute>
-            <EmploymentAssignmentsPage />
+            <TeachingAssignmentsPage />
           </ProtectedRoute>
         }
       />
@@ -665,6 +783,14 @@ function AppRoutes() {
         }
       />
       <Route
+        path="/direct-enrolments"
+        element={
+          <ProtectedRoute>
+            <DirectEnrolmentsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/enroll-student"
         element={
           <ProtectedRoute>
@@ -689,6 +815,14 @@ function AppRoutes() {
         }
       />
       <Route
+        path="/school-overview"
+        element={
+          <ProtectedRoute>
+            <SchoolOverviewPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/teacher"
         element={
           <ProtectedRoute>
@@ -701,6 +835,14 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <TeacherClassPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/teacher/teaching"
+        element={
+          <ProtectedRoute>
+            <TeacherTeachingPage />
           </ProtectedRoute>
         }
       />
@@ -757,14 +899,6 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <ImportExportPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/head-teacher-dashboard"
-        element={
-          <ProtectedRoute>
-            <HeadTeacherDashboard />
           </ProtectedRoute>
         }
       />

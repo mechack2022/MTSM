@@ -8,6 +8,7 @@
 // Data: /api/v1/admissions/applications, intakes and the tenant pipeline.
 // ============================================================================
 
+import { useSchoolTiers } from '@/hooks/use-schools'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CodeSetLabel } from '@/components/code-sets/CodeSetField'
@@ -38,11 +39,14 @@ export default function AdmissionsEnrollmentPage() {
   const navigate = useNavigate()
   const { data: applications = [], isLoading, error } = useApplications()
   const { data: intakes = [] } = useIntakes()
+  const schoolTiers = useSchoolTiers()
   const { data: pipeline } = usePipeline()
   const stages = activeStages(pipeline)
   const [intakeId, setIntakeId] = useState('ALL')
-  // Default to the open intake once intakes have loaded
-  const openIntakeId = intakes.find((i) => i.status === 'OPEN')?.id
+  // Default to the open intake once intakes have loaded. With several open (e.g. a First and a
+  // Second Term intake) show them all, so no applicant is hidden behind an intake picked for you.
+  const openIntakes = intakes.filter((i) => i.status === 'OPEN')
+  const openIntakeId = openIntakes.length === 1 ? openIntakes[0].id : undefined
   const [defaulted, setDefaulted] = useState(false)
   useEffect(() => {
     if (!defaulted && intakes.length) {
@@ -113,13 +117,13 @@ export default function AdmissionsEnrollmentPage() {
             {intakes.map((i) => (
               <option key={i.id} value={i.id}>
                 {i.name}
-                {i.status === 'CLOSED' ? ' (closed)' : ''}
+                {i.status === 'CLOSED' ? ' (closed)' : ''} · {applications.filter((a) => a.intakeId === i.id).length}
               </option>
             ))}
           </select>
           <select value={tier} onChange={(e) => setTier(e.target.value as 'ALL' | SchoolSection)} className={`${inputCls} w-auto`} aria-label="Tier">
             <option value="ALL">All tiers</option>
-            {SECTIONS.map((s) => (
+            {schoolTiers.pick(SECTIONS).map((s) => (
               <option key={s} value={s}>
                 {SECTION_LABEL[s]}
               </option>
@@ -195,7 +199,7 @@ export default function AdmissionsEnrollmentPage() {
 
       <p className="text-xs text-slate-500">
         Class levels this intake accepts:{' '}
-        {(intakes.find((i) => i.id === intakeId)?.sections ?? SECTIONS).map((s) => `${SECTION_LABEL[s]} (${CLASS_LEVELS[s][0]}–${CLASS_LEVELS[s][CLASS_LEVELS[s].length - 1]})`).join(' · ')}
+        {(intakes.find((i) => i.id === intakeId)?.sections ?? schoolTiers.pick(SECTIONS)).map((s) => `${SECTION_LABEL[s]} (${CLASS_LEVELS[s][0]}–${CLASS_LEVELS[s][CLASS_LEVELS[s].length - 1]})`).join(' · ')}
       </p>
     </AdmissionsShell>
   )

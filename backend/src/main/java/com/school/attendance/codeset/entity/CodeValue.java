@@ -40,8 +40,8 @@ public class CodeValue {
     @Column(name = "code_set_id", nullable = false)
     private UUID codeSetId;
 
-    /** Denormalised from the code set so every query can filter by tenant. */
-    @Column(name = "tenant_id", nullable = false)
+    /** Denormalised from the code set so every query can filter by tenant. Null in a general list. */
+    @Column(name = "tenant_id")
     private UUID tenantId;
 
     @Enumerated(EnumType.STRING)

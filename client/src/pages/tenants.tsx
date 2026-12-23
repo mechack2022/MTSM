@@ -12,6 +12,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
 import { TablePager, usePagination } from '@/components/table/TablePager'
 import { formatOrgName } from '@/lib/format-name'
+import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
 // ============================================================================
 // COMPONENT
 // ============================================================================
@@ -27,7 +28,6 @@ export default function TenantsPage() {
   const [selectedState, setSelectedState] = useState<string>('all')
   const [selectedStatus, setSelectedStatus] = useState('all')
   const [isStateDropdownOpen, setIsStateDropdownOpen] = useState(false)
-  const [isModalOpen, setIsModalOpen] = useState(false)
   // Filter tenants
   const filteredTenants = (tenants ?? []).filter((tenant) => {
     const matchesSearch =
@@ -56,75 +56,7 @@ export default function TenantsPage() {
   const pager = usePagination(filteredTenants, { pageSize: 10, resetOn: [searchQuery, selectedState, selectedStatus] })
   return (
     <div className="min-h-screen bg-surface">
-      {/* Sidebar */}
-      <aside className="fixed left-0 top-0 h-full w-72 bg-surface-container-lowest z-50 flex flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)]">
-        <div className="flex flex-col">
-          {/* Logo */}
-          <div className="h-16 px-6 flex items-center gap-2 bg-surface-container-lowest">
-            <div className="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-              </svg>
-            </div>
-            <div className="flex flex-col">
-              <span className="font-bold text-sm text-gray-900 leading-tight">EduManage</span>
-              <span className="text-[10px] text-blue-600 uppercase font-bold tracking-wider">Nigeria Admin</span>
-            </div>
-          </div>
-
-          {/* Navigation */}
-          <div className="px-4 py-4">
-            <div className="px-2 py-1">
-              <span className="text-[11px] text-gray-500 uppercase tracking-wider font-semibold">Super Admin Core</span>
-            </div>
-            <nav className="mt-2 flex flex-col gap-1">
-              <a href="#" className="flex items-center gap-3 px-4 py-2.5 rounded-lg bg-blue-600 text-white font-semibold shadow-md">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                </svg>
-                <span>Tenants</span>
-              </a>
-              <a href="#" className="flex items-center gap-3 px-4 py-2.5 rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-900">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
-                </svg>
-                <span>System Users / Admins</span>
-              </a>
-              <a href="#" className="flex items-center gap-3 px-4 py-2.5 rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-900">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                </svg>
-                <span>Academic Calendars</span>
-              </a>
-              <a href="#" className="flex items-center gap-3 px-4 py-2.5 rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-900">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-                <span>System Audit Logs</span>
-              </a>
-              <a href="#" className="flex items-center gap-3 px-4 py-2.5 rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-900">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-                <span>Platform Settings</span>
-              </a>
-            </nav>
-          </div>
-        </div>
-
-        {/* Offline Status */}
-        <div className="p-4 m-4 rounded-xl bg-gray-100 flex flex-col gap-2">
-          <div className="flex items-center gap-2">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-600 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-green-600"></span>
-            </span>
-            <span className="text-[10px] text-green-700 uppercase font-bold tracking-wider">Offline-Ready Cache</span>
-          </div>
-          <p className="text-[11px] text-gray-600 leading-tight">Local nodes synchronized with Federal Ministry Education Cluster.</p>
-        </div>
-      </aside>
+      <UnifiedSidebar />
 
       {/* Main Content */}
       <div className="pl-72 flex flex-col min-h-screen">

@@ -113,7 +113,6 @@ public class TenantService {
         // Generate temp password and create Keycloak user
         String tempPassword = PasswordGenerator.generatePassword();
         String keycloakUserId = keycloakUserService.createTenantAdmin(
-                request.code(), // Use tenant code as temporary identifier
                 request.contactName(),
                 request.contactEmail(),
                 tempPassword
@@ -167,10 +166,8 @@ public class TenantService {
         savedUser = userRepository.save(savedUser);
         log.info("Updated user {} with tenantId: {}", savedUser.getEmail(), savedTenant.getId());
 
-        // Update Keycloak user's tenant_id attribute with actual UUID (not tenant code)
-        keycloakUserService.setUserAttributes(keycloakUserId, Map.of(
-                "tenant_id", List.of(savedTenant.getId().toString())
-        ));
+        // The tenant's id (never its code) is the admin's tenant_id claim
+        keycloakUserService.setUserAttribute(keycloakUserId, "tenant_id", savedTenant.getId().toString());
         log.info("Updated Keycloak user {} with tenant_id: {}", keycloakUserId, savedTenant.getId());
 
         // Create UserRole assignment for TENANT_ADMIN

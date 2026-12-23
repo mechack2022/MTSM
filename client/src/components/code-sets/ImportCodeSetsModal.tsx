@@ -200,7 +200,6 @@ export function ImportCodeSetsModal({ onClose }: { onClose: () => void }) {
 
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                 <Stat label="New code sets" value={result.setsCreated} tone="text-blue-700" />
-                <Stat label="From defaults" value={result.setsSeeded} tone="text-violet-700" />
                 <Stat label="Existing sets" value={result.setsExisting} tone="text-slate-700" />
                 <Stat label={done ? 'Values added' : 'Values to add'} value={result.valuesCreated} tone="text-teal-700" />
                 <Stat label="Skipped (exist)" value={result.valuesSkipped} tone="text-slate-500" />

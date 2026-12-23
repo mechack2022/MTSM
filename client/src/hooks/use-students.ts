@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import api from '@/lib/api-client'
 import type {
@@ -127,3 +128,76 @@ export const useUpdateGuardianContact = (id: string) =>
     async ({ linkId, ...input }: GuardianContactRequest & { linkId: string }) =>
       (await api.put<StudentGuardianSummary>(`/students/${id}/guardians/${linkId}/contact`, input)).data!
   )
+
+// ---- Same child already in the school? (enrolment form)
+
+export interface PossibleMatch {
+  id: string
+  name: string
+  admissionNumber: string
+  status: string
+  className: string | null
+  dateOfBirth: string | null
+  archivedAt: string | null
+  reason: 'Same admission number' | 'Same name and date of birth'
+}
+
+/** Learners of this school who may be the one being enrolled. Waits for typing to stop (600 ms). */
+export function usePossibleMatches(q: { firstName: string; lastName: string; dateOfBirth: string; admissionNumber: string }) {
+  const key = JSON.stringify({
+    firstName: q.firstName.trim(),
+    lastName: q.lastName.trim(),
+    dateOfBirth: q.dateOfBirth,
+    admissionNumber: q.admissionNumber.trim(),
+  })
+  const [settled, setSettled] = useState(key)
+  useEffect(() => {
+    const t = setTimeout(() => setSettled(key), 600)
+    return () => clearTimeout(t)
+  }, [key])
+  const p = JSON.parse(settled) as typeof q
+  const ready = (!!p.firstName && !!p.lastName && !!p.dateOfBirth) || !!p.admissionNumber
+  const query = useQuery({
+    queryKey: [...studentKeys.all, 'possible-matches', settled],
+    queryFn: async () =>
+      (
+        await api.get<PossibleMatch[]>('/students/possible-matches', {
+          params: {
+            firstName: p.firstName || undefined,
+            lastName: p.lastName || undefined,
+            dateOfBirth: p.dateOfBirth || undefined,
+            admissionNumber: p.admissionNumber || undefined,
+          },
+        })
+      ).data ?? [],
+    enabled: ready,
+    staleTime: 30 * 1000,
+  })
+  return { matches: ready ? (query.data ?? []) : [], checking: settled !== key || query.isFetching }
+}
+
+// ---- Parents' reports that a learner has left
+
+export interface LeavingNotice {
+  id: string
+  studentId: string
+  learnerName: string
+  admissionNumber: string
+  className: string | null
+  reportedBy: string | null
+  note: string | null
+  reportedAt: string
+}
+
+export function useLeavingNotices() {
+  return useQuery({
+    queryKey: [...studentKeys.all, 'leaving-notices'],
+    queryFn: async () => (await api.get<LeavingNotice[]>('/students/leaving-notices')).data ?? [],
+    staleTime: 60 * 1000,
+  })
+}
+
+export const useDismissLeavingNotice = () =>
+  useStudentMutation(async (input: { id: string; note: string }) => {
+    await api.post(`/students/leaving-notices/${input.id}/dismiss`, { note: input.note })
+  })

@@ -19,6 +19,7 @@ import type {
   ExamSession,
   GuardianMessage,
   Intake,
+  IntakeInput,
   IntakeSeats,
   OfferView,
   PaperStatus,
@@ -129,7 +130,7 @@ export async function downloadQuestionTemplate() {
 export const useIntakes = () => useQuery({ queryKey: admissionKeys.intakes, queryFn: () => get<Intake[]>('/admissions/intakes') })
 
 export const useSaveIntake = () =>
-  useAdmissionMutation(({ id, input }: { id?: string; input: Omit<Intake, 'id'> }) =>
+  useAdmissionMutation(({ id, input }: { id?: string; input: IntakeInput }) =>
     id ? put<Intake>(`/admissions/intakes/${id}`, input) : post<Intake>('/admissions/intakes', input),
   )
 

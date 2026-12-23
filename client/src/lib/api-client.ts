@@ -183,7 +183,9 @@ apiClient.interceptors.response.use(
           response.data?.error ||
             createApiError(
               'API_ERROR',
-              response.data?.message || 'An error occurred'
+              response.data?.message || 'An error occurred',
+              // 400 validation answers carry { errors: { field: message } }
+              (response.data as { errors?: Record<string, string> } | undefined)?.errors
             )
         )
     }
@@ -194,10 +196,11 @@ apiClient.interceptors.response.use(
 // HELPER FUNCTIONS
 // ============================================================================
 
-function createApiError(code: string, message: string): ApiError {
+function createApiError(code: string, message: string, details?: Record<string, string>): ApiError {
   return {
     code,
     message,
+    ...(details ? { details } : {}),
     timestamp: new Date().toISOString(),
   }
 }

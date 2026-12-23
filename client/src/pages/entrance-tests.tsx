@@ -15,7 +15,8 @@ import toast from 'react-hot-toast'
 import { useAuth } from '@/store'
 import { useIntakes, usePapers, useSavePaper } from '@/hooks/use-admissions'
 import { AdmissionsShell, Card, Dialog, EmptyState, FieldError, Icon, PaperStatusPill, Pill, Req, Stat, btn, inputCls, labelCls } from '@/components/admissions/ui'
-import { CLASS_LEVELS, SECTION_LABEL, admissionsPermissions, errorText, fmtDate, shortTime, type Intake, type SavePaperInput, type TestPaper } from '@/lib/admissions/meta'
+import { CLASS_LEVELS, SECTION_LABEL, admissionsPermissions, errorText, fmtDate, paperDateRules, paperLabelError, shortTime, type Intake, type SavePaperInput, type TestPaper } from '@/lib/admissions/meta'
+import { PaperDateField, PaperLabelField } from '@/components/admissions/PaperFields'
 import type { SchoolSection } from '@/types/class-arm'
 
 export default function EntranceTestsPage() {
@@ -92,11 +93,12 @@ export default function EntranceTestsPage() {
 }
 
 function NewPaperDialog({ intakes: all, onClose, onCreated }: { intakes: Intake[]; onClose: () => void; onCreated: (id: string) => void }) {
-  const intakes = all.filter((i) => i.status !== 'CLOSED')
+  // Papers go in an intake still running, never a legacy (imported) one
+  const intakes = all.filter((i) => i.status !== 'CLOSED' && !i.legacy)
   const save = useSavePaper()
   const [p, setP] = useState<SavePaperInput>({
     intakeId: intakes[0]?.id ?? '',
-    name: '',
+    label: '',
     section: intakes[0]?.sections[0] ?? 'PRIMARY',
     level: '',
     mode: 'CBT',
@@ -110,15 +112,21 @@ function NewPaperDialog({ intakes: all, onClose, onCreated }: { intakes: Intake[
     sections: [],
   })
   const [tried, setTried] = useState(false)
-  const set = (x: Partial<SavePaperInput>) => setP((o) => ({ ...o, ...x }))
+  const [serverErrors, setServerErrors] = useState<Record<string, string>>({})
+  const set = (x: Partial<SavePaperInput>) => {
+    setServerErrors({})
+    setP((o) => ({ ...o, ...x }))
+  }
   const intake = all.find((i) => i.id === p.intakeId)
 
   const errors: Record<string, string> = {}
   if (!p.intakeId) errors.intake = 'Select the intake'
-  if (!p.name.trim()) errors.name = 'Enter a name'
+  const labelError = paperLabelError(p.label ?? '', p.level, intake)
+  if (labelError) errors.label = labelError
   if (!p.level) errors.level = 'Select the class'
-  if (!p.testDate) errors.date = 'Enter the test date'
-  if (!p.startTime) errors.date = 'Enter the start time'
+  const dateError = paperDateRules(intake).error(p.testDate)
+  if (dateError) errors.date = dateError
+  if (!p.startTime) errors.time = 'Enter the start time'
   if (!(p.durationMinutes >= 10 && p.durationMinutes <= 300)) errors.duration = 'Between 10 and 300 minutes'
   if (!(p.passMark > 0 && p.passMark <= 100)) errors.passMark = 'Between 1 and 100'
   const err = (k: string) => (tried ? errors[k] : undefined)
@@ -142,8 +150,16 @@ function NewPaperDialog({ intakes: all, onClose, onCreated }: { intakes: Intake[
               setTried(true)
               if (Object.keys(errors).length) return
               save.mutate(
-                { input: { ...p, name: p.name.trim() } },
-                { onSuccess: (created) => onCreated(created.id), onError: (e) => toast.error(errorText(e, 'Could not create the test paper')) },
+                { input: { ...p, label: p.label?.trim() || null } },
+                {
+                  onSuccess: (created) => onCreated(created.id),
+                  // Field problems go beside their fields; the global toast shows the message
+                  onError: (e) => {
+                    const details = (e as { details?: Record<string, string> } | null)?.details
+                    if (details) setServerErrors(details)
+                    else toast.error(errorText(e, 'Could not create the test paper'))
+                  },
+                },
               )
             }}
           >
@@ -158,7 +174,8 @@ function NewPaperDialog({ intakes: all, onClose, onCreated }: { intakes: Intake[
             Intake <Req />
           </label>
           <select value={p.intakeId} onChange={(e) => set({ intakeId: e.target.value, section: all.find((i) => i.id === e.target.value)?.sections[0] ?? 'PRIMARY', level: '' })} className={inputCls}>
-            {intakes.map((i) => (
+            {/* Legacy intakes hold imported records: no test papers */}
+            {intakes.filter((i) => !i.legacy).map((i) => (
               <option key={i.id} value={i.id}>
                 {i.name}
               </option>
@@ -166,13 +183,7 @@ function NewPaperDialog({ intakes: all, onClose, onCreated }: { intakes: Intake[
           </select>
           <FieldError msg={err('intake')} />
         </div>
-        <div>
-          <label className={labelCls}>
-            Name <Req />
-          </label>
-          <input value={p.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. JSS 1 Common Entrance" className={inputCls} />
-          <FieldError msg={err('name')} />
-        </div>
+        <PaperLabelField label={p.label ?? ''} level={p.level} intake={intake} onChange={(label) => set({ label })} error={serverErrors.label} />
         <div>
           <label className={labelCls}>
             Tier <Req />
@@ -239,15 +250,12 @@ function NewPaperDialog({ intakes: all, onClose, onCreated }: { intakes: Intake[
 
       <div className="grid grid-cols-4 gap-3">
         <div className="col-span-2">
-          <label className={labelCls}>
-            Date <Req />
-          </label>
-          <input type="date" value={p.testDate} onChange={(e) => set({ testDate: e.target.value })} className={inputCls} />
-          <FieldError msg={err('date')} />
+          <PaperDateField value={p.testDate} intake={intake} onChange={(testDate) => set({ testDate })} showError={tried} serverError={serverErrors.testDate} />
         </div>
         <div>
           <label className={labelCls}>Start</label>
           <input type="time" value={p.startTime} onChange={(e) => set({ startTime: e.target.value })} className={inputCls} />
+          <FieldError msg={err('time')} />
         </div>
         <div>
           <label className={labelCls}>Minutes</label>

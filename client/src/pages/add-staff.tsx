@@ -8,24 +8,59 @@
 // - System Access & Invitation settings
 // ============================================================================
 
+import { useSchoolTiers } from '@/hooks/use-schools'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { PageHeader, Sidebar } from '@/components/layout'
-import { useRolesForSection, useCreateStaff } from '@/hooks/use-staff'
-import { type SchoolSection, type StaffRole, type CreateStaffRequest } from '@/types/staff'
+import { PageHeader, UnifiedSidebar } from '@/components/layout'
+import { useRoleOptions, useCreateStaff } from '@/hooks/use-staff'
+import { type SchoolSection, type StaffRole, type CreateStaffRequest, type AccessRoleCode, type JobOption } from '@/types/staff'
 import { CodeSetSelect } from '@/components/code-sets/CodeSetField'
 import { PhoneInput } from '@/components/forms/PhoneInput'
 import { phoneFieldError } from '@/lib/validations/phone'
 
 import { PageFooter } from '@/components/layout/PageFooter'
+const JOB_GROUPS = [
+  { category: 'ADMINISTRATIVE', label: 'Administration' },
+  { category: 'LEADERSHIP', label: 'Academic leadership' },
+  { category: 'TEACHING', label: 'Class & subject teaching' },
+  { category: 'EARLY_YEARS', label: 'Early years' },
+  { category: 'PRIMARY', label: 'Primary' },
+  { category: 'JUNIOR_SECONDARY', label: 'Junior secondary' },
+  { category: 'SENIOR_SECONDARY', label: 'Senior secondary subjects' },
+  { category: 'SUPPORT', label: 'Support staff' },
+]
+
+const ACCESS_ICON: Record<AccessRoleCode, string> = {
+  SCHOOL_ADMIN: 'admin_panel_settings',
+  PRINCIPAL: 'account_balance',
+  HEAD_TEACHER: 'supervisor_account',
+  REGISTRAR: 'how_to_reg',
+  TEACHER: 'school',
+  STAFF: 'badge',
+}
+
 export default function AddStaffPage() {
   const navigate = useNavigate()
-  const [selectedSection, setSelectedSection] = useState<SchoolSection>('EARLY_YEARS')
+  // Staff are posted to a tier this school offers
+  const schoolTiers = useSchoolTiers()
+  const sectionChoices = schoolTiers.pick(['EARLY_YEARS', 'PRIMARY', 'JUNIOR_SECONDARY', 'SENIOR_SECONDARY'] as SchoolSection[])
+  const [chosenSection, setSelectedSection] = useState<SchoolSection | null>(null)
+  const selectedSection: SchoolSection =
+    chosenSection && sectionChoices.includes(chosenSection) ? chosenSection : sectionChoices[0] ?? 'EARLY_YEARS'
   const [sendCredentials, setSendCredentials] = useState(true)
   const [issueBiometricId, setIssueBiometricId] = useState(true)
 
-  // Fetch roles based on selected section
-  const { data: availableRoles, isLoading: loadingRoles } = useRolesForSection(selectedSection)
+  // Job titles for the section, and what the login can do
+  const roleOptions = useRoleOptions(selectedSection)
+  const loadingRoles = roleOptions.isLoading
+  const [job, setJob] = useState<StaffRole | ''>('')
+  const [access, setAccess] = useState<AccessRoleCode | null>(null)
+  const jobs = roleOptions.data?.jobs ?? []
+  // Tier job groups (e.g. "Early years") only for tiers the school offers
+  const TIER_GROUPS = ['EARLY_YEARS', 'PRIMARY', 'JUNIOR_SECONDARY', 'SENIOR_SECONDARY']
+  const groups = JOB_GROUPS.filter((g) => !TIER_GROUPS.includes(g.category) || schoolTiers.offers(g.category)).map((g) => ({ ...g, jobs: jobs.filter((j) => j.category === g.category) })).filter((g) => g.jobs.length > 0)
+  const suggested = jobs.find((j) => j.code === job)?.suggestedAccess ?? null
+  const chosenAccess = access ?? suggested
 
   // Create staff mutation
   const { mutate: createStaff, isPending: isCreating } = useCreateStaff()
@@ -66,6 +101,11 @@ export default function AddStaffPage() {
       return
     }
 
+    if (!chosenAccess) {
+      alert('Choose what this staff member can do in the app.')
+      return
+    }
+
     // Build the CreateStaffRequest object
     const staffData: CreateStaffRequest = {
       // Basic Information
@@ -86,6 +126,7 @@ export default function AddStaffPage() {
       // Role & Assignment
       schoolSection: selectedSection,
       primaryRole: formData.get('primary-role') as StaffRole,
+      accessRole: chosenAccess ?? undefined,
       department: (formData.get('department') as string) || undefined,
 
       // Professional Credentials
@@ -111,7 +152,7 @@ export default function AddStaffPage() {
 
   return (
     <div className="min-h-screen bg-[var(--md-sys-color-surface,#faf8ff)]">
-      <Sidebar />
+      <UnifiedSidebar />
 
       {/* Main Content */}
       <div className="pl-72">
@@ -387,7 +428,7 @@ export default function AddStaffPage() {
                             { value: 'PRIMARY' as SchoolSection, icon: 'auto_stories', label: 'Primary (Basic 1-6)' },
                             { value: 'JUNIOR_SECONDARY' as SchoolSection, icon: 'menu_book', label: 'Junior Sec. (JSS)' },
                             { value: 'SENIOR_SECONDARY' as SchoolSection, icon: 'school', label: 'Senior Sec. (SSS)' },
-                          ].map((section) => (
+                          ].filter((section) => sectionChoices.includes(section.value)).map((section) => (
                             <label
                               key={section.value}
                               className={`relative flex flex-col items-center justify-center p-2 rounded-lg cursor-pointer hover:bg-[var(--md-sys-color-surface-container,#eaedff)] transition-all shadow-sm ${
@@ -402,7 +443,11 @@ export default function AddStaffPage() {
                                 type="radio"
                                 value={section.value}
                                 checked={selectedSection === section.value}
-                                onChange={(e) => setSelectedSection(e.target.value as SchoolSection)}
+                                onChange={(e) => {
+                                  setSelectedSection(e.target.value as SchoolSection)
+                                  setJob('')
+                                  setAccess(null)
+                                }}
                               />
                               <span className="material-symbols-outlined text-[20px] mb-1">{section.icon}</span>
                               <span className="text-xs font-semibold text-center">{section.label}</span>
@@ -420,23 +465,75 @@ export default function AddStaffPage() {
                           id="primary-role"
                           name="primary-role"
                           required
-                          defaultValue=""
-                          disabled={loadingRoles}
+                          value={job}
+                          onChange={(e) => {
+                            setJob(e.target.value as StaffRole)
+                            setAccess(null)
+                          }}
+                          disabled={loadingRoles || !!roleOptions.error}
                         >
                           <option value="" disabled>
-                            {loadingRoles ? 'Loading roles...' : 'Select staff role for selected section'}
+                            {loadingRoles ? 'Loading job titles...' : roleOptions.error ? 'Job titles could not be loaded' : 'Select a job title'}
                           </option>
-                          {availableRoles?.map((role) => (
-                            <option key={role} value={role}>
-                              {role}
-                            </option>
+                          {groups.map((g) => (
+                            <optgroup key={g.category} label={g.label}>
+                              {g.jobs.map((j: JobOption) => (
+                                <option key={j.code} value={j.code}>
+                                  {j.label}
+                                </option>
+                              ))}
+                            </optgroup>
                           ))}
                         </select>
-                        {availableRoles && availableRoles.length === 0 && (
-                          <p className="text-xs text-amber-600">
-                            No roles available for selected section
+                        {roleOptions.error && (
+                          <p className="text-xs text-red-600 flex items-center gap-2">
+                            The job titles could not be loaded.
+                            <button type="button" className="font-semibold underline" onClick={() => roleOptions.refetch()}>
+                              Try again
+                            </button>
                           </p>
                         )}
+                        {roleOptions.data && jobs.length === 0 && <p className="text-xs text-amber-600">No job titles for this section</p>}
+                      </div>
+
+                      {/* App access: what the login can do. Suggested from the job title, never School Admin by default. */}
+                      <div className="md:col-span-2 space-y-2 order-last">
+                        <label className="text-xs font-semibold text-[var(--md-sys-color-on-surface,#131b2e)] flex items-center justify-between">
+                          <span>
+                            App access <span className="text-[var(--md-sys-color-error,#ba1a1a)]">*</span>
+                          </span>
+                          <span className="text-xs text-[var(--md-sys-color-on-surface-variant,#434655)] font-normal">
+                            {job ? 'Suggested from the job title. Change it if needed.' : 'Pick a job title first'}
+                          </span>
+                        </label>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                          {(roleOptions.data?.access ?? []).map((a) => {
+                            const on = chosenAccess === a.code
+                            const off = !job || !a.allowed
+                            return (
+                              <button
+                                key={a.code}
+                                type="button"
+                                disabled={off}
+                                onClick={() => setAccess(a.code)}
+                                title={!a.allowed ? 'Only the School Admin can give this access' : undefined}
+                                className={`relative text-left p-3 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+                                  on
+                                    ? 'bg-white ring-2 ring-[var(--md-sys-color-primary,#004ac6)] shadow-md'
+                                    : 'bg-[var(--md-sys-color-surface-container-low,#f2f3ff)] ring-1 ring-transparent hover:ring-slate-300'
+                                }`}
+                              >
+                                <span className="flex items-center gap-2 text-sm font-semibold text-[var(--md-sys-color-on-surface,#131b2e)]">
+                                  <span className={`material-symbols-outlined text-[18px] ${on ? 'text-[var(--md-sys-color-primary,#004ac6)]' : ''}`}>{on ? 'check_circle' : ACCESS_ICON[a.code]}</span>
+                                  {a.label}
+                                  {suggested === a.code && <span className="ml-auto text-[10px] font-bold uppercase text-[var(--md-sys-color-primary,#004ac6)]">Suggested</span>}
+                                </span>
+                                <span className="block text-xs text-[var(--md-sys-color-on-surface-variant,#434655)] mt-1">{a.description}</span>
+                                {!a.allowed && <span className="block text-[11px] text-amber-700 mt-1">Only the School Admin can give this</span>}
+                              </button>
+                            )
+                          })}
+                        </div>
                       </div>
 
                       <div className="space-y-1.5">

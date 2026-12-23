@@ -16,4 +16,9 @@ public class CalendarSummaryResponse {
     private long upcomingCount;
     private long archivedCount;
     private long totalSessions;
+    /**
+     * A session that has begun but is still Upcoming: shown as a warning (it starts automatically
+     * the next night unless another session is still current). null when there is none.
+     */
+    private com.school.attendance.academiccalendar.service.CalendarScope.StartDue startDue;
 }

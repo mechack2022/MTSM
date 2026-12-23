@@ -68,17 +68,8 @@ export function KeycloakProvider({ children }: KeycloakProviderProps) {
 
         if (authenticated && keycloak.token && keycloak.tokenParsed) {
           const tokenParsed = keycloak.tokenParsed
-          const roles = tokenParsed.realm_access?.roles || []
 
-          let role = 'USER'
-          if (roles.includes('platform_admin')) role = 'PLATFORM_ADMIN'
-          else if (roles.includes('tenant_admin')) role = 'TENANT_ADMIN'
-          else if (roles.includes('school_admin')) role = 'SCHOOL_ADMIN'
-          else if (roles.includes('principal')) role = 'PRINCIPAL'
-          else if (roles.includes('head_teacher')) role = 'HEAD_TEACHER'
-          else if (roles.includes('class_teacher')) role = 'CLASS_TEACHER'
-          else if (roles.includes('subject_teacher')) role = 'SUBJECT_TEACHER'
-          else if (roles.includes('teacher')) role = 'TEACHER'
+          const role = getRoleName(tokenParsed)
 
           const user = {
             id: tokenParsed.sub || '',
@@ -186,7 +177,7 @@ function getRoleName(tokenParsed: any): string {
   const realmAccess = tokenParsed.realm_access
   if (!realmAccess || !realmAccess.roles) return 'USER'
 
-  const roles = realmAccess.roles as string[]
+  const roles = (realmAccess.roles as string[]).map((r) => r.toLowerCase())
 
   if (roles.includes('platform_admin')) return 'PLATFORM_ADMIN'
   if (roles.includes('tenant_admin')) return 'TENANT_ADMIN'
@@ -196,8 +187,10 @@ function getRoleName(tokenParsed: any): string {
   if (roles.includes('class_teacher')) return 'CLASS_TEACHER'
   if (roles.includes('subject_teacher')) return 'SUBJECT_TEACHER'
   if (roles.includes('teacher')) return 'TEACHER'
+  if (roles.includes('registrar')) return 'REGISTRAR'
+  if (roles.includes('staff')) return 'STAFF'
   if (roles.includes('student')) return 'STUDENT'
-  if (roles.includes('guardian')) return 'GUARDIAN'
+  if (roles.includes('guardian') || roles.includes('parent')) return 'GUARDIAN'
 
   return 'USER'
 }

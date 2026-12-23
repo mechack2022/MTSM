@@ -15,7 +15,7 @@ import { useState, useMemo } from 'react'
 import { CodeSetSelect } from '@/components/code-sets/CodeSetField'
 import { useCodeSetOptions } from '@/hooks/use-application-code-sets'
 import { useNavigate } from 'react-router-dom'
-import { PageHeader, Sidebar } from '@/components/layout'
+import { PageHeader, UnifiedSidebar } from '@/components/layout'
 import { useStaff } from '@/hooks/use-staff'
 import type { Staff } from '@/types'
 import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
@@ -215,7 +215,7 @@ export default function SchoolAdminStaffDirectoryPage() {
   const pager = usePagination(filteredStaff, { pageSize: 10, resetOn: [selectedScope, selectedStatus, departmentFilter] })
   return (
     <div className="min-h-screen bg-[var(--md-sys-color-surface-container-lowest,#f8f9fa)]">
-      <Sidebar />
+      <UnifiedSidebar />
 
       {/* Main Content */}
       <div className="pl-72">

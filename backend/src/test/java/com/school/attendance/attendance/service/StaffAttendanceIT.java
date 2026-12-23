@@ -42,7 +42,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DataJpaTest
 @ActiveProfiles("test")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({StaffAttendanceService.class, SchoolDays.class, AttendanceEvents.class,
+@Import({com.school.attendance.academiccalendar.service.CalendarScope.class, StaffAttendanceService.class, SchoolDays.class, AttendanceEvents.class,
         com.school.attendance.audit.service.AuditLogService.class, com.school.attendance.audit.mapper.AuditLogMapper.class})
 class StaffAttendanceIT {
 

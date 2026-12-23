@@ -100,10 +100,14 @@ export function SessionDetailsDrawer(props: {
   initialTab?: 'terms' | 'holidays'
   onClose: () => void
   onEdit: () => void
+  /** Why the viewer can't change this session (e.g. a school viewing the tenant calendar) */
+  lockedReason?: string
 }) {
   const { session: s, onClose } = props
   const [tab, setTab] = useState<'terms' | 'holidays'>(props.initialTab ?? 'terms')
-  const readOnly = s.status === 'ARCHIVED'
+  // A past (historical) session stays editable so migration mistakes can be fixed
+  const archived = s.status === 'ARCHIVED' && !s.historical
+  const readOnly = archived || !!props.lockedReason
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -170,7 +174,7 @@ export function SessionDetailsDrawer(props: {
         <div className="flex-1 overflow-y-auto px-6 py-5">
           {readOnly && (
             <p className="mb-4 p-3 rounded-lg bg-slate-100 text-xs text-slate-700 flex items-center gap-2">
-              <Icon name="lock" className="text-[18px]" /> Archived sessions are read-only.
+              <Icon name="lock" className="text-[18px]" /> {archived ? 'Archived sessions are read-only.' : props.lockedReason}
             </p>
           )}
           {tab === 'terms' ? <TermsTab session={s} /> : <HolidaysTab session={s} readOnly={readOnly} />}

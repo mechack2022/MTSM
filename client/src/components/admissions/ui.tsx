@@ -8,7 +8,7 @@
 
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Sidebar } from '@/components/layout/Sidebar'
+import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
 import { Icon, btn, Dialog } from '@/components/config-inheritance/ConfigInheritance'
@@ -48,7 +48,7 @@ export function AdmissionsShell(props: {
 }) {
   return (
     <div className="min-h-screen bg-slate-50">
-      <Sidebar />
+      <UnifiedSidebar />
       <div className="pl-72 pt-16">
         <PageHeader />
         <main className="px-8 py-6">

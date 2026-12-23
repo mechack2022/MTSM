@@ -8,7 +8,8 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth, useCurrentContext } from '@/store'
 import { useLogout } from '@/hooks/use-auth'
-import { SIDEBAR_MENU, TEACHER_CLASS_MENU, type MenuItem, type IconName, type AccessScope } from '@/config/sidebar-menu'
+import { SIDEBAR_MENU, TEACHER_CLASS_MENU, type MenuItem, type IconName } from '@/config/sidebar-menu'
+import { accessScopeOf, canOpen } from '@/config/route-access'
 import { useTeacherHome } from '@/hooks/use-teacher'
 import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
@@ -140,30 +141,12 @@ export function UnifiedSidebar() {
   const { selectedSchool } = useCurrentContext()
   const { mutate: logout } = useLogout()
 
-  // Derive accessScope from roleName if not set
-  const getUserAccessScope = (): AccessScope | undefined => {
-    // If accessScope is explicitly set, use it
-    if (user?.accessScope) return user.accessScope
-
-    // Otherwise, derive from roleName
-    if (!user?.roleName) return undefined
-
-    const roleToScopeMap: Record<string, AccessScope> = {
-      'SCHOOL_ADMIN': 'ASSIGNED_SCHOOLS',
-      'TENANT_ADMIN': 'TENANT',
-      'PLATFORM_ADMIN': 'SYSTEM',
-      'TEACHER': 'TEACHING',
-      'CLASS_TEACHER': 'TEACHING',
-      'SUBJECT_TEACHER': 'TEACHING',
-      'STAFF': 'OWN',
-    }
-
-    return roleToScopeMap[user.roleName]
-  }
-
-  const effectiveAccessScope = getUserAccessScope()
+  // The same role → scope mapping the route guard uses (config/route-access.ts)
+  const effectiveAccessScope = accessScopeOf(user)
   const isTeacher = effectiveAccessScope === 'TEACHING'
-  const teacherHome = useTeacherHome(isTeacher)
+  const isFamily = effectiveAccessScope === 'FAMILY'
+  const isLeader = effectiveAccessScope === 'LEADERSHIP'
+  const teacherHome = useTeacherHome(isTeacher || isLeader)
 
   // A teacher's "My Class": each class arm they lead (learners, register)
   const myClassChildren = (): MenuItem[] => {
@@ -178,30 +161,18 @@ export function UnifiedSidebar() {
   // Track which collapsible sections are open
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({})
 
-  // Helper function to check if user has access to a menu item
+  // A menu item shows only if the user may open its page: the same rules the
+  // route guard uses (config/route-access.ts), so the menu never offers a page
+  // that would answer "no access". A heading shows only if a child does.
   const hasAccess = (item: MenuItem): boolean => {
-    // Platform admin has access to everything
-    if (user?.isPlatformAdmin) return true
-
-    // Check role-based access
     if (item.roles && item.roles.length > 0) {
-      if (!user?.roleName || !item.roles.includes(user.roleName)) {
-        return false
-      }
+      if (!user?.roleName || !item.roles.includes(user.roleName)) return false
     }
-
-    // Check access scope (use effective access scope)
     if (item.accessScopes && item.accessScopes.length > 0) {
-      if (!effectiveAccessScope || !item.accessScopes.includes(effectiveAccessScope)) {
-        return false
-      }
+      if (!effectiveAccessScope || !item.accessScopes.includes(effectiveAccessScope)) return false
     }
-
-    // Check platform admin requirement
-    if (item.requirePlatformAdmin && !user?.isPlatformAdmin) {
-      return false
-    }
-
+    if (item.requirePlatformAdmin && !user?.isPlatformAdmin) return false
+    if (item.path && !canOpen(item.path, effectiveAccessScope)) return false
     return true
   }
 
@@ -255,6 +226,7 @@ export function UnifiedSidebar() {
   // Check if a path is active
   const isActive = (path?: string) => {
     if (!path) return false
+    if (path === '/family') return location.pathname === path // the family dashboard; its pages live under it
     return location.pathname === path || location.pathname.startsWith(path + '/')
   }
 
@@ -268,6 +240,7 @@ export function UnifiedSidebar() {
 
   // Determine if we're in tenant admin or school admin mode
   const isTenantAdmin = effectiveAccessScope === 'TENANT'
+  const isPlatform = effectiveAccessScope === 'SYSTEM'
 
   return (
     <aside className="fixed left-0 top-0 h-full w-72 bg-white shadow-sm z-50 flex flex-col justify-between">
@@ -283,20 +256,24 @@ export function UnifiedSidebar() {
           </div>
           <div className="flex flex-col overflow-hidden">
             <span className="text-base font-bold text-gray-900 leading-tight truncate">
-              {isTenantAdmin
+              {isPlatform
+                ? 'MTSMS'
+                : isTenantAdmin
                 ? (tenant?.name?.split(' ')[0] || 'Tenant')
                 : (selectedSchool?.name?.split(' ')[0] || 'School')}
             </span>
             <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider truncate">
-              {isTenantAdmin
+              {isPlatform
+                ? 'Platform Admin'
+                : isTenantAdmin
                 ? `Tenant Admin · ${tenant?.code || 'N/A'}`
-                : `${isTeacher ? 'Teacher' : 'School Admin'} · ${selectedSchool?.code || 'CAMPUS'}`}
+                : `${isTeacher ? 'Teacher' : isLeader ? (user?.roleName?.toUpperCase() === 'PRINCIPAL' ? 'Principal' : 'Head Teacher') : effectiveAccessScope === 'REGISTRY' ? 'Registrar' : isFamily ? 'Parent / Guardian' : effectiveAccessScope === 'OWN' ? 'Staff' : 'School Admin'} · ${selectedSchool?.code || 'CAMPUS'}`}
             </span>
           </div>
         </div>
 
         {/* Platform Info (for school admin) */}
-        {!isTenantAdmin && (
+        {!isTenantAdmin && !isFamily && (
           <>
             <div className="px-4 py-2">
               <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider px-3 mb-2">
@@ -319,8 +296,31 @@ export function UnifiedSidebar() {
         <nav className="flex-1 px-4 py-2 space-y-1 overflow-y-auto">
           {filteredMenu.map((item) => (
             <div key={item.id}>
-              {/* Collapsible Section Header */}
-              {item.collapsible ? (
+              {/* Always-open labelled group */}
+              {item.heading ? (
+                <div className="pt-3 first:pt-0">
+                  {!(item.children?.length === 1 && item.children[0].label === item.label) && (
+                    <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-gray-400">{item.label}</p>
+                  )}
+                  <div className="space-y-0.5">
+                    {item.children?.map((child) => (
+                      <button
+                        key={child.id}
+                        onClick={() => child.path && navigate(child.path)}
+                        className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all font-medium text-sm text-left ${
+                          isActive(child.path) ? 'bg-blue-50 text-blue-700' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+                        }`}
+                      >
+                        {child.symbol ? <span className="material-symbols-outlined text-[19px]">{child.symbol}</span> : renderIcon(child.icon, 'sm')}
+                        <span>{child.label}</span>
+                        {child.badge && (
+                          <span className="ml-auto px-2 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-bold">{child.badge}</span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : item.collapsible ? (
                 <>
                   <button
                     onClick={() => toggleSection(item.id)}
@@ -372,7 +372,7 @@ export function UnifiedSidebar() {
                       : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
                   }`}
                 >
-                  {renderIcon(item.icon)}
+                  {item.symbol ? <span className="material-symbols-outlined text-[20px]">{item.symbol}</span> : renderIcon(item.icon)}
                   <span>{item.label}</span>
                   {item.badge && (
                     <span className="ml-auto px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-xs font-bold">

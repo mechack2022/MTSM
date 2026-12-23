@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useCurrentSchool } from '@/hooks/use-schools'
-import { Sidebar } from '@/components/layout/Sidebar'
+import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
 import { useSessionOptions } from '@/hooks/use-academic-calendar'
 
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -131,7 +131,7 @@ export default function AcademicRecordsGradesPage() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <Sidebar />
+      <UnifiedSidebar />
 
       <div className="pl-72">
         {/* Header */}

@@ -96,12 +96,27 @@ export type IntakeStatus = 'DRAFT' | 'OPEN' | 'CLOSED'
 
 export interface Intake {
   id: string
+  /** Built by the server from session + joining term (+ label), e.g. "2027/2028 First Term Intake – Second batch" */
   name: string
+  /** Optional words that tell two intakes of the same term apart */
+  label: string | null
+  /** The session's name, e.g. "2027/2028" */
   session: string
+  /** The calendar session applicants join; null on an intake made before intakes were linked */
+  sessionId: string | null
+  sessionStatus: 'UPCOMING' | 'CURRENT' | 'ARCHIVED' | null
+  /** The term applicants start in */
+  termId: string | null
+  termName: string | null
+  termStart: string | null
+  termEnd: string | null
   sections: SchoolSection[]
-  opensOn: string
-  closesOn: string
+  /** Null on a legacy intake */
+  opensOn: string | null
+  closesOn: string | null
   status: IntakeStatus
+  /** Records from before the system: closed, no dates, seats or tests */
+  legacy: boolean
   /** Seats per class, e.g. { "JSS 1": 120 }. A class left out has no limit. */
   seats: Record<string, number>
   /** Offer a freed seat (declined, lapsed, withdrawn) to the top of the waiting list automatically. */
@@ -122,6 +137,21 @@ export interface ClassSeats {
   free: number | null
   /** Passed (or exempt) applicants at the offer stage without an offer yet */
   waiting: number
+}
+
+/** What the intake form sends. */
+export interface IntakeInput {
+  /** Optional; the name itself is built from the session and term */
+  label: string | null
+  sessionId: string
+  termId: string | null
+  sections: SchoolSection[]
+  opensOn: string | null
+  closesOn: string | null
+  status: IntakeStatus
+  seats: Record<string, number>
+  autoOffer: boolean
+  legacy: boolean
 }
 
 export interface IntakeSeats {
@@ -231,7 +261,10 @@ export type PaperVenue = 'SCHOOL' | 'REMOTE'
 export interface TestPaper {
   id: string
   intakeId: string
+  /** Built by the server from class + intake (+ label): "JSS 1 Entrance Test – 2026/2027 First Term" */
   name: string
+  /** Optional words that tell two papers of one class and intake apart, e.g. "Resit" */
+  label: string | null
   section: SchoolSection
   level: string
   mode: PaperMode
@@ -257,8 +290,63 @@ export interface TestPaper {
 
 export type SavePaperInput = Omit<
   TestPaper,
-  'id' | 'status' | 'invigilatorPin' | 'maxMarks' | 'candidates' | 'problems' | 'resultsPublishedAt' | 'resultsPublishedBy'
+  'id' | 'name' | 'status' | 'invigilatorPin' | 'maxMarks' | 'candidates' | 'problems' | 'resultsPublishedAt' | 'resultsPublishedBy'
 >
+
+/** Same as the server (EntranceTestService.paperName). */
+export function paperName(level: string, intake: Intake | undefined, label: string | null | undefined) {
+  if (!level || !intake) return ''
+  const base = `${level} Entrance Test – ${intake.termName ? `${intake.session} ${intake.termName}` : intake.name}`
+  const l = (label ?? '').trim().replace(/\s+/g, ' ')
+  return l ? `${base} – ${l}` : base
+}
+
+/** Problems with a paper's label (the server checks the same). */
+export function paperLabelError(label: string, level: string, intake: Intake | undefined) {
+  const l = label.trim().toLowerCase()
+  if (!l) return undefined
+  if (l.length > 60) return 'Keep the label under 60 characters'
+  if (/\d{4}\s*\/\s*\d{4}/.test(l)) return "Leave the session out of the label: it's added from the intake."
+  if (level && l.replace(/ /g, '').includes(level.toLowerCase().replace(/ /g, ''))) return "Leave the class out of the label: it's added from the class you pick."
+  if (intake?.termName && l.includes(intake.termName.toLowerCase())) return "Leave the term out of the label: it's added from the intake."
+  return undefined
+}
+
+const isoToday = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/**
+ * When a test can be held: from today and from when the intake opens, to the end of the term
+ * applicants join (the server checks the same). Warnings don't block.
+ */
+export function paperDateRules(intake: Intake | undefined, holidays: { name: string; startDate: string; endDate: string }[] = []) {
+  const today = isoToday()
+  const min = intake?.opensOn && intake.opensOn > today ? intake.opensOn : today
+  const max = intake?.termEnd ?? undefined
+  return {
+    min,
+    max,
+    error(date: string) {
+      if (!date) return 'Enter the test date'
+      if (date < today) return "The test date can't be in the past."
+      if (intake?.opensOn && date < intake.opensOn) return `The test can't be before ${intake.name} opens on ${fmtDate(intake.opensOn)}: no applicant can be registered before then.`
+      if (intake?.termEnd && date > intake.termEnd) return `The test must be by the end of ${intake.termName} (${fmtDate(intake.termEnd)}), the term these applicants join.`
+      return undefined
+    },
+    warnings(date: string) {
+      if (!date) return [] as string[]
+      const out: string[] = []
+      if (intake?.closesOn && date > intake.closesOn) out.push(`After applications close (${fmtDate(intake.closesOn)}): only applicants already registered can sit it.`)
+      const day = new Date(`${date}T00:00:00`).getDay()
+      if (day === 0 || day === 6) out.push(`${day === 0 ? 'Sunday' : 'Saturday'}: check the school is open.`)
+      const h = holidays.find((x) => date >= x.startDate && date <= x.endDate)
+      if (h) out.push(`${h.name} is a holiday in your calendar.`)
+      return out
+    },
+  }
+}
 
 /** Maximum marks of one subject, using the bank for fixed CBT questions. */
 export function sectionMax(paper: Pick<TestPaper, 'mode'>, s: TestSection, questions: Question[]) {

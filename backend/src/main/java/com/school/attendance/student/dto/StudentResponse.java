@@ -46,6 +46,9 @@ public class StudentResponse {
     private String religion;
     private String nationality;
     private String admissionType;
+    private String joiningRoute;
+    private String joiningRouteLabel;
+    private String joiningNote;
 
     private GuardianSummary guardian;
     private String emergencyContactPhone;
@@ -87,5 +90,7 @@ public class StudentResponse {
         private Boolean emailVerified;
         /** true when this enrollment created the guardian's account (verification email sent). */
         private Boolean accountCreated;
+        /** The guardian has signed in, so only they can change their name, phone and email. */
+        private Boolean managesOwnDetails;
     }
 }

@@ -31,6 +31,22 @@ public interface CodeValueRepository extends JpaRepository<CodeValue, UUID> {
            "FROM CodeValue v WHERE v.tenantId = :tenantId GROUP BY v.codeSetId")
     List<Object[]> countByCodeSetForTenant(@Param("tenantId") UUID tenantId);
 
+    // ---- by set only: used once the set itself has been checked against the caller ----
+
+    List<CodeValue> findByCodeSetIdOrderBySortOrderAscLabelAsc(UUID codeSetId);
+
+    List<CodeValue> findByCodeSetIdInOrderBySortOrderAscLabelAsc(Collection<UUID> codeSetIds);
+
+    Optional<CodeValue> findByIdAndCodeSetId(UUID id, UUID codeSetId);
+
+    @Query("SELECT v.codeSetId, COUNT(v), SUM(CASE WHEN v.active = true THEN 1 ELSE 0 END) " +
+           "FROM CodeValue v WHERE v.tenantId IS NULL GROUP BY v.codeSetId")
+    List<Object[]> countByCodeSetForGeneral();
+
+    @Modifying
+    @Query("DELETE FROM CodeValue v WHERE v.codeSetId = :codeSetId")
+    void deleteAllBySet(@Param("codeSetId") UUID codeSetId);
+
     @Modifying
     @Query("DELETE FROM CodeValue v WHERE v.codeSetId = :codeSetId AND v.tenantId = :tenantId")
     void deleteAllByCodeSet(@Param("codeSetId") UUID codeSetId, @Param("tenantId") UUID tenantId);
@@ -44,4 +60,10 @@ public interface CodeValueRepository extends JpaRepository<CodeValue, UUID> {
             "v.sort_order, v.parent_code, v.scope, v.school_id, CAST(v.attributes AS text), v.description), ',' ORDER BY v.id)), '') " +
             "FROM code_values v WHERE v.tenant_id = :tenantId", nativeQuery = true)
     String contentHashForTenant(@Param("tenantId") UUID tenantId);
+
+    /** Same as {@link #contentHashForTenant}, for the general lists. */
+    @Query(value = "SELECT COALESCE(md5(string_agg(concat_ws('|', v.id, v.code_set_id, v.code, v.label, v.active, " +
+            "v.sort_order, v.parent_code, v.scope, v.school_id, CAST(v.attributes AS text), v.description), ',' ORDER BY v.id)), '') " +
+            "FROM code_values v WHERE v.tenant_id IS NULL", nativeQuery = true)
+    String contentHashForGeneral();
 }

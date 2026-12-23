@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Sidebar } from '@/components/layout/Sidebar'
+import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
 import { useCurrentSchool } from '@/hooks/use-schools'
 
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -123,7 +123,7 @@ export default function DocumentsIdsPage() {
   if (isLoading) {
     return (
       <div className="flex h-screen">
-        <Sidebar />
+        <UnifiedSidebar />
         <div className="flex-1 ml-72 flex items-center justify-center">
           <div className="text-center">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
@@ -136,7 +136,7 @@ export default function DocumentsIdsPage() {
 
   return (
     <div className="flex h-screen bg-gray-50">
-      <Sidebar />
+      <UnifiedSidebar />
 
       <main className="flex-1 ml-72 overflow-y-auto">
         {/* Header */}

@@ -32,6 +32,9 @@ public interface StudentGuardianRepository extends JpaRepository<StudentGuardian
             """)
     long countActiveLearnerLinks(@Param("userId") UUID userId, @Param("schoolId") UUID schoolId);
 
+    @Query("SELECT g FROM StudentGuardian g WHERE g.guardianUserId = :userId AND g.unlinkedAt IS NULL ORDER BY g.linkedAt ASC")
+    List<StudentGuardian> findActiveLinksForGuardian(@Param("userId") UUID userId);
+
     @Query("SELECT g.studentId FROM StudentGuardian g WHERE g.guardianUserId = :userId AND g.unlinkedAt IS NULL")
     List<UUID> findActiveStudentIdsForGuardian(@Param("userId") UUID userId);
 }

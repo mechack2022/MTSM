@@ -7,6 +7,7 @@ import org.keycloak.admin.client.Keycloak;
 import org.keycloak.admin.client.resource.RealmResource;
 import org.keycloak.admin.client.resource.UserResource;
 import org.keycloak.representations.idm.CredentialRepresentation;
+import org.keycloak.representations.idm.RoleRepresentation;
 import org.keycloak.representations.idm.UserRepresentation;
 import org.springframework.stereotype.Service;
 
@@ -23,17 +24,19 @@ public class KeycloakUserService {
     private final Keycloak keycloak;
     private final KeycloakAdminConfig config;
 
-    public String createTenantAdmin(String tenantId, String fullName, String email, String tempPassword) {
+    /**
+     * The tenant admin's Keycloak user, without a tenant_id yet: the tenant's id is set once the
+     * tenant is saved (TenantService). Never store the tenant code there: every tenant screen
+     * reads tenant_id as the tenant's UUID.
+     */
+    public String createTenantAdmin(String fullName, String email, String tempPassword) {
         String[] names = fullName != null ? fullName.split(" ", 2) : new String[]{"", ""};
         String firstName = names.length > 0 && !names[0].isEmpty() ? names[0] : "Admin";
         String lastName = names.length > 1 ? names[1] : "";
 
         // Create user as DISABLED initially - will be enabled when tenant is activated
         String userId = createUser(email, firstName, lastName, tempPassword, "tenant_admin", false);
-        setUserAttributes(userId, Map.of("tenant_id", List.of(tenantId)));
-        // Password already set in createUser, no need to set it again
-
-        log.info("Created tenant admin: {} for tenant: {} (disabled until tenant activation)", email, tenantId);
+        log.info("Created tenant admin: {} (disabled until tenant activation)", email);
         return userId;
     }
 
@@ -127,6 +130,48 @@ public class KeycloakUserService {
         }
     }
 
+    /** Creates the realm role if missing, puts it on the user, and fails loudly if it cannot. */
+    public void assignRealmRoleStrict(String userId, String roleName) {
+        RealmResource realm = keycloak.realm(config.getRealm());
+        RoleRepresentation role;
+        try {
+            role = realm.roles().get(roleName).toRepresentation();
+        } catch (jakarta.ws.rs.NotFoundException missing) {
+            RoleRepresentation created = new RoleRepresentation();
+            created.setName(roleName);
+            realm.roles().create(created);
+            role = realm.roles().get(roleName).toRepresentation();
+            log.info("Created missing realm role {}", roleName);
+        }
+        realm.users().get(userId).roles().realmLevel().add(List.of(role));
+    }
+
+    /** Whether a login with this id exists in the realm. */
+    public boolean userExists(String userId) {
+        try {
+            keycloak.realm(config.getRealm()).users().get(userId).toRepresentation();
+            return true;
+        } catch (jakarta.ws.rs.NotFoundException e) {
+            return false;
+        }
+    }
+
+    /** The login's realm role names. */
+    public java.util.Set<String> realmRoleNames(String userId) {
+        return keycloak.realm(config.getRealm()).users().get(userId).roles().realmLevel().listAll().stream()
+                .map(RoleRepresentation::getName).collect(java.util.stream.Collectors.toSet());
+    }
+
+    /** Gives the login {@code roleName} and takes away every other role in {@code family}. Adds before it removes. */
+    public void replaceRealmRole(String userId, String roleName, java.util.Set<String> family) {
+        assignRealmRoleStrict(userId, roleName);
+        RealmResource realm = keycloak.realm(config.getRealm());
+        List<RoleRepresentation> drop = realm.users().get(userId).roles().realmLevel().listAll().stream()
+                .filter(r -> family.contains(r.getName()) && !r.getName().equals(roleName))
+                .toList();
+        if (!drop.isEmpty()) realm.users().get(userId).roles().realmLevel().remove(drop);
+    }
+
     public void removeRoleFromUser(String userId, String roleName) {
         RealmResource realmResource = keycloak.realm(config.getRealm());
         UserResource userResource = realmResource.users().get(userId);
@@ -153,6 +198,23 @@ public class KeycloakUserService {
 
         UserRepresentation user = userResource.toRepresentation();
         user.setAttributes(attributes);
+        userResource.update(user);
+    }
+
+    /** One attribute of a user, or null. */
+    public String getUserAttribute(String userId, String name) {
+        Map<String, List<String>> attrs = keycloak.realm(config.getRealm()).users().get(userId).toRepresentation().getAttributes();
+        List<String> values = attrs == null ? null : attrs.get(name);
+        return values == null || values.isEmpty() ? null : values.get(0);
+    }
+
+    /** Sets one attribute and keeps the others (setUserAttributes replaces them all). */
+    public void setUserAttribute(String userId, String name, String value) {
+        UserResource userResource = keycloak.realm(config.getRealm()).users().get(userId);
+        UserRepresentation user = userResource.toRepresentation();
+        Map<String, List<String>> attrs = user.getAttributes() == null ? new java.util.HashMap<>() : new java.util.HashMap<>(user.getAttributes());
+        attrs.put(name, List.of(value));
+        user.setAttributes(attrs);
         userResource.update(user);
     }
 
@@ -208,6 +270,16 @@ public class KeycloakUserService {
         }
         userResource.update(user);
         log.info("Updated Keycloak profile for user {} (email changed: {})", userId, emailChanged);
+    }
+
+    /**
+     * True once the person has signed in and replaced their temporary password: Keycloak
+     * keeps the UPDATE_PASSWORD action on a login until its first sign-in.
+     */
+    public boolean hasCompletedFirstSignIn(String userId) {
+        UserRepresentation user = keycloak.realm(config.getRealm()).users().get(userId).toRepresentation();
+        List<String> pending = user.getRequiredActions();
+        return Boolean.TRUE.equals(user.isEnabled()) && (pending == null || !pending.contains("UPDATE_PASSWORD"));
     }
 
     public boolean isUserEnabled(String userId) {

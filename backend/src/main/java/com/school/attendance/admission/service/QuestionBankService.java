@@ -38,6 +38,7 @@ public class QuestionBankService {
 
     private final AdmissionQuestionRepository repository;
     private final SchoolRepository schoolRepository;
+    private final com.school.attendance.school.service.SchoolTiers schoolTiers;
 
     @Transactional(readOnly = true)
     public List<AdmissionQuestion> listForTenant(UUID tenantId) {
@@ -46,7 +47,9 @@ public class QuestionBankService {
 
     @Transactional(readOnly = true)
     public List<AdmissionQuestion> listForSchool(UUID tenantId, UUID schoolId) {
-        return repository.findVisibleToSchool(tenantId, schoolId);
+        // The bank is shared by the tenant; a school sees the questions for the tiers it offers
+        List<com.school.attendance.user.entity.SchoolSection> offered = schoolTiers.offered(schoolId);
+        return repository.findVisibleToSchool(tenantId, schoolId).stream().filter(q -> offered.contains(q.getSection())).toList();
     }
 
     /** {@code schoolId} null means the tenant is writing the question. */
@@ -59,6 +62,7 @@ public class QuestionBankService {
         if (schoolId != null) {
             q.setAuthorSchoolId(schoolId);
             q.setAuthorSchoolName(schoolRepository.findById(schoolId).map(s -> s.getName()).orElse(null));
+            schoolTiers.require(schoolId, r.section());
         }
         apply(q, r);
         q.setStatus(statusOnSave(schoolId, r.draft()));
@@ -72,6 +76,7 @@ public class QuestionBankService {
         if (schoolId != null) {
             if (!schoolId.equals(q.getAuthorSchoolId())) throw new BusinessException("Only the tenant can edit questions your school did not write.");
             if (q.getStatus() == Status.APPROVED) throw new BusinessException("This question is approved. Ask the tenant to change it.");
+            schoolTiers.require(schoolId, r.section());
         }
         apply(q, r);
         q.setStatus(statusOnSave(schoolId, r.draft()));

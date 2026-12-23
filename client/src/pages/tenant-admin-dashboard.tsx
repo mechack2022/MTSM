@@ -3,12 +3,13 @@
 // ============================================================================
 // Proprietor/Tenant Admin dashboard with campus overview and quick actions
 
+import { SessionStartBanner } from '@/components/academic-calendar/SessionStartBanner'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/store'
 import { useTenantDashboard } from '@/hooks'
 import AddSchoolModal from '@/components/modals/AddSchoolModal'
-import { TenantAdminSidebar } from '@/components/layout/TenantAdminSidebar'
+import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
 import toast from 'react-hot-toast'
 import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
@@ -43,7 +44,7 @@ export default function TenantAdminDashboardPage() {
 
   return (
     <div className="min-h-screen bg-white">
-      <TenantAdminSidebar />
+      <UnifiedSidebar />
       <div className="pl-72">
         {/* Header */}
         <PageHeader />
@@ -51,6 +52,7 @@ export default function TenantAdminDashboardPage() {
         {/* Page Content */}
         <main className="relative pt-20 bg-white min-h-screen px-8 py-6 w-full">
           <div className="flex flex-col w-full">
+            <SessionStartBanner className="mb-6" />
             {/* Ambient Glow */}
             <div className="relative w-full">
               <div className="absolute -top-12 -left-12 w-96 h-96 bg-blue-500/5 rounded-full blur-3xl pointer-events-none"></div>

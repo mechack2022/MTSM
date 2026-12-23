@@ -68,6 +68,14 @@ public class User {
     @Column(name = "is_platform_admin", nullable = false)
     private Boolean isPlatformAdmin = false;
 
+    /**
+     * When this person first signed in to the app (set for guardians by the parent pages).
+     * From then on a guardian's name, phone and email are theirs: schools can no longer
+     * edit them, the guardian does it on their own account page.
+     */
+    @Column(name = "first_signed_in_at")
+    private LocalDateTime firstSignedInAt;
+
     // Audit fields
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

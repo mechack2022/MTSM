@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { CodeSetLabel } from '@/components/code-sets/CodeSetField'
-import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
 import { formatPersonName } from '@/lib/format-name'
+import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
 interface StaffData {
   fullName: string
   email: string
@@ -53,74 +53,7 @@ export default function StaffOnboardingSuccess() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Fixed Sidebar */}
-      <aside className="fixed left-0 top-0 h-full w-72 bg-white shadow-sm z-50 flex flex-col justify-between">
-        <div className="flex flex-col flex-1 min-h-0">
-          {/* School Header */}
-          <div className="p-6 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-sm flex-shrink-0">
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l9-5-9-5-9 5 9 5z" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
-              </svg>
-            </div>
-            <div className="flex flex-col overflow-hidden">
-              <span className="text-base font-bold text-gray-900 leading-tight truncate">Crown Jewel</span>
-              <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider truncate">High School · Lekki</span>
-            </div>
-          </div>
-
-          {/* Version Badge */}
-          <div className="px-6 py-2">
-            <div className="px-3 py-1.5 rounded-lg bg-gray-100 flex items-center justify-between">
-              <span className="text-[11px] font-bold text-teal-600 uppercase tracking-wider">EduManage NG</span>
-              <span className="text-xs text-gray-600">v4.2 Admin</span>
-            </div>
-          </div>
-
-          {/* Navigation */}
-          <nav className="flex-1 px-4 py-2 space-y-1 overflow-y-auto">
-            <button
-              onClick={() => navigate('/dashboard')}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition-all font-medium text-sm text-left"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 5a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 16a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1H5a1 1 0 01-1-1v-3zM14 16a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1h-4a1 1 0 01-1-1v-3z" />
-              </svg>
-              <span>Dashboard</span>
-            </button>
-            <button className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg bg-blue-600 text-white font-semibold text-sm shadow-sm transition-all">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2" />
-              </svg>
-              <span>Staff Directory & Records</span>
-            </button>
-            <button className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition-all font-medium text-sm text-left">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
-              </svg>
-              <span>Staff Onboarding & Recruitment</span>
-            </button>
-          </nav>
-        </div>
-
-        {/* Campus Info Footer */}
-        <div className="p-4">
-          <div className="p-3 rounded-xl bg-gray-50 flex flex-col gap-1">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-teal-500 flex-shrink-0 animate-pulse"></span>
-              <span className="text-xs font-bold text-gray-900 truncate">Campus: Lekki Branch</span>
-            </div>
-            <div className="pl-4">
-              <span className="text-xs text-gray-600"><CurrentSessionText format="{term} Active · {session}" /></span>
-            </div>
-            <div className="mt-1 pt-1 border-t border-gray-200 flex items-center justify-between">
-              <span className="text-[11px] font-bold text-gray-500 uppercase">Trust Registry</span>
-              <span className="text-[11px] font-bold text-blue-600">CJET-LK-01</span>
-            </div>
-          </div>
-        </div>
-      </aside>
+      <UnifiedSidebar />
 
       {/* Main Content with Blurred Background */}
       <div className="ml-72 flex-1 flex flex-col min-h-screen">

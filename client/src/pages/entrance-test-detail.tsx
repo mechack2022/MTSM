@@ -9,12 +9,14 @@
 // sittings and lists what still stops a draft from being scheduled.
 // ============================================================================
 
+import { PaperDateField, PaperLabelField } from '@/components/admissions/PaperFields'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { TablePager, usePagination } from '@/components/table/TablePager'
 import { useAuth } from '@/store'
 import {
+  useApplications,
   useCandidates,
   useEligible,
   useIntakes,
@@ -60,6 +62,7 @@ import {
   type Candidate,
   type PaperStatus,
   type Question,
+  type Intake,
   type SavePaperInput,
   type TestPaper,
   type TestSection,
@@ -71,7 +74,7 @@ type Tab = 'setup' | 'subjects' | 'candidates' | 'marking' | 'results'
 
 const toInput = (p: TestPaper): SavePaperInput => ({
   intakeId: p.intakeId,
-  name: p.name,
+  label: p.label ?? '',
   section: p.section,
   level: p.level,
   mode: p.mode,
@@ -99,6 +102,7 @@ export default function EntranceTestDetailPage() {
   const { data: paper, isLoading, error } = usePaper(id)
   const { data: candidates = [] } = useCandidates(id)
   const { data: intakes = [] } = useIntakes()
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const { data: questions = [] } = useQuestions()
   const setStatus = useSetPaperStatus(id ?? '')
   const publish = usePublishResults(id ?? '')
@@ -147,6 +151,17 @@ export default function EntranceTestDetailPage() {
 
   const draft = paper.status === 'DRAFT'
   const locked = !draft || !perms.canBuildPapers
+  // Why the settings can't be changed, and how to change them
+  const canUnlock = perms.canBuildPapers && paper.status === 'PUBLISHED' && candidates.length === 0
+  const lockReason = !perms.canBuildPapers
+    ? 'Only the School Admin can change a test paper.'
+    : paper.status === 'PUBLISHED'
+      ? candidates.length === 0
+        ? 'This paper is scheduled, so its settings are locked. Move it back to draft to edit it, then schedule it again.'
+        : `This paper is scheduled and ${candidates.length} candidate(s) have exam slips, so it can't change. To use other settings, create a new paper and move the candidates to it.`
+      : paper.status === 'DRAFT'
+        ? null
+        : 'The test has been written, so the paper can no longer change.'
   const final = paper.status === 'RESULTS_PUBLISHED'
   const unmarked = candidates.filter((c) => c.sitting.status !== 'ABSENT' && (c.sitting.status !== 'SUBMITTED' || c.sitting.score?.pending)).length
   const written = candidates.filter((c) => c.sitting.status === 'SUBMITTED').length
@@ -162,8 +177,19 @@ export default function EntranceTestDetailPage() {
 
   const saveChanges = () =>
     save.mutate(
-      { id: paper.id, input: { ...draftInput, name: draftInput.name.trim() } },
-      { onSuccess: () => toast.success('Paper saved'), onError: (e) => toast.error(errorText(e, 'Could not save the paper')) },
+      { id: paper.id, input: { ...draftInput, label: draftInput.label?.trim() || null } },
+      {
+        onSuccess: () => {
+          setFieldErrors({})
+          toast.success('Paper saved')
+        },
+        // Field problems go beside their fields
+        onError: (e) => {
+          const details = (e as { details?: Record<string, string> } | null)?.details
+          if (details) setFieldErrors(details)
+          else toast.error(errorText(e, 'Could not save the paper'))
+        },
+      },
     )
 
   const statusAction = () => {
@@ -295,7 +321,22 @@ export default function EntranceTestDetailPage() {
       />
 
       {tab === 'setup' && (
-        <SetupTab paper={paper} input={draftInput} onChange={(x) => setDraftInput({ ...draftInput, ...x })} locked={locked} dirty={dirty} />
+        <SetupTab
+          paper={paper}
+          input={draftInput}
+          intakes={intakes}
+          intake={intakes.find((i) => i.id === draftInput.intakeId)}
+          serverErrors={fieldErrors}
+          onChange={(x) => {
+            setFieldErrors({})
+            setDraftInput({ ...draftInput, ...x })
+          }}
+          locked={locked}
+          dirty={dirty}
+          lockReason={lockReason}
+          onUnlock={canUnlock ? () => changeStatus('DRAFT', 'Back to draft. You can edit the paper again.') : undefined}
+          unlocking={setStatus.isPending}
+        />
       )}
       {tab === 'subjects' && (
         <SubjectsTab paper={paper} input={draftInput} questions={questions} onChange={(sections) => setDraftInput({ ...draftInput, sections })} locked={locked} />
@@ -380,8 +421,22 @@ function SetupTab({
   onChange: set,
   locked,
   dirty,
+  intake,
+  intakes,
+  serverErrors,
+  lockReason,
+  onUnlock,
+  unlocking,
 }: {
+  lockReason: string | null
+  /** Back to draft, when allowed */
+  onUnlock?: () => void
+  unlocking: boolean
   paper: TestPaper
+  intake: Intake | undefined
+  /** Intakes the paper can move to (while a draft): open, not legacy, admitting the paper's tier */
+  intakes: Intake[]
+  serverErrors: Record<string, string>
   input: SavePaperInput
   onChange: (x: Partial<SavePaperInput>) => void
   locked: boolean
@@ -390,11 +445,37 @@ function SetupTab({
   return (
     <div className="grid lg:grid-cols-[1fr_320px] gap-6 items-start">
       <Card>
-        <CardHeader icon="tune" title="Paper settings" subtitle={locked ? 'Locked once the paper is scheduled.' : 'Use “Save changes” when you are done.'} />
+        <CardHeader icon="tune" title="Paper settings" subtitle={locked ? 'Locked' : 'Use “Save changes” when you are done.'} />
+        {locked && lockReason && (
+          <div className="mx-5 mt-4 rounded-lg bg-amber-50 px-4 py-3 flex flex-wrap items-center gap-3">
+            <Icon name="lock" className="text-[18px] text-amber-700" />
+            <p className="text-sm text-amber-900 flex-1 min-w-[220px]">{lockReason}</p>
+            {onUnlock && (
+              <button type="button" className={btn.secondary} disabled={unlocking} onClick={onUnlock}>
+                <Icon name="undo" className="text-[16px]" /> {unlocking ? 'Moving…' : 'Back to draft to edit'}
+              </button>
+            )}
+          </div>
+        )}
         <div className="p-5 grid sm:grid-cols-2 gap-4">
           <div className="sm:col-span-2">
-            <label className={labelCls}>Name</label>
-            <input disabled={locked} value={input.name} onChange={(e) => set({ name: e.target.value })} className={inputCls} />
+            <label className={labelCls}>Intake</label>
+            <select
+              disabled={locked}
+              value={input.intakeId}
+              onChange={(e) => set({ intakeId: e.target.value })}
+              className={inputCls}
+            >
+              {intakes
+                .filter((i) => i.id === input.intakeId || (i.status !== 'CLOSED' && !i.legacy && i.sections.includes(input.section)))
+                .map((i) => (
+                  <option key={i.id} value={i.id}>
+                    {i.name}
+                  </option>
+                ))}
+            </select>
+            <p className="mt-1 mb-3 text-xs text-slate-500">Only applicants of this intake can sit the paper. The name and allowed dates follow the intake.</p>
+            <PaperLabelField label={input.label ?? ''} level={input.level} intake={intake} disabled={locked} onChange={(label) => set({ label })} error={serverErrors.label} />
           </div>
           <div>
             <label className={labelCls}>Class</label>
@@ -431,10 +512,14 @@ function SetupTab({
               )}
             </>
           )}
-          <div>
-            <label className={labelCls}>Date</label>
-            <input type="date" disabled={locked} value={input.testDate} onChange={(e) => set({ testDate: e.target.value })} className={inputCls} />
-          </div>
+          {locked ? (
+            <div>
+              <label className={labelCls}>Date</label>
+              <input type="date" disabled value={input.testDate} className={inputCls} />
+            </div>
+          ) : (
+            <PaperDateField value={input.testDate} intake={intake} onChange={(testDate) => set({ testDate })} showError={false} serverError={serverErrors.testDate} />
+          )}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className={labelCls}>Start</label>
@@ -747,6 +832,28 @@ function CandidatesTab({ paper, candidates, canManage, canAdmin }: { paper: Test
   const navigate = useNavigate()
   const canAdd = canManage && paper.status === 'PUBLISHED'
   const { data: eligible = [] } = useEligible(paper.id, canAdd)
+  // Applicants of this class at the entrance-test stage but in another intake: a paper only takes
+  // its own intake's applicants, so say where they are instead of a silent empty list
+  const { data: applications = [] } = useApplications()
+  const { data: allIntakes = [] } = useIntakes()
+  const elsewhere = applications.filter(
+    (a) =>
+      a.intakeId !== paper.intakeId &&
+      a.status === 'IN_PROGRESS' &&
+      a.stageType === 'ENTRANCE_TEST' &&
+      a.section === paper.section &&
+      a.level.toLowerCase() === paper.level.toLowerCase(),
+  )
+  const elsewhereText = (() => {
+    if (!elsewhere.length) return null
+    const byIntake = new Map<string, string[]>()
+    for (const a of elsewhere) byIntake.set(a.intakeId, [...(byIntake.get(a.intakeId) ?? []), `${a.firstName} ${a.lastName}`])
+    const parts = [...byIntake.entries()].map(([id, names]) => {
+      const who = names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(', ')
+      return `${who} (${allIntakes.find((i) => i.id === id)?.name ?? 'another intake'})`
+    })
+    return `${paper.level} applicants at the entrance-test stage in another intake: ${parts.join('; ')}. A paper only takes applicants from its own intake. Move this paper back to draft and change its intake, or create a paper in theirs.`
+  })()
   const markAbsent = useMarkAbsent(paper.id)
   const resend = useResendSlip(paper.id)
   const [adding, setAdding] = useState(false)
@@ -784,7 +891,13 @@ function CandidatesTab({ paper, candidates, canManage, canAdmin }: { paper: Test
               </button>
             )}
             {canAdd && (
-              <button type="button" className={btn.primary} onClick={() => setAdding(true)} disabled={eligible.length === 0}>
+              <button
+                type="button"
+                className={btn.primary}
+                onClick={() => setAdding(true)}
+                disabled={eligible.length === 0}
+                title={eligible.length === 0 ? elsewhereText ?? `No ${paper.level} applicant of this intake is at the entrance-test stage yet.` : undefined}
+              >
                 <Icon name="group_add" className="text-[18px]" />
                 Add candidates {eligible.length > 0 && `(${eligible.length} waiting)`}
               </button>
@@ -796,7 +909,11 @@ function CandidatesTab({ paper, candidates, canManage, canAdmin }: { paper: Test
         <EmptyState
           icon="groups"
           title="No candidates yet"
-          body={eligible.length ? `${eligible.length} applicant(s) at the entrance-test stage can be added.` : 'Applicants appear here once they reach the entrance-test stage.'}
+          body={
+            eligible.length
+              ? `${eligible.length} applicant(s) at the entrance-test stage can be added.`
+              : elsewhereText ?? `${paper.level} applicants of this intake appear here once they reach the entrance-test stage.`
+          }
         />
       ) : (
         <div className="overflow-x-auto">

@@ -1,5 +1,6 @@
 package com.school.attendance.student.service;
 
+import com.school.attendance.student.entity.JoiningRoute;
 import com.school.attendance.academiccalendar.entity.AcademicSession;
 import com.school.attendance.academiccalendar.entity.AcademicTerm;
 import com.school.attendance.academiccalendar.entity.SessionStatus;
@@ -64,8 +65,10 @@ public class StudentService {
     private final StorageService storageService;
     private final StudentGuardianRepository linkRepository;
     private final StudentGuardianService guardianService;
+    private final LeavingNoticeService leavingNotices;
     private final GuardianAccessService guardianAccessService;
     private final StudentHistoryRecorder history;
+    private final LearnerPlacements placements;
     private final StudentHistoryRepository historyRepository;
     private final ObjectProvider<StudentDependencyCheck> dependencyChecks;
     private final AdmissionApplicationService admissionApplications;
@@ -139,6 +142,8 @@ public class StudentService {
         School school = schoolRepository.findById(schoolId)
                 .filter(s -> tenantId.equals(s.getTenantId()))
                 .orElseThrow(() -> new ResourceNotFoundException("School not found"));
+        // A blank guardian name or phone comes from the parent account the email already has
+        guardianAccountService.complete(tenantId, request.getGuardian());
 
         SchoolSection section = request.getSchoolSection();
         if (!school.getEducationalTiers().contains(EducationalTier.valueOf(section.name()))) {
@@ -197,7 +202,52 @@ public class StudentService {
 
         // ---- Admitted applicant: must be at placement with an accepted offer (School Admin only)
         AdmissionApplication application = request.getAdmissionApplicationId() == null ? null
-                : admissionApplications.requireReadyForEnrolment(request.getAdmissionApplicationId(), schoolId, section, actor);
+                : admissionApplications.requireReadyForEnrolment(request.getAdmissionApplicationId(), schoolId, section, session.getId(), actor);
+        // ---- How the learner joins: admissions, or a direct enrolment that says why
+        JoiningRoute route = application != null ? JoiningRoute.ADMISSIONS : request.getJoiningRoute();
+        String joiningNote = blankToNull(request.getJoiningNote());
+        if (application == null) {
+            if (route == null || route == JoiningRoute.ADMISSIONS) {
+                throw new com.school.attendance.common.exception.FieldValidationException(Map.of("joiningRoute",
+                        "Say how this learner is joining: existing learner, transfer, government placement, returning or special placement. "
+                                + "New applicants are enrolled from Admissions."));
+            }
+            if (route == JoiningRoute.SPECIAL_PLACEMENT && joiningNote == null) {
+                throw new com.school.attendance.common.exception.FieldValidationException(Map.of("joiningNote",
+                        "Give the reason for a special placement (for example a staff child or a scholarship)."));
+            }
+        }
+        // ---- The admission number: kept for an existing or returning learner, else generated
+        String keptNumber = (route == JoiningRoute.MIGRATED || route == JoiningRoute.RETURNING)
+                ? blankToNull(request.getExistingAdmissionNumber()) : null;
+        if (route == JoiningRoute.MIGRATED && keptNumber == null) {
+            throw new com.school.attendance.common.exception.FieldValidationException(Map.of("existingAdmissionNumber",
+                    "Enter the admission number the school already gave this learner (on their file or report card)."));
+        }
+        if (keptNumber != null) {
+            keptNumber = keptNumber.trim().replaceAll("\\s+", " ");
+            if (studentRepository.existsBySchoolIdAndAdmissionNumberIgnoreCase(schoolId, keptNumber)) {
+                throw new com.school.attendance.common.exception.FieldValidationException(Map.of("existingAdmissionNumber",
+                        "Another learner in this school already has admission number " + keptNumber + ". "
+                                + "If it is this learner coming back, open their record and restore it instead."));
+            }
+        }
+
+        // ---- The same child twice? (Twins and namesakes happen, so the school may confirm.)
+        if (!request.isConfirmNotDuplicate()) {
+            List<Student> same = studentRepository.findPossibleMatches(schoolId, request.getFirstName().trim(),
+                    request.getLastName().trim(), request.getDateOfBirth(), "");
+            if (!same.isEmpty()) {
+                Student m = same.get(0);
+                throw new com.school.attendance.common.exception.FieldValidationException(Map.of("duplicate",
+                        m.getFullName() + " (" + m.getAdmissionNumber() + ", " + (Student.STATUS_ACTIVE.equals(m.getStatus()) ? "active" : "archived")
+                                + ") has the same name and date of birth. "
+                                + (Student.STATUS_ACTIVE.equals(m.getStatus()) ? "Check it isn't the same child."
+                                : "If this is them coming back, restore that record instead.")
+                                + " If it is a different child, confirm and enrol again."));
+            }
+        }
+
         if (application != null) {
             List<String> changed = changedFromApplication(application, request, arm);
             if (!changed.isEmpty()) {
@@ -213,7 +263,7 @@ public class StudentService {
         Student student = studentRepository.save(Student.builder()
                 .tenantId(tenantId)
                 .schoolId(schoolId)
-                .admissionNumber(nextAdmissionNumber(school))
+                .admissionNumber(keptNumber != null ? keptNumber : nextAdmissionNumber(school))
                 .schoolSection(section)
                 .classArmId(arm.getId())
                 .academicSessionId(session.getId())
@@ -237,6 +287,8 @@ public class StudentService {
                 .religion(blankToNull(request.getReligion()))
                 .nationality(blankToNull(request.getNationality()))
                 .admissionType(blankToNull(request.getAdmissionType()))
+                .joiningRoute(route)
+                .joiningNote(application != null ? null : joiningNote)
                 .guardianUserId(guardian.user().getId())
                 .guardianRelationship(request.getGuardian().getRelationship())
                 .emergencyContactPhone(emergencyPhone)
@@ -256,9 +308,11 @@ public class StudentService {
         school.setCurrentStudents((school.getCurrentStudents() == null ? 0 : school.getCurrentStudents()) + 1);
         schoolRepository.save(school);
 
+        placements.enrolled(student, term.getStartDate(), actor.userId());
         guardianService.linkOnEnroll(student, guardian.user(), request.getGuardian().getRelationship(), actor);
         history.record(student, StudentHistory.Action.ENROLLED,
-                "Enrolled into " + arm.getFullName() + " (" + session.getName() + ", " + term.getName() + ")",
+                "Enrolled into " + arm.getFullName() + " (" + session.getName() + ", " + term.getName() + ") · " + route.label()
+                        + (application == null && joiningNote != null ? ": " + joiningNote : ""),
                 List.of(), null, actor);
         if (application != null) {
             admissionApplications.markEnrolled(application, student.getId(), student.getAdmissionNumber(), actor);
@@ -268,6 +322,31 @@ public class StudentService {
         return toResponse(student, arm, guardianService.list(student.getId(), schoolId).stream()
                 .peek(g -> g.setAccountCreated(guardian.created() && g.getUserId().equals(guardian.user().getId())))
                 .filter(g -> g.getUnlinkedAt() == null).toList());
+    }
+
+    public record PossibleMatch(UUID id, String name, String admissionNumber, String status, String className,
+                                java.time.LocalDate dateOfBirth, LocalDateTime archivedAt, String reason) {}
+
+    /**
+     * Learners of this school who may be the one being enrolled: same name and date of birth,
+     * or the typed admission number. Used by the enrolment form to offer Restore instead of a
+     * second record. Only this school's learners, which the caller can already see.
+     */
+    @Transactional(readOnly = true)
+    public List<PossibleMatch> possibleMatches(UUID schoolId, String firstName, String lastName, java.time.LocalDate dob, String admissionNumber) {
+        String number = blankToNull(admissionNumber);
+        boolean byName = firstName != null && !firstName.isBlank() && lastName != null && !lastName.isBlank() && dob != null;
+        if (!byName && number == null) return List.of();
+        List<Student> found = studentRepository.findPossibleMatches(schoolId, byName ? firstName.trim() : "", byName ? lastName.trim() : "",
+                byName ? dob : java.time.LocalDate.of(1, 1, 1), number == null ? "" : number.trim());
+        Map<UUID, ClassArm> arms = classArmRepository.findAllById(found.stream().map(Student::getClassArmId).filter(Objects::nonNull).collect(Collectors.toSet()))
+                .stream().collect(Collectors.toMap(ClassArm::getId, Function.identity()));
+        return found.stream().limit(5).map(m -> {
+            boolean sameNumber = number != null && number.trim().equalsIgnoreCase(m.getAdmissionNumber());
+            ClassArm a = m.getClassArmId() == null ? null : arms.get(m.getClassArmId());
+            return new PossibleMatch(m.getId(), m.getFullName(), m.getAdmissionNumber(), m.getStatus(), a == null ? null : a.getFullName(),
+                    m.getDateOfBirth(), m.getArchivedAt(), sameNumber ? "Same admission number" : "Same name and date of birth");
+        }).toList();
     }
 
     /** Learners of the school, newest first. Archived learners only when asked for. */
@@ -473,6 +552,7 @@ public class StudentService {
         s.setClassArmId(to.getId());
         s.setUpdatedBy(actor.userId());
         studentRepository.save(s);
+        placements.moveToday(s, com.school.attendance.student.entity.LearnerPlacement.Reason.CLASS_CHANGED, actor.userId());
 
         String fromName = from == null ? null : from.getFullName();
         history.record(s, StudentHistory.Action.CLASS_CHANGED,
@@ -503,7 +583,9 @@ public class StudentService {
         s.setArchivedBy(actor.userId());
         s.setUpdatedBy(actor.userId());
         studentRepository.save(s);
+        placements.leaveToday(s.getId());
 
+        leavingNotices.closeOnArchive(s.getId(), actor.userId());
         history.record(s, StudentHistory.Action.ARCHIVED, "Archived",
                 new Changes().add("status", "Status", Student.STATUS_ACTIVE, Student.STATUS_ARCHIVED)
                         .add("archiveReason", "Reason", null, r.getReason(), "EXIT_REASON").list(),
@@ -537,6 +619,7 @@ public class StudentService {
         s.setArchivedBy(null);
         s.setUpdatedBy(actor.userId());
         studentRepository.save(s);
+        placements.moveToday(s, com.school.attendance.student.entity.LearnerPlacement.Reason.RESTORED, actor.userId());
 
         history.record(s, StudentHistory.Action.RESTORED, "Restored into " + arm.getFullName(),
                 new Changes().add("status", "Status", Student.STATUS_ARCHIVED, Student.STATUS_ACTIVE)
@@ -578,6 +661,7 @@ public class StudentService {
         s.setDeleteReason(r.getReason().trim());
         s.setUpdatedBy(actor.userId());
         studentRepository.save(s);
+        placements.leaveToday(s.getId());
 
         history.record(s, StudentHistory.Action.DELETED, "Deleted learner record " + s.getAdmissionNumber(),
                 List.of(), r.getReason().trim(), actor);
@@ -620,7 +704,13 @@ public class StudentService {
     private String nextAdmissionNumber(School school) {
         String prefix = school.getCampusCode() != null ? school.getCampusCode()
                 : school.getId().toString().substring(0, 8).toUpperCase(Locale.ROOT);
-        return String.format("%s/%d/%04d", prefix, Year.now().getValue(), studentRepository.countBySchoolId(school.getId()) + 1);
+        long n = studentRepository.countBySchoolId(school.getId()) + 1;
+        // Kept (typed) numbers may already use the next one: skip until free
+        String number = String.format("%s/%d/%04d", prefix, Year.now().getValue(), n);
+        while (studentRepository.existsBySchoolIdAndAdmissionNumberIgnoreCase(school.getId(), number)) {
+            number = String.format("%s/%d/%04d", prefix, Year.now().getValue(), ++n);
+        }
+        return number;
     }
 
     private StudentResponse toResponse(Student s) {
@@ -663,6 +753,9 @@ public class StudentService {
                 .religion(s.getReligion())
                 .nationality(s.getNationality())
                 .admissionType(s.getAdmissionType())
+                .joiningRoute(s.getJoiningRoute() == null ? null : s.getJoiningRoute().name())
+                .joiningRouteLabel(s.getJoiningRoute() == null ? null : s.getJoiningRoute().label())
+                .joiningNote(s.getJoiningNote())
                 .guardian(primary)
                 .guardians(guardians)
                 .emergencyContactPhone(s.getEmergencyContactPhone())

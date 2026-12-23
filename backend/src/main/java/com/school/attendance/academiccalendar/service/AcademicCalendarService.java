@@ -7,6 +7,7 @@ import com.school.attendance.academiccalendar.repository.AcademicTermRepository;
 import com.school.attendance.academiccalendar.repository.CalendarHolidayRepository;
 import com.school.attendance.common.exception.BusinessException;
 import com.school.attendance.common.exception.DuplicateResourceException;
+import com.school.attendance.common.exception.FieldValidationException;
 import com.school.attendance.common.exception.ResourceNotFoundException;
 import com.school.attendance.security.TenantContext;
 import lombok.RequiredArgsConstructor;
@@ -30,8 +31,8 @@ import java.util.stream.Collectors;
  * <p>Rules:</p>
  * <ul>
  *   <li>Session names are "YYYY/YYYY" with consecutive years, unique per calendar.</li>
- *   <li>Sessions in the same calendar may not overlap. Terms are in order, don't overlap
- *       and lie inside the session; a mid-term break lies inside its term.</li>
+ *   <li>Date rules (session and term dates, no overlaps, mid-term breaks) are in
+ *       {@link CalendarRules}; the client mirrors them.</li>
  *   <li>At most one CURRENT session per calendar. Activating one archives the previous one.</li>
  *   <li>ARCHIVED sessions are read-only. Only never-activated sessions can be deleted.</li>
  * </ul>
@@ -47,6 +48,9 @@ public class AcademicCalendarService {
     private final AcademicTermRepository termRepository;
     private final CalendarHolidayRepository holidayRepository;
     private final TenantContext tenantContext;
+    private final CalendarScope calendarScope;
+    private final org.springframework.beans.factory.ObjectProvider<SessionUsage> sessionUsages;
+    private final org.springframework.beans.factory.ObjectProvider<com.school.attendance.audit.service.AuditLogService> auditLogs;
 
     // =========================================================================
     // Queries
@@ -55,7 +59,8 @@ public class AcademicCalendarService {
     @Transactional(readOnly = true)
     public List<SessionResponse> listSessions(SessionStatus status) {
         UUID tenantId = requireTenant();
-        List<AcademicSession> sessions = sessionRepository.findByScope(tenantId, null).stream()
+        // Tenant admin: the tenant calendar. School users: the sessions their school runs on
+        List<AcademicSession> sessions = calendarScope.sessionsFor(tenantId, viewerSchool()).stream()
                 .filter(s -> status == null || s.getStatus() == status)
                 .toList();
         return toResponses(sessions);
@@ -67,25 +72,17 @@ public class AcademicCalendarService {
     }
 
     /**
-     * The calendar a user should see right now. School users get their school's own
-     * calendar if it has a current session, otherwise the tenant default.
+     * The calendar a user should see right now. School users get their school's own current
+     * session if it has one, otherwise the tenant's ({@link CalendarScope}).
      */
     @Transactional(readOnly = true)
     public CalendarSummaryResponse summary() {
         UUID tenantId = requireTenant();
-        UUID schoolId = tenantContext.isTenantAdmin() ? null : tenantContext.getCurrentSchoolId().orElse(null);
+        UUID schoolId = viewerSchool();
+        List<AcademicSession> scope = calendarScope.sessionsFor(tenantId, schoolId);
+        Optional<AcademicSession> current = calendarScope.currentFor(tenantId, schoolId);
+        String source = current.map(c -> c.getSchoolId() != null ? "SCHOOL" : "TENANT").orElse("TENANT");
 
-        String source = "TENANT";
-        List<AcademicSession> scope = sessionRepository.findByScope(tenantId, null);
-        if (schoolId != null) {
-            List<AcademicSession> schoolScope = sessionRepository.findByScope(tenantId, schoolId);
-            if (schoolScope.stream().anyMatch(s -> s.getStatus() == SessionStatus.CURRENT)) {
-                scope = schoolScope;
-                source = "SCHOOL";
-            }
-        }
-
-        Optional<AcademicSession> current = scope.stream().filter(s -> s.getStatus() == SessionStatus.CURRENT).findFirst();
         SessionResponse currentResponse = current.map(s -> toResponses(List.of(s)).get(0)).orElse(null);
         TermResponse currentTerm = currentResponse == null || currentResponse.getCurrentTermId() == null ? null
                 : currentResponse.getTerms().stream()
@@ -99,6 +96,26 @@ public class AcademicCalendarService {
                 .upcomingCount(scope.stream().filter(s -> s.getStatus() == SessionStatus.UPCOMING).count())
                 .archivedCount(scope.stream().filter(s -> s.getStatus() == SessionStatus.ARCHIVED).count())
                 .totalSessions(scope.size())
+                .startDue(calendarScope.startDue(tenantId, schoolId, java.time.LocalDate.now(java.time.ZoneId.of("Africa/Lagos"))).orElse(null))
+                .build();
+    }
+
+    /**
+     * School Settings → Academic Calendar: the sessions the school runs on (its own and the
+     * tenant's, each marked by {@code schoolId}) and the tenant calendar for reference.
+     */
+    @Transactional(readOnly = true)
+    public SchoolCalendarResponse schoolCalendar() {
+        UUID tenantId = requireTenant();
+        UUID schoolId = requireSchool();
+        List<AcademicSession> own = calendarScope.ownSessions(tenantId, schoolId);
+        return SchoolCalendarResponse.builder()
+                .schoolId(schoolId)
+                .usesOwnCalendar(own.stream().anyMatch(x -> !x.isArchived()))
+                .sessions(toResponses(calendarScope.sessionsFor(tenantId, schoolId)))
+                .tenantSessions(toResponses(sessionRepository.findByScope(tenantId, null)))
+                .ownArchived(toResponses(sessionRepository.findByScope(tenantId, schoolId).stream()
+                        .filter(x -> x.isArchived()).toList()))
                 .build();
     }
 
@@ -106,23 +123,77 @@ public class AcademicCalendarService {
     // Sessions
     // =========================================================================
 
+    /** A session of the tenant calendar (tenant admin). */
     @Transactional
     public SessionResponse createSession(SessionRequest request) {
+        if (!tenantContext.isTenantAdmin()) {
+            throw new AccessDeniedException("Only the tenant admin can add sessions to the tenant calendar.");
+        }
+        return createIn(null, request);
+    }
+
+    /** A session of the school's own calendar (school admin, school from the token). */
+    @Transactional
+    public SessionResponse createSchoolSession(SessionRequest request) {
+        return createIn(requireSchool(), request);
+    }
+
+    /**
+     * The school goes back to the tenant calendar. Its own sessions that were never used are
+     * deleted; the current one is archived and marked returned, so the tenant's session for
+     * those dates applies again. Earlier, finished sessions stay: they describe past years.
+     */
+    @Transactional
+    public SchoolCalendarResponse returnToTenantCalendar() {
+        UUID tenantId = requireTenant();
+        UUID schoolId = requireSchool();
+        String user = userId();
+        LocalDate today = CalendarMath.today();
+        int deleted = 0, returned = 0;
+        for (AcademicSession s : calendarScope.ownSessions(tenantId, schoolId)) {
+            if (s.getStatus() == SessionStatus.ARCHIVED) continue;
+            // Unused and never current: nothing refers to it, so it goes
+            if (!s.wasEverActivated() && usesOf(s) == null) {
+                holidayRepository.deleteAllBySession(s.getId());
+                termRepository.deleteAllBySession(s.getId());
+                sessionRepository.delete(s);
+                deleted++;
+                continue;
+            }
+            s.setStatus(SessionStatus.ARCHIVED);
+            s.setArchivedAt(LocalDateTime.now());
+            s.setArchivedBy(user);
+            s.setReturnedToTenantOn(today);
+            s.touch(user);
+            sessionRepository.save(s);
+            returned++;
+        }
+        log.info("School {} returned to the tenant calendar ({} session(s) archived, {} deleted)", schoolId, returned, deleted);
+        return schoolCalendar();
+    }
+
+    private SessionResponse createIn(UUID schoolId, SessionRequest request) {
         UUID tenantId = requireTenant();
         String user = userId();
-        List<AcademicSession> existing = sessionRepository.findByScope(tenantId, null);
+        List<AcademicSession> existing = sameCalendar(tenantId, schoolId);
 
         Validated v = validate(request, existing, null);
+        boolean historical = Boolean.TRUE.equals(request.getHistorical());
+        if (historical) requireEndedBeforeToday(v.end);
 
         AcademicSession session = sessionRepository.save(AcademicSession.builder()
                 .tenantId(tenantId)
-                .schoolId(null)
+                .schoolId(schoolId)
                 .name(v.name)
                 .label(v.label)
                 .startDate(v.start)
                 .endDate(v.end)
-                .status(SessionStatus.UPCOMING)
-                .inheritStatutoryHolidays(!Boolean.FALSE.equals(request.getInheritStatutoryHolidays()))
+                // A past session is a record of an earlier year: archived from the start
+                .status(historical ? SessionStatus.ARCHIVED : SessionStatus.UPCOMING)
+                .historical(historical ? true : null)
+                .archivedAt(historical ? LocalDateTime.now() : null)
+                .archivedBy(historical ? user : null)
+                .inheritStatutoryHolidays(!historical && !Boolean.FALSE.equals(request.getInheritStatutoryHolidays()))
                 .notes(blankToNull(request.getNotes()))
                 .revision(1L)
                 .createdBy(user)
@@ -132,18 +203,20 @@ public class AcademicCalendarService {
         if (Boolean.TRUE.equals(session.getInheritStatutoryHolidays())) {
             generateStatutory(session, user);
         }
-        if (Boolean.TRUE.equals(request.getMakeCurrent())) {
+        if (!historical && Boolean.TRUE.equals(request.getMakeCurrent())) {
             activateInternal(session, existing, user);
         }
-        log.info("Tenant {} created academic session {} ({})", tenantId, session.getName(), session.getStatus());
+        log.info("Tenant {} {} created academic session {} ({})", tenantId,
+                schoolId == null ? "calendar" : "school " + schoolId, session.getName(), session.getStatus());
         return getSession(session.getId());
     }
 
     @Transactional
     public SessionResponse updateSession(UUID id, SessionRequest request) {
         AcademicSession session = loadEditable(id);
-        List<AcademicSession> others = sessionRepository.findByScope(session.getTenantId(), session.getSchoolId());
+        List<AcademicSession> others = sameCalendar(session.getTenantId(), session.getSchoolId());
         Validated v = validate(request, others, session.getId());
+        if (session.isHistorical()) requireEndedBeforeToday(v.end);
 
         session.setName(v.name);
         session.setLabel(v.label);
@@ -170,19 +243,19 @@ public class AcademicCalendarService {
     /** Makes the session current; the previous current session is archived. */
     @Transactional
     public SessionResponse activate(UUID id) {
-        AcademicSession session = load(id);
+        AcademicSession session = loadManaged(id);
         if (session.getStatus() == SessionStatus.CURRENT) return getSession(id);
         if (session.isArchived()) {
             throw new BusinessException("Archived sessions can't be made current.");
         }
-        List<AcademicSession> scope = sessionRepository.findByScope(session.getTenantId(), session.getSchoolId());
+        List<AcademicSession> scope = sameCalendar(session.getTenantId(), session.getSchoolId());
         activateInternal(session, scope, userId());
         return getSession(id);
     }
 
     @Transactional
     public SessionResponse archive(UUID id) {
-        AcademicSession session = load(id);
+        AcademicSession session = loadManaged(id);
         if (session.getStatus() == SessionStatus.CURRENT) {
             throw new BusinessException("This is the current session. Set another session as current first; "
                     + "it will be archived automatically.");
@@ -200,10 +273,15 @@ public class AcademicCalendarService {
     /** Only sessions that were never current can be deleted (nothing can reference them yet). */
     @Transactional
     public void deleteSession(UUID id) {
-        AcademicSession session = load(id);
+        AcademicSession session = loadManaged(id);
         if (session.getStatus() == SessionStatus.CURRENT || session.wasEverActivated()) {
             throw new BusinessException("'" + session.getName() + "' has been in use, so records may reference it. "
                     + "Archive it instead.");
+        }
+        String uses = usesOf(session);
+        if (uses != null) {
+            throw new BusinessException("'" + session.getName() + "' is used by " + uses + ", so it can't be deleted."
+                    + (session.isHistorical() ? " Fix its dates instead." : " Archive it instead."));
         }
         holidayRepository.deleteAllBySession(session.getId());
         termRepository.deleteAllBySession(session.getId());
@@ -304,48 +382,12 @@ public class AcademicCalendarService {
             throw new DuplicateResourceException("The " + name + " session already exists.");
         }
 
-        List<TermRequest> terms = r.getTerms();
-        for (int i = 0; i < terms.size(); i++) {
-            TermRequest t = terms.get(i);
-            String label = termName(t, i);
-            if (t.getEndDate().isBefore(t.getStartDate())) {
-                throw new BusinessException(label + ": end date must be on or after the start date.");
-            }
-            if (i > 0 && !t.getStartDate().isAfter(terms.get(i - 1).getEndDate())) {
-                throw new BusinessException(label + " must start after " + termName(terms.get(i - 1), i - 1) + " ends.");
-            }
-            if ((t.getMidTermStart() == null) != (t.getMidTermEnd() == null)) {
-                throw new BusinessException(label + ": give both mid-term break dates, or neither.");
-            }
-            if (t.getMidTermStart() != null) {
-                if (t.getMidTermEnd().isBefore(t.getMidTermStart())) {
-                    throw new BusinessException(label + ": mid-term break ends before it starts.");
-                }
-                if (t.getMidTermStart().isBefore(t.getStartDate()) || t.getMidTermEnd().isAfter(t.getEndDate())) {
-                    throw new BusinessException(label + ": the mid-term break must fall within the term.");
-                }
-            }
-        }
-
-        LocalDate start = r.getStartDate() != null ? r.getStartDate() : terms.get(0).getStartDate();
-        LocalDate end = r.getEndDate() != null ? r.getEndDate() : terms.get(terms.size() - 1).getEndDate();
-        if (end.isBefore(start)) {
-            throw new BusinessException("Session end date must be after the start date.");
-        }
-        if (terms.get(0).getStartDate().isBefore(start) || terms.get(terms.size() - 1).getEndDate().isAfter(end)) {
-            throw new BusinessException("All terms must fall within the session dates (" + start + " – " + end + ").");
-        }
-        if (start.getYear() < y1 || end.getYear() > y2) {
-            throw new BusinessException("Session dates must fall within " + y1 + "–" + y2 + ".");
-        }
-
-        for (AcademicSession other : scope) {
-            if (other.getId().equals(selfId)) continue;
-            boolean overlaps = !end.isBefore(other.getStartDate()) && !start.isAfter(other.getEndDate());
-            if (overlaps) {
-                throw new BusinessException("These dates overlap the " + other.getName() + " session ("
-                        + other.getStartDate() + " – " + other.getEndDate() + ").");
-            }
+        LocalDate start = r.getStartDate();
+        LocalDate end = r.getEndDate();
+        Map<String, String> errors = CalendarRules.check(y1, start, end, r.getTerms(), scope, selfId,
+                AcademicCalendarService::termName);
+        if (!errors.isEmpty()) {
+            throw new FieldValidationException(errors);
         }
 
         String label = r.getLabel() == null || r.getLabel().isBlank() ? name + " Academic Session" : r.getLabel().trim();
@@ -373,6 +415,48 @@ public class AcademicCalendarService {
                     .build());
         }
         termRepository.saveAll(entities);
+    }
+
+    /**
+     * Sessions whose start date has come, in a calendar with nothing current: they become current,
+     * as if "Set as current" were pressed, and it is audited. A calendar where another session is
+     * still current is left alone (its users see a warning instead). Run nightly and at start-up.
+     */
+    @Transactional
+    public List<AcademicSession> autoStartDue(java.time.LocalDate today) {
+        List<AcademicSession> started = new ArrayList<>();
+        Map<String, List<AcademicSession>> calendars = sessionRepository.findAll().stream()
+                .collect(Collectors.groupingBy(s -> s.getTenantId() + "|" + s.getSchoolId()));
+        for (List<AcademicSession> rows : calendars.values()) {
+            UUID tenantId = rows.get(0).getTenantId();
+            UUID schoolId = rows.get(0).getSchoolId();
+            List<AcademicSession> calendar = sameCalendar(tenantId, schoolId);
+            // Nothing current where this calendar's users look: the group calendar itself, or what the school runs on
+            boolean somethingCurrent = schoolId == null
+                    ? calendar.stream().anyMatch(s -> s.getStatus() == SessionStatus.CURRENT)
+                    : calendarScope.currentFor(tenantId, schoolId).isPresent();
+            if (somethingCurrent) continue;
+            Optional<AcademicSession> due = CalendarScope.dueToStart(calendar, today);
+            if (due.isEmpty()) continue;
+            AcademicSession s = due.get();
+            activateInternal(s, calendar, "system");
+            started.add(s);
+            log.info("Session {} started automatically on its start date ({})", s.getName(), s.getStartDate());
+            try {
+                var auditLogService = auditLogs.getIfAvailable();
+                if (auditLogService != null) auditLogService.createAuditLog(com.school.attendance.audit.dto.CreateAuditLogRequest.builder()
+                        .tenantId(tenantId).schoolId(schoolId).userName("System")
+                        .category(com.school.attendance.audit.enums.AuditLogCategory.AUDIT_TRAIL)
+                        .eventTitle("Academic session started automatically")
+                        .eventDescription(s.getName() + " began on " + s.getStartDate() + " and nothing else was current, so it was set as current.")
+                        .affectedEntity(s.getName()).affectedEntityType("ACADEMIC_SESSION")
+                        .severity("INFO").isSystemGenerated(true)
+                        .build());
+            } catch (Exception e) {
+                log.warn("Could not audit the automatic start of {}: {}", s.getName(), e.getMessage());
+            }
+        }
+        return started;
     }
 
     private void activateInternal(AcademicSession session, List<AcademicSession> scope, String user) {
@@ -491,6 +575,8 @@ public class AcademicCalendarService {
                 .activatedAt(s.getActivatedAt())
                 .archivedAt(s.getArchivedAt())
                 .archivedBy(s.getArchivedBy())
+                .returnedToTenantOn(s.getReturnedToTenantOn())
+                .historical(s.isHistorical())
                 .revision(s.getRevision())
                 .createdAt(s.getCreatedAt())
                 .updatedAt(s.getUpdatedAt())
@@ -516,12 +602,69 @@ public class AcademicCalendarService {
                 .orElseThrow(() -> new ResourceNotFoundException("Academic session not found."));
     }
 
-    private AcademicSession loadEditable(UUID id) {
+    /**
+     * A session the caller may change: the tenant calendar for the tenant admin, the school's
+     * own sessions for that school's admin. Anyone else gets 403.
+     */
+    private AcademicSession loadManaged(UUID id) {
         AcademicSession s = load(id);
-        if (s.isArchived()) {
+        if (s.getSchoolId() == null) {
+            if (!tenantContext.isTenantAdmin()) {
+                throw new AccessDeniedException("This session belongs to the tenant calendar. Only the tenant admin can change it; "
+                        + "your school can add its own sessions instead.");
+            }
+        } else if (!(tenantContext.isSchoolAdmin() && callerSchools().contains(s.getSchoolId()))) {
+            throw new AccessDeniedException("This session belongs to a school's own calendar. Only that school's admin can change it.");
+        }
+        return s;
+    }
+
+    private AcademicSession loadEditable(UUID id) {
+        AcademicSession s = loadManaged(id);
+        // Past (historical) sessions stay editable so migration mistakes can be fixed
+        if (s.isArchived() && !s.isHistorical()) {
             throw new BusinessException("The " + s.getName() + " session is archived and read-only.");
         }
         return s;
+    }
+
+    /** What outside the calendar uses the session ("2 intakes, 14 learners"), or null. */
+    private String usesOf(AcademicSession s) {
+        String uses = sessionUsages.orderedStream()
+                .map(u -> u.describeUses(s.getId()))
+                .filter(x -> x != null && !x.isBlank())
+                .collect(Collectors.joining(", "));
+        return uses.isEmpty() ? null : uses;
+    }
+
+    private static void requireEndedBeforeToday(LocalDate end) {
+        LocalDate today = CalendarMath.today();
+        if (!end.isBefore(today)) {
+            throw new FieldValidationException(Map.of("endDate",
+                    "A past session must have ended before today (" + CalendarRules.fmt(today) + "). "
+                            + "For this or a coming year, add a normal session."));
+        }
+    }
+
+    /** The sessions one calendar holds: the tenant's, or a school's own (returned ones left out). */
+    private List<AcademicSession> sameCalendar(UUID tenantId, UUID schoolId) {
+        return schoolId == null ? sessionRepository.findByScope(tenantId, null) : calendarScope.ownSessions(tenantId, schoolId);
+    }
+
+    /** The school whose calendar the caller sees; null for the tenant admin (tenant calendar). */
+    private UUID viewerSchool() {
+        if (tenantContext.isTenantAdmin()) return null;
+        return callerSchools().stream().findFirst().orElse(null);
+    }
+
+    private List<UUID> callerSchools() {
+        return tenantContext.getCurrentSchoolIds();
+    }
+
+    private UUID requireSchool() {
+        UUID school = tenantContext.getCurrentSchoolId().or(() -> callerSchools().stream().findFirst())
+                .orElseThrow(() -> new AccessDeniedException("Your sign-in is not linked to a school."));
+        return school;
     }
 
     private UUID requireTenant() {

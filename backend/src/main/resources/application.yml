@@ -220,6 +220,12 @@ app:
     offer-job:
       enabled: ${ADMISSIONS_OFFER_JOB_ENABLED:true}
       cron: "0 5 * * * *"
+  calendar:
+    # Nightly (00:05 Lagos) and at start-up: a session whose start date has come becomes current,
+    # when nothing else is current in its calendar.
+    auto-start:
+      enabled: ${CALENDAR_AUTO_START_ENABLED:true}
+      cron: "0 5 0 * * *"
   keycloak:
     # Delete Keycloak users missing from the database at startup. Never true in production.
     delete-orphans: ${KEYCLOAK_DELETE_ORPHANS:false}

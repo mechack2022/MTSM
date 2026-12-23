@@ -1,3 +1,3 @@
 export { PageHeader } from './PageHeader'
-export { Sidebar } from './Sidebar'
+export { UnifiedSidebar } from './UnifiedSidebar'
 export { PageFooter } from './PageFooter'

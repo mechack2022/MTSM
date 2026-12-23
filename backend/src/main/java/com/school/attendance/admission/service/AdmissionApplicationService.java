@@ -28,6 +28,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Locale;
 import java.util.List;
 import java.util.UUID;
@@ -81,7 +83,9 @@ public class AdmissionApplicationService {
     // ---- Register ------------------------------------------------------------------
 
     public AdmissionApplication register(UUID tenantId, UUID schoolId, AdmissionRequests.RegisterApplicant r, Actor actor) {
+        AdmissionRequests.Guardian g = completed(tenantId, r.guardian());
         AdmissionIntake intake = intakeService.get(r.intakeId(), schoolId);
+        AdmissionIntakeService.requireNotLegacy(intake, "new applicants");
         if (intake.getStatus() != AdmissionIntake.Status.OPEN) throw new BusinessException(intake.getName() + " is not open for applications.");
         if (!intake.getSections().contains(r.section())) {
             throw new BusinessException(intake.getName() + " does not admit into " + r.section().getDisplayName() + ".");
@@ -89,10 +93,10 @@ public class AdmissionApplicationService {
         StudentAgePolicy.requireAllowed(r.section(), r.dateOfBirth());
         codeSets.requireValidCode("GENDER", r.gender(), schoolId, "Gender");
         codeSets.requireValidCode("ADMISSION_TYPE", r.admissionType(), schoolId, "Admission type");
-        codeSets.requireValidCode("RELATIONSHIP", r.guardian().relationship(), schoolId, "Guardian relationship");
-        String phone = PhoneNumberValidator.validateAndFormat(r.guardian().phone());
+        codeSets.requireValidCode("RELATIONSHIP", g.relationship(), schoolId, "Guardian relationship");
+        String phone = PhoneNumberValidator.validateAndFormat(g.phone());
         // The guardian gets a portal account at enrolment: catch a phone or email clash now, not at the end
-        contactRules.requireGuardianUsable(tenantId, r.guardian().email(), phone);
+        contactRules.requireGuardianUsable(tenantId, g.email(), phone);
 
         String first = r.firstName().trim();
         String last = r.lastName().trim();
@@ -117,11 +121,11 @@ public class AdmissionApplicationService {
                 .gender(r.gender())
                 .priorSchool(blankToNull(r.priorSchool()))
                 .admissionType(r.admissionType())
-                .guardianFirstName(r.guardian().firstName().trim())
-                .guardianLastName(r.guardian().lastName().trim())
-                .guardianRelationship(r.guardian().relationship())
+                .guardianFirstName(g.firstName().trim())
+                .guardianLastName(g.lastName().trim())
+                .guardianRelationship(g.relationship())
                 .guardianPhone(phone)
-                .guardianEmail(r.guardian().email().trim().toLowerCase())
+                .guardianEmail(g.email().trim().toLowerCase())
                 .pipelineId(pipeline.getId())
                 .stageId(firstStage.id())
                 .status(Status.IN_PROGRESS)
@@ -144,6 +148,7 @@ public class AdmissionApplicationService {
      */
     public AdmissionApplication updateDetails(UUID id, UUID schoolId, AdmissionRequests.UpdateApplicant r, Actor actor) {
         AdmissionApplication a = get(id, schoolId);
+        AdmissionRequests.Guardian g = completed(a.getTenantId(), r.guardian());
         if (a.getStatus() == Status.ENROLLED) throw new BusinessException("This applicant is enrolled. Change the details on the learner record instead.");
         if (a.isClosed()) throw new BusinessException("This application is closed, so its details can no longer be changed.");
 
@@ -163,13 +168,13 @@ public class AdmissionApplicationService {
         StudentAgePolicy.requireAllowed(r.section(), r.dateOfBirth());
         codeSets.requireValidCode("GENDER", r.gender(), schoolId, "Gender");
         codeSets.requireValidCode("ADMISSION_TYPE", r.admissionType(), schoolId, "Admission type");
-        codeSets.requireValidCode("RELATIONSHIP", r.guardian().relationship(), schoolId, "Guardian relationship");
-        String phone = PhoneNumberValidator.validateAndFormat(r.guardian().phone());
+        codeSets.requireValidCode("RELATIONSHIP", g.relationship(), schoolId, "Guardian relationship");
+        String phone = PhoneNumberValidator.validateAndFormat(g.phone());
         // The guardian gets a portal account at enrolment: catch a phone or email clash now, not at the end
-        contactRules.requireGuardianUsable(a.getTenantId(), r.guardian().email(), phone);
+        contactRules.requireGuardianUsable(a.getTenantId(), g.email(), phone);
         String first = r.firstName().trim();
         String last = r.lastName().trim();
-        String email = r.guardian().email().trim().toLowerCase();
+        String email = g.email().trim().toLowerCase();
         if (repository.existsOtherActiveDuplicate(a.getId(), a.getIntakeId(), first, last, r.dateOfBirth())) {
             throw new DuplicateResourceException(first + " " + last + " with this date of birth already has an application in this intake.");
         }
@@ -181,8 +186,8 @@ public class AdmissionApplicationService {
         if (!r.gender().equals(a.getGender())) changed.add("gender");
         if (!java.util.Objects.equals(blankToNull(r.priorSchool()), a.getPriorSchool())) changed.add("previous school");
         if (!r.admissionType().equals(a.getAdmissionType())) changed.add("admission type");
-        if (!r.guardian().firstName().trim().equals(a.getGuardianFirstName()) || !r.guardian().lastName().trim().equals(a.getGuardianLastName())) changed.add("guardian name");
-        if (!r.guardian().relationship().equals(a.getGuardianRelationship())) changed.add("guardian relationship");
+        if (!g.firstName().trim().equals(a.getGuardianFirstName()) || !g.lastName().trim().equals(a.getGuardianLastName())) changed.add("guardian name");
+        if (!g.relationship().equals(a.getGuardianRelationship())) changed.add("guardian relationship");
         if (!phone.equals(a.getGuardianPhone())) changed.add("guardian phone");
         boolean emailChanged = !email.equals(a.getGuardianEmail());
         if (emailChanged) changed.add("guardian email");
@@ -196,9 +201,9 @@ public class AdmissionApplicationService {
         a.setGender(r.gender());
         a.setPriorSchool(blankToNull(r.priorSchool()));
         a.setAdmissionType(r.admissionType());
-        a.setGuardianFirstName(r.guardian().firstName().trim());
-        a.setGuardianLastName(r.guardian().lastName().trim());
-        a.setGuardianRelationship(r.guardian().relationship());
+        a.setGuardianFirstName(g.firstName().trim());
+        a.setGuardianLastName(g.lastName().trim());
+        a.setGuardianRelationship(g.relationship());
         a.setGuardianPhone(phone);
         a.setGuardianEmail(email);
 
@@ -519,8 +524,12 @@ public class AdmissionApplicationService {
 
     // ---- Enrolment (called by StudentService inside the enrolment transaction) ------
 
-    /** Checks that the application may become a student now; returns it for {@link #markEnrolled}. */
-    public AdmissionApplication requireReadyForEnrolment(UUID id, UUID schoolId, SchoolSection section, Actor actor) {
+    /**
+     * Checks that the application may become a student now; returns it for {@link #markEnrolled}.
+     * The learner is placed in the session the intake admitted them for ({@code sessionId} is the
+     * placement session; intakes made before the calendar link accept any).
+     */
+    public AdmissionApplication requireReadyForEnrolment(UUID id, UUID schoolId, SchoolSection section, UUID sessionId, Actor actor) {
         if (!actor.schoolAdmin()) throw new BusinessException("Only the School Admin can confirm enrolment.");
         AdmissionApplication a = get(id, schoolId);
         if (a.getStatus() == Status.ENROLLED) throw new BusinessException("Application " + a.getRef() + " is already enrolled.");
@@ -531,6 +540,10 @@ public class AdmissionApplicationService {
         if (a.getStatus() != Status.ACCEPTED) throw new BusinessException("The offer for " + a.getRef() + " has not been accepted.");
         if (a.getSection() != section) {
             throw new BusinessException(a.getRef() + " applied for " + a.getSection().getDisplayName() + ", not " + section.getDisplayName() + ".");
+        }
+        AdmissionIntake intake = intakeService.get(a.getIntakeId(), schoolId);
+        if (intake.getSessionId() != null && sessionId != null && !intake.getSessionId().equals(sessionId)) {
+            throw new BusinessException(a.getRef() + " was admitted for the " + intake.getSession() + " session. Place the learner in that session.");
         }
         return a;
     }
@@ -579,5 +592,26 @@ public class AdmissionApplicationService {
 
     private static String blankToNull(String s) {
         return s == null || s.isBlank() ? null : s.trim();
+    }
+
+    /**
+     * The guardian as given, with a blank name or phone taken from the parent account the email
+     * already has. Without an account they are required.
+     */
+    private AdmissionRequests.Guardian completed(UUID tenantId, AdmissionRequests.Guardian g) {
+        var account = contactRules.reusableGuardian(tenantId, g.email());
+        String first = blank(g.firstName()) ? account.map(u -> u.getFirstName()).orElse(null) : g.firstName();
+        String last = blank(g.lastName()) ? account.map(u -> u.getLastName()).orElse(null) : g.lastName();
+        String phone = blank(g.phone()) ? account.map(u -> u.getPhone()).orElse(null) : g.phone();
+        Map<String, String> missing = new LinkedHashMap<>();
+        if (blank(first)) missing.put("guardian.firstName", "Guardian first name is required");
+        if (blank(last)) missing.put("guardian.lastName", "Guardian last name is required");
+        if (blank(phone)) missing.put("guardian.phone", "Guardian phone is required");
+        if (!missing.isEmpty()) throw new com.school.attendance.common.exception.FieldValidationException(missing);
+        return new AdmissionRequests.Guardian(first, last, g.relationship(), phone, g.email());
+    }
+
+    private static boolean blank(String s) {
+        return s == null || s.isBlank();
     }
 }

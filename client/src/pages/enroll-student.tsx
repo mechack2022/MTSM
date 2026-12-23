@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import { useApplication } from '@/hooks/use-admissions'
+import { SessionStartBanner } from '@/components/academic-calendar/SessionStartBanner'
+import { JOINING_ROUTES, type JoiningRoute } from '@/lib/students/joining'
+import { usePossibleMatches } from '@/hooks/use-students'
+import { useGuardianLookup, detailsFromAccount } from '@/hooks/use-guardian-lookup'
+import { GuardianEmailHint } from '@/components/students/GuardianEmailHint'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useApplication, useIntakes } from '@/hooks/use-admissions'
 import toast from 'react-hot-toast'
-import { Sidebar } from '@/components/layout/Sidebar'
+import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
 import { useCurrentSchool } from '@/hooks/use-schools'
 import { useAuth } from '@/store'
 import { CodeSetCheckboxGroup, CodeSetRadioGroup, CodeSetSelect } from '@/components/code-sets/CodeSetField'
@@ -87,6 +92,10 @@ export default function EnrollStudentPage() {
   const [religion, setReligion] = useState('')
   const [nationality, setNationality] = useState('NG')
   const [admissionType, setAdmissionType] = useState('')
+  const [joiningRoute, setJoiningRoute] = useState<JoiningRoute | ''>('')
+  const [joiningNote, setJoiningNote] = useState('')
+  const [existingAdmissionNumber, setExistingAdmissionNumber] = useState('')
+  const [confirmDifferent, setConfirmDifferent] = useState(false)
   const [stateOfOrigin, setStateOfOrigin] = useState('')
   const [lga, setLga] = useState('')
   const [residency, setResidency] = useState('')
@@ -112,8 +121,28 @@ export default function EnrollStudentPage() {
   const applicationId = searchParams.get('application')
   const { data: applicationDetail } = useApplication(applicationId)
   const application = applicationDetail?.application
+  // The learner joins the session (and term) their intake was for
+  const { data: intakes = [] } = useIntakes()
+  const admittedIntake = application ? intakes.find((i) => i.id === application.intakeId) : undefined
+  const admittedFor = admittedIntake?.sessionId
+    ? { sessionId: admittedIntake.sessionId, termId: admittedIntake.termId, intakeName: admittedIntake.name }
+    : undefined
   /** Details from the admission application are fixed: they are what the guardian applied with and accepted. */
   const locked = !!application
+  // Guardian email check (not for an admitted applicant: their details are fixed by the application)
+  const guardianLookup = useGuardianLookup(guardianEmail, !locked)
+  const guardianFromAccount = !locked && detailsFromAccount(guardianLookup.result)
+  const [guardianFilledFor, setGuardianFilledFor] = useState('')
+  useEffect(() => {
+    const r = guardianLookup.result
+    const key = guardianEmail.trim().toLowerCase()
+    if (locked || r?.status !== 'HERE' || guardianFilledFor === key) return
+    setGuardianFilledFor(key)
+    if (r.firstName) setGuardianFirstName(r.firstName)
+    if (r.lastName) setGuardianLastName(r.lastName)
+    if (r.phone) setGuardianPhone(r.phone)
+    if (r.relationship) setGuardianRelationship((x) => x || r.relationship!)
+  }, [guardianLookup.result, guardianFilledFor, guardianEmail, locked])
   useEffect(() => {
     if (!application) return
     const tier = (Object.keys(TIER_SECTION) as AcademicTier[]).find((t) => TIER_SECTION[t] === application.section)
@@ -155,12 +184,27 @@ export default function EnrollStudentPage() {
   if (isNigerian && !lga) errors.lga = 'Select the LGA'
   if (!nationality) errors.nationality = 'Select the nationality'
   if (!admissionType) errors.admissionType = 'Select the admission type'
-  if (!guardianFirstName.trim()) errors.guardianFirstName = "Enter the guardian's first name"
-  if (!guardianLastName.trim()) errors.guardianLastName = "Enter the guardian's surname"
+  // A direct enrolment says how the learner is joining (new applicants go through Admissions)
+  if (!application && !joiningRoute) errors.joiningRoute = 'Say how this learner is joining'
+  if (!application && joiningRoute === 'SPECIAL_PLACEMENT' && !joiningNote.trim()) errors.joiningNote = 'Give the reason for a special placement'
+  // Existing and returning learners keep the number the school already gave them
+  const keepsNumber = !application && (joiningRoute === 'MIGRATED' || joiningRoute === 'RETURNING')
+  const typedNumber = keepsNumber ? existingAdmissionNumber.trim() : ''
+  if (keepsNumber && joiningRoute === 'MIGRATED' && !typedNumber) errors.existingAdmissionNumber = "Enter the learner's current admission number"
+  // The same child already in the school?
+  const { matches, checking: checkingMatches } = usePossibleMatches({ firstName, lastName, dateOfBirth, admissionNumber: typedNumber })
+  const numberTakenBy = matches.find((m) => m.reason === 'Same admission number')
+  const sameChild = matches.filter((m) => m.reason === 'Same name and date of birth')
+  if (numberTakenBy) errors.existingAdmissionNumber = `${formatPersonName(numberTakenBy.name)} already has admission number ${numberTakenBy.admissionNumber}`
+  if (sameChild.length > 0 && !confirmDifferent) errors.duplicate = 'A learner with the same name and date of birth is already in the school. Check below.'
+  useEffect(() => setConfirmDifferent(false), [firstName, lastName, dateOfBirth])
+  if (!guardianFromAccount && !guardianFirstName.trim()) errors.guardianFirstName = "Enter the guardian's first name"
+  if (!guardianFromAccount && !guardianLastName.trim()) errors.guardianLastName = "Enter the guardian's surname"
   if (!guardianRelationship) errors.guardianRelationship = 'Select the relationship to the learner'
   if (!guardianEmail.trim()) errors.guardianEmail = "Enter the guardian's email"
   else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guardianEmail.trim())) errors.guardianEmail = 'Enter a valid email address'
-  const guardianPhoneProblem = phoneFieldError(guardianPhone, { required: true, label: 'Guardian phone' })
+  if (guardianLookup.result?.status === 'UNUSABLE') errors.guardianEmail = guardianLookup.result.message ?? 'This email cannot be used for a guardian'
+  const guardianPhoneProblem = guardianFromAccount ? undefined : phoneFieldError(guardianPhone, { required: true, label: 'Guardian phone' })
   if (guardianPhoneProblem) errors.guardianPhone = guardianPhoneProblem
   const emergencyPhoneProblem = phoneFieldError(emergencyPhone, { label: 'Emergency phone' })
   if (emergencyPhoneProblem) errors.emergencyPhone = emergencyPhoneProblem
@@ -266,11 +310,16 @@ export default function EnrollStudentPage() {
         religion: religion || undefined,
         nationality: nationality || undefined,
         admissionType: admissionType || undefined,
+        joiningRoute: application ? undefined : joiningRoute || undefined,
+        joiningNote: application ? undefined : joiningNote.trim() || undefined,
+        existingAdmissionNumber: typedNumber || undefined,
+        confirmNotDuplicate: confirmDifferent,
+        // An existing parent account supplies the name and phone (the server fills them)
         guardian: {
-          firstName: guardianFirstName.trim(),
-          lastName: guardianLastName.trim(),
+          firstName: guardianFromAccount ? '' : guardianFirstName.trim(),
+          lastName: guardianFromAccount ? '' : guardianLastName.trim(),
           email: guardianEmail.trim(),
-          phone: guardianPhone,
+          phone: guardianFromAccount ? '' : guardianPhone,
           relationship: guardianRelationship,
         },
         emergencyContactPhone: emergencyPhone || undefined,
@@ -309,7 +358,7 @@ export default function EnrollStudentPage() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <Sidebar />
+      <UnifiedSidebar />
 
       <div className="pl-72 pt-16">
         <PageHeader />
@@ -526,6 +575,79 @@ export default function EnrollStudentPage() {
 
           {/* Main Form */}
           <form onSubmit={handleSubmit} noValidate className="space-y-6">
+            <SessionStartBanner />
+            {!application && (
+              <div data-field="joiningRoute" className="bg-white rounded-2xl shadow-sm p-6">
+                <div className="flex items-start justify-between gap-4 flex-wrap">
+                  <div>
+                    <h2 className="text-lg font-bold text-gray-900">How is this learner joining?</h2>
+                    <p className="text-sm text-gray-600 mt-0.5">
+                      This is a direct enrolment, without Admissions. The learner is active straight away, so the reason is recorded on their file and in the
+                      direct-enrolment report.
+                    </p>
+                  </div>
+                  <Link to="/admissions/new" className="text-sm font-semibold text-blue-700 hover:underline whitespace-nowrap">
+                    New applicant? Register in Admissions →
+                  </Link>
+                </div>
+                <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3" role="radiogroup" aria-label="How is this learner joining?">
+                  {JOINING_ROUTES.map((r) => {
+                    const on = joiningRoute === r.value
+                    return (
+                      <button
+                        key={r.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => setJoiningRoute(r.value)}
+                        className={`text-left rounded-xl p-3.5 ring-1 transition ${on ? 'ring-2 ring-blue-600 bg-blue-50' : 'ring-gray-200 hover:ring-blue-300 bg-white'}`}
+                      >
+                        <span className={`material-symbols-outlined text-[22px] ${on ? 'text-blue-700' : 'text-gray-500'}`}>{r.icon}</span>
+                        <span className="block font-semibold text-sm text-gray-900 mt-1">{r.label}</span>
+                        <span className="block text-xs text-gray-600 mt-0.5">{r.hint}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+                <FieldError k="joiningRoute" />
+                {joiningRoute && (
+                  <div data-field="joiningNote" className="mt-4">
+                    <label className="block text-sm font-semibold text-gray-900 mb-2">
+                      Note {joiningRoute === 'SPECIAL_PLACEMENT' ? <span className="text-red-600">*</span> : <span className="font-normal text-gray-500">(optional)</span>}
+                    </label>
+                    <input
+                      value={joiningNote}
+                      onChange={(e) => setJoiningNote(e.target.value)}
+                      maxLength={300}
+                      placeholder={JOINING_ROUTES.find((r) => r.value === joiningRoute)?.notePlaceholder}
+                      className={"w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600" + bad('joiningNote')}
+                    />
+                    <FieldError k="joiningNote" />
+                  </div>
+                )}
+                {keepsNumber && (
+                  <div data-field="existingAdmissionNumber" className="mt-4 max-w-md">
+                    <label className="block text-sm font-semibold text-gray-900 mb-2">
+                      Current admission number{' '}
+                      {joiningRoute === 'MIGRATED' ? <span className="text-red-600">*</span> : <span className="font-normal text-gray-500">(if they had one)</span>}
+                    </label>
+                    <input
+                      value={existingAdmissionNumber}
+                      onChange={(e) => setExistingAdmissionNumber(e.target.value)}
+                      maxLength={40}
+                      placeholder="e.g. FAG/2022/0145"
+                      className={"w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-mono focus:outline-none focus:ring-2 focus:ring-blue-600" + bad('existingAdmissionNumber')}
+                    />
+                    <FieldError k="existingAdmissionNumber" />
+                    <p className="text-xs text-gray-500 mt-1">
+                      {joiningRoute === 'MIGRATED'
+                        ? 'Kept as it is on their file and report cards. No new number is made.'
+                        : 'Leave blank to give them a new number. A learner archived in the system is brought back with Restore instead (see below).'}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
             {/* SECTION 1: Academic Placement (Tier-Specific) */}
             <div className="bg-white rounded-2xl shadow-sm p-6 space-y-6">
               <div className="flex items-center justify-between pb-4 border-b border-gray-200">
@@ -552,6 +674,7 @@ export default function EnrollStudentPage() {
                     value={placement}
                     onChange={setPlacement}
                     levelLocked={locked}
+                    admittedFor={admittedFor}
                   />
                   <div data-field="placement" className="-mt-4">
                     <FieldError k="placement" />
@@ -602,6 +725,7 @@ export default function EnrollStudentPage() {
                     value={placement}
                     onChange={setPlacement}
                     levelLocked={locked}
+                    admittedFor={admittedFor}
                   />
                   <div data-field="placement" className="-mt-4">
                     <FieldError k="placement" />
@@ -643,6 +767,7 @@ export default function EnrollStudentPage() {
                     value={placement}
                     onChange={setPlacement}
                     levelLocked={locked}
+                    admittedFor={admittedFor}
                   />
                   <div data-field="placement" className="-mt-4">
                     <FieldError k="placement" />
@@ -759,6 +884,7 @@ export default function EnrollStudentPage() {
                     value={placement}
                     onChange={setPlacement}
                     levelLocked={locked}
+                    admittedFor={admittedFor}
                   />
                   <div data-field="placement" className="-mt-4">
                     <FieldError k="placement" />
@@ -1101,6 +1227,29 @@ export default function EnrollStudentPage() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div data-field="guardianEmail">
+                  <label className="block text-sm font-semibold text-gray-900 mb-2">Guardian Email (Portal Login) <span className="text-red-600">*</span></label>
+                  <input
+                    type="email"
+                    className={"w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600 read-only:bg-gray-100 read-only:text-gray-600 read-only:cursor-not-allowed read-only:focus:ring-0" + bad('guardianEmail')}
+                    placeholder="e.g., adewale.johnson@example.com"
+                    value={guardianEmail}
+                    readOnly={locked}
+                    onChange={(e) => setGuardianEmail(e.target.value)}
+                  />
+                  <FieldError k="guardianEmail" />
+                  {!locked && <GuardianEmailHint result={guardianLookup.result} checking={guardianLookup.checking} />}
+                  <p className="text-xs text-gray-500 mt-1">
+                    New guardians get a verification email to activate their portal account. A guardian already registered (e.g. for a sibling) is linked automatically.
+                  </p>
+                </div>
+
+                {guardianFromAccount ? (
+                  <div className="md:col-span-1 lg:col-span-2 rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-600 self-start">
+                    Name and phone come from the parent's own account, which they keep up to date. You don't need to type them.
+                  </div>
+                ) : (
+                  <>
                 <div data-field="guardianFirstName">
                   <label className="block text-sm font-semibold text-gray-900 mb-2">Primary Guardian First Name <span className="text-red-600">*</span></label>
                   <input
@@ -1129,6 +1278,20 @@ export default function EnrollStudentPage() {
                   <FieldError k="guardianLastName" />
                 </div>
 
+                <div data-field="guardianPhone">
+                  <label className="block text-sm font-semibold text-gray-900 mb-2">Primary Phone (SMS) <span className="text-red-600">*</span></label>
+                  <PhoneInput
+                    value={guardianPhone}
+                    onChange={setGuardianPhone}
+                    disabled={locked}
+                    label="Guardian phone"
+                    error={err('guardianPhone')}
+                    className={"w-full pr-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-mono focus:outline-none focus:ring-2 focus:ring-blue-600" + bad('guardianPhone')}
+                  />
+                </div>
+
+                  </>
+                )}
                 <div data-field="guardianRelationship">
                   <label className="block text-sm font-semibold text-gray-900 mb-2">Relationship to Learner <span className="text-red-600">*</span></label>
                   <CodeSetSelect
@@ -1142,34 +1305,6 @@ export default function EnrollStudentPage() {
                     className={selectCls + bad('guardianRelationship')}
                   />
                   <FieldError k="guardianRelationship" />
-                </div>
-
-                <div data-field="guardianEmail">
-                  <label className="block text-sm font-semibold text-gray-900 mb-2">Guardian Email (Portal Login) <span className="text-red-600">*</span></label>
-                  <input
-                    type="email"
-                    className={"w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600 read-only:bg-gray-100 read-only:text-gray-600 read-only:cursor-not-allowed read-only:focus:ring-0" + bad('guardianEmail')}
-                    placeholder="e.g., adewale.johnson@example.com"
-                    value={guardianEmail}
-                    readOnly={locked}
-                    onChange={(e) => setGuardianEmail(e.target.value)}
-                  />
-                  <FieldError k="guardianEmail" />
-                  <p className="text-xs text-gray-500 mt-1">
-                    New guardians get a verification email to activate their portal account. A guardian already registered (e.g. for a sibling) is linked automatically.
-                  </p>
-                </div>
-
-                <div data-field="guardianPhone">
-                  <label className="block text-sm font-semibold text-gray-900 mb-2">Primary Phone (SMS) <span className="text-red-600">*</span></label>
-                  <PhoneInput
-                    value={guardianPhone}
-                    onChange={setGuardianPhone}
-                    disabled={locked}
-                    label="Guardian phone"
-                    error={err('guardianPhone')}
-                    className={"w-full pr-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-mono focus:outline-none focus:ring-2 focus:ring-blue-600" + bad('guardianPhone')}
-                  />
                 </div>
 
                 <div data-field="emergencyPhone">
@@ -1315,6 +1450,60 @@ export default function EnrollStudentPage() {
                 </label>
               </div>
             </div>
+
+            {/* The same child already in the school? */}
+            {(sameChild.length > 0 || (joiningRoute === 'RETURNING' && !application)) && (
+              <div data-field="duplicate" className={`rounded-2xl p-5 ring-1 ${sameChild.length > 0 ? 'bg-amber-50 ring-amber-200' : 'bg-white ring-gray-200'}`}>
+                <h3 className="font-bold text-gray-900 flex items-center gap-2">
+                  <span className="material-symbols-outlined text-[20px] text-amber-700">{sameChild.length > 0 ? 'person_search' : 'undo'}</span>
+                  {sameChild.length > 0 ? 'Is this the same child?' : 'Returning learner'}
+                  {checkingMatches && <span className="text-xs font-normal text-gray-500">checking…</span>}
+                </h3>
+                {sameChild.length === 0 ? (
+                  <p className="text-sm text-gray-600 mt-1">
+                    Fill in the learner's name and date of birth: if they were archived in the system, they're shown here to restore with their old number, class
+                    history and results.
+                  </p>
+                ) : (
+                  <>
+                    <p className="text-sm text-gray-700 mt-1">
+                      {sameChild.length === 1 ? 'A learner' : `${sameChild.length} learners`} in this school {sameChild.length === 1 ? 'has' : 'have'} the same name and
+                      date of birth. If it is the same child, don't enrol them again.
+                    </p>
+                    <ul className="mt-3 space-y-2">
+                      {sameChild.map((m) => {
+                        const archived = m.status !== 'ACTIVE'
+                        return (
+                          <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl px-4 py-3 ring-1 ring-amber-100">
+                            <div>
+                              <p className="font-semibold text-gray-900">{formatPersonName(m.name)}</p>
+                              <p className="text-xs text-gray-600">
+                                {m.admissionNumber}
+                                {m.className ? ` · ${m.className}` : ''} ·{' '}
+                                {archived
+                                  ? `archived${m.archivedAt ? ` ${new Date(m.archivedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}`
+                                  : 'active'}
+                              </p>
+                            </div>
+                            <Link
+                              to={archived ? `/students/${m.id}?restore=1` : `/students/${m.id}`}
+                              className={`px-4 py-2 rounded-lg text-sm font-semibold ${archived ? 'bg-green-600 text-white hover:bg-green-700' : 'bg-gray-100 text-gray-800 hover:bg-gray-200'}`}
+                            >
+                              {archived ? 'Bring back with Restore' : 'Open their record'}
+                            </Link>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                    <label className="mt-4 flex items-start gap-2 text-sm text-gray-800">
+                      <input type="checkbox" checked={confirmDifferent} onChange={(e) => setConfirmDifferent(e.target.checked)} className="mt-0.5 w-4 h-4 accent-blue-600" />
+                      <span>It's a different child (for example a twin or a namesake). Enrol as a new learner.</span>
+                    </label>
+                    <FieldError k="duplicate" />
+                  </>
+                )}
+              </div>
+            )}
 
             {/* Action Bar */}
             <div className="sticky bottom-4 bg-white/90 backdrop-blur-xl rounded-2xl shadow-xl p-4 flex flex-col md:flex-row items-center justify-between gap-4">

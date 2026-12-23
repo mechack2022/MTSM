@@ -5,7 +5,10 @@ import com.school.attendance.common.exception.DuplicateResourceException;
 import com.school.attendance.common.util.PasswordGenerator;
 import com.school.attendance.common.util.PhoneNumberValidator;
 import com.school.attendance.email.entity.EmailVerification;
+import com.school.attendance.email.service.EmailService;
 import com.school.attendance.email.service.EmailVerificationService;
+import com.school.attendance.school.entity.School;
+import com.school.attendance.school.repository.SchoolRepository;
 import com.school.attendance.keycloak.KeycloakUserService;
 import com.school.attendance.student.dto.EnrollStudentRequest.GuardianDetails;
 import com.school.attendance.user.entity.User;
@@ -15,11 +18,16 @@ import com.school.attendance.user.repository.UserRoleRepository;
 import com.school.attendance.user.service.UserContactRules;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.util.HtmlUtils;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.Locale;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -47,6 +55,11 @@ public class GuardianAccountService {
     private final KeycloakUserService keycloakUserService;
     private final EmailVerificationService emailVerificationService;
     private final UserContactRules contactRules;
+    private final EmailService emailService;
+    private final SchoolRepository schoolRepository;
+
+    @Value("${app.mail.app-url:http://localhost:3000}")
+    private String appUrl;
 
     public record GuardianAccount(User user, boolean created) {}
 
@@ -56,7 +69,28 @@ public class GuardianAccountService {
     }
 
     @Transactional
+    /**
+     * Fills a blank name or phone from the parent account the email already has, so a school
+     * doesn't retype them (and can't see them before the link). Without an account they are required.
+     */
+    public void complete(UUID tenantId, GuardianDetails d) {
+        var account = contactRules.reusableGuardian(tenantId, d.getEmail());
+        if (blank(d.getFirstName())) d.setFirstName(account.map(User::getFirstName).orElse(null));
+        if (blank(d.getLastName())) d.setLastName(account.map(User::getLastName).orElse(null));
+        if (blank(d.getPhone())) d.setPhone(account.map(User::getPhone).orElse(null));
+        Map<String, String> missing = new LinkedHashMap<>();
+        if (blank(d.getFirstName())) missing.put("guardian.firstName", "Guardian first name is required");
+        if (blank(d.getLastName())) missing.put("guardian.lastName", "Guardian surname is required");
+        if (blank(d.getPhone())) missing.put("guardian.phone", "Guardian phone is required");
+        if (!missing.isEmpty()) throw new com.school.attendance.common.exception.FieldValidationException(missing);
+    }
+
+    private static boolean blank(String s) {
+        return s == null || s.isBlank();
+    }
+
     public GuardianAccount findOrCreate(UUID tenantId, UUID schoolId, UUID createdBy, GuardianDetails details) {
+        complete(tenantId, details);
         String email = details.getEmail().trim().toLowerCase(Locale.ROOT);
         String phone = normalizePhone(details.getPhone());
         // Same rule the admission form checks up front (deactivated, other organisation, phone in use)
@@ -65,8 +99,13 @@ public class GuardianAccountService {
         var existing = userRepository.findByEmail(email);
         if (existing.isPresent()) {
             User user = existing.get();
+            // A school this parent wasn't linked to before: tell them (a wrong link is then noticed)
+            boolean newSchool = userRoleRepository.findSchoolRoleAnyState(user.getId(), GUARDIAN_ROLE, schoolId).isEmpty();
             ensureGuardianRole(user, tenantId, schoolId, createdBy);
             log.info("Linked existing user {} as guardian for school {}", user.getId(), schoolId);
+            // One parent, one login: a school of another organisation reuses the account and
+            // tells the parent, who signs in as usual. No new password is sent.
+            if (newSchool) notifyLinked(user, schoolId);
             return new GuardianAccount(user, false);
         }
 
@@ -143,6 +182,36 @@ public class GuardianAccountService {
     }
 
     /**
+     * Has this guardian signed in to the app? From then on their name, phone and email are theirs:
+     * schools can no longer change them. Known from our own record, or from Keycloak (a login
+     * that has replaced its temporary password has signed in), which is then recorded.
+     */
+    public boolean hasSignedIn(User user) {
+        if (user.getFirstSignedInAt() != null) return true;
+        if (user.getKeycloakId() == null) return false;
+        boolean signedIn;
+        try {
+            signedIn = keycloakUserService.hasCompletedFirstSignIn(user.getKeycloakId());
+        } catch (Exception e) {
+            // Can't tell: refuse the school's edit rather than overwrite details the parent may own
+            throw new BusinessException("Can't check the guardian's account right now. Please try again shortly.");
+        }
+        if (signedIn) {
+            user.setFirstSignedInAt(LocalDateTime.now());
+            userRepository.save(user);
+        }
+        return signedIn;
+    }
+
+    /** Records the guardian's first sign-in (called by the parent pages). */
+    public void recordSignIn(User user) {
+        if (user.getFirstSignedInAt() == null) {
+            user.setFirstSignedInAt(LocalDateTime.now());
+            userRepository.save(user);
+        }
+    }
+
+    /**
      * Corrects a guardian's own account: name, phone and email. The account is shared by
      * all their linked learners. A new email becomes their login: it is marked unverified
      * in Keycloak and a verification email goes to the new address.
@@ -190,5 +259,37 @@ public class GuardianAccountService {
             log.info("Guardian {} email changed; verification sent to the new address", user.getId());
         }
         return emailChanged;
+    }
+
+    private void notifyLinked(User user, UUID schoolId) {
+        String school = schoolRepository.findById(schoolId).map(School::getName).orElse("A new school");
+        String to = user.getEmail();
+        String name = user.getFullName();
+        Runnable send = () -> {
+            try {
+                emailService.sendHtmlEmail(to, school + " has linked your child to your account",
+                        "<p>Dear " + HtmlUtils.htmlEscape(name) + ",</p>"
+                                + "<p><b>" + HtmlUtils.htmlEscape(school) + "</b> has added your child to your parent account.</p>"
+                                + "<p>Sign in with your usual email and password to see them alongside your other children: "
+                                + "<a href=\"" + appUrl + "\">" + appUrl + "</a></p>"
+                                + "<p><b>Has your child moved from another school?</b> Let the old school know, so they stop "
+                                + "marking your child absent: in the parent portal, open your child at the old school and choose "
+                                + "<i>Tell the school my child has left</i>. The old school isn't told where your child has gone. "
+                                + "You can also download a transfer pack there to give the new school.</p>"
+                                + "<p>If you don't recognise this school, please contact them.</p>");
+            } catch (Exception e) {
+                log.warn("Could not send the linked-account email to {}: {}", to, e.getMessage());
+            }
+        };
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    send.run();
+                }
+            });
+        } else {
+            send.run();
+        }
     }
 }

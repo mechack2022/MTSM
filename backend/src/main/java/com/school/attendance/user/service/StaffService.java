@@ -11,6 +11,7 @@ import com.school.attendance.school.entity.School;
 import com.school.attendance.school.repository.SchoolRepository;
 import com.school.attendance.user.dto.CreateStaffRequest;
 import com.school.attendance.user.dto.StaffResponse;
+import com.school.attendance.user.dto.StaffLoginStatus;
 import com.school.attendance.user.dto.UpdateStaffRequest;
 import com.school.attendance.user.entity.SchoolSection;
 import com.school.attendance.user.entity.Staff;
@@ -24,6 +25,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.school.attendance.common.exception.BusinessException;
+import com.school.attendance.user.entity.AccessRole;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -47,6 +50,12 @@ public class StaffService {
 
     @Transactional
     public StaffResponse createStaff(UUID schoolId, UUID tenantId, UUID createdBy, CreateStaffRequest request) {
+        return createStaff(schoolId, tenantId, createdBy, request, true);
+    }
+
+    /** {@code byAdmin}: the School Admin is adding. Only they give School Admin, Principal or Head Teacher access. */
+    @Transactional
+    public StaffResponse createStaff(UUID schoolId, UUID tenantId, UUID createdBy, CreateStaffRequest request, boolean byAdmin) {
         // Phones are stored as +234XXXXXXXXXX
         request.setPhone(PhoneNumberValidator.formatOptional(request.getPhone()));
         if (request.getNextOfKin() != null) {
@@ -68,6 +77,11 @@ public class StaffService {
             );
         }
 
+        AccessRole access = request.getAccessRole() != null ? request.getAccessRole() : AccessRole.defaultFor(request.getPrimaryRole());
+        if (!byAdmin && AccessRole.ADMIN_GRANTS.contains(access)) {
+            throw new BusinessException("Only the School Admin can give " + access.label() + " access.");
+        }
+
         validateCodeSetFields(schoolId, request.getGender(), request.getDepartment(),
                 request.getHighestQualification(), request.getEmploymentType(),
                 request.getNextOfKin() != null ? request.getNextOfKin().getRelationship() : null);
@@ -84,6 +98,7 @@ public class StaffService {
                 .phone(request.getPhone())
                 .schoolSection(request.getSchoolSection())
                 .primaryRole(request.getPrimaryRole())
+                .accessRole(access.name())
                 .department(request.getDepartment())
                 .highestQualification(request.getHighestQualification())
                 .trcnLicenseNumber(request.getTrcnLicenseNumber())
@@ -103,7 +118,7 @@ public class StaffService {
         String tempPassword = null;
         try {
             tempPassword = PasswordGenerator.generatePassword();
-            String keycloakRole = StaffRoleMapper.toKeycloakRole(request.getPrimaryRole());
+            String keycloakRole = access.keycloakRole();
 
             String keycloakUserId = keycloakUserService.createUserWithTenantAndSchool(
                     request.getEmail(),
@@ -114,6 +129,9 @@ public class StaffService {
                     tenantId,
                     schoolId
             );
+
+            // A login without its role sees nothing: make sure the role exists and is on the login
+            keycloakUserService.assignRealmRoleStrict(keycloakUserId, keycloakRole);
 
             savedStaff.setUserId(UUID.fromString(keycloakUserId));
             savedStaff.setAccountProvisioned(true);
@@ -262,7 +280,8 @@ public class StaffService {
             String oldStatus = staff.getEmploymentStatus();
             String newStatus = request.getEmploymentStatus();
 
-            if (staff.getUserId() != null && !newStatus.equals(oldStatus)) {
+            if (staff.getUserId() != null && !newStatus.equals(oldStatus)
+                    && keycloakUserService.userExists(staff.getUserId().toString())) {
                 syncKeycloakAccountStatus(staff.getUserId(), newStatus);
             }
             staff.setEmploymentStatus(newStatus);
@@ -387,14 +406,14 @@ public class StaffService {
         return String.format("%s-%s-%05d", schoolCode, sectionCode, count + 1);
     }
 
-    private void sendStaffInvitation(Staff staff, String tempPassword) {
+    private boolean sendStaffInvitation(Staff staff, String tempPassword) {
         try {
             School school = schoolRepository.findById(staff.getSchoolId())
                     .orElseThrow(() -> new ResourceNotFoundException("School not found with id: " + staff.getSchoolId()));
 
             String loginUrl = String.format("%s/login", appUrl);
 
-            log.info("Attempting to send invitation email to: {} with password: {}", staff.getEmail(), tempPassword);
+            log.info("Attempting to send invitation email to: {}", staff.getEmail());
 
             emailService.sendStaffInvitationEmail(
                     staff.getEmail(),
@@ -410,11 +429,154 @@ public class StaffService {
 
             log.info("SUCCESS: Invitation email sent to staff: {} ({}) at {}",
                     staff.getStaffNumber(), staff.getFullName(), staff.getEmail());
+            return true;
         } catch (Exception e) {
             log.error("FAILED: Could not send invitation email to staff: {} - Error: {}",
                     staff.getEmail(), e.getMessage(), e);
             log.warn("Staff account was created but invitation email was not sent. Please send credentials manually.");
+            return false;
         }
+    }
+
+    // =========================================================================
+    // Login and app access
+    // =========================================================================
+
+    private Staff staffAt(UUID id, UUID schoolId) {
+        Staff staff = staffRepository.findByIdAndDeletedAtIsNull(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Staff not found with id: " + id));
+        if (!staff.getSchoolId().equals(schoolId)) throw new ResourceNotFoundException("Staff not found with id: " + id);
+        return staff;
+    }
+
+    @Transactional(readOnly = true)
+    public StaffLoginStatus loginStatus(UUID id, UUID schoolId) {
+        return loginStatus(staffAt(id, schoolId));
+    }
+
+    private StaffLoginStatus loginStatus(Staff staff) {
+        String suggested = AccessRole.defaultFor(staff.getPrimaryRole()).name();
+        AccessRole recorded = staff.getAccessRole() == null ? null : AccessRole.valueOf(staff.getAccessRole());
+        String state = "NONE";
+        AccessRole live = null;
+        if (staff.getUserId() != null) {
+            String kc = staff.getUserId().toString();
+            if (!keycloakUserService.userExists(kc)) {
+                state = "BROKEN";
+            } else {
+                state = keycloakUserService.isUserEnabled(kc) ? "ACTIVE" : "DISABLED";
+                live = AccessRole.fromRealmRoles(keycloakUserService.realmRoleNames(kc));
+            }
+        }
+        boolean hasLogin = state.equals("ACTIVE") || state.equals("DISABLED");
+        AccessRole shown = hasLogin ? live : recorded;
+        return new StaffLoginStatus(state,
+                shown == null ? null : shown.name(),
+                shown == null ? null : shown.label(),
+                suggested,
+                hasLogin && recorded != null && recorded != live,
+                staff.getInvitationSentAt(), staff.getAccountActivatedAt(), null);
+    }
+
+    /**
+     * Creates a login for a staff member who has none, or whose login no longer exists,
+     * and emails them a temporary password.
+     */
+    @Transactional
+    public StaffLoginStatus createLogin(UUID id, UUID schoolId, UUID by, AccessRole access, boolean byAdmin) {
+        Staff staff = staffAt(id, schoolId);
+        if (access == null) access = AccessRole.defaultFor(staff.getPrimaryRole());
+        if (!byAdmin && AccessRole.ADMIN_GRANTS.contains(access)) {
+            throw new BusinessException("Only the School Admin can give " + access.label() + " access.");
+        }
+        if (!"ACTIVE".equals(staff.getEmploymentStatus()) && !"ON_LEAVE".equals(staff.getEmploymentStatus())) {
+            throw new BusinessException("Activate this staff member before creating their login.");
+        }
+        if (staff.getUserId() != null && keycloakUserService.userExists(staff.getUserId().toString())) {
+            throw new BusinessException("This staff member already has a login.");
+        }
+        // Never take over a login someone already has: it may be another person's or carry other access
+        if (keycloakUserService.getUserByEmail(staff.getEmail()).isPresent()) {
+            throw new BusinessException("A login with " + staff.getEmail()
+                    + " already exists but is not linked to this staff member. Use a different email, or ask the platform admin to link it.");
+        }
+
+        String tempPassword = PasswordGenerator.generatePassword();
+        String keycloakId = keycloakUserService.createUserWithTenantAndSchool(staff.getEmail(), staff.getFirstName(),
+                staff.getLastName(), tempPassword, access.keycloakRole(), staff.getTenantId(), staff.getSchoolId());
+        try {
+            keycloakUserService.assignRealmRoleStrict(keycloakId, access.keycloakRole());
+        } catch (RuntimeException e) {
+            keycloakUserService.deleteUser(keycloakId); // no login without its role
+            throw new BusinessException("Could not give the login " + access.label() + " access. Nothing was created.");
+        }
+
+        staff.setUserId(UUID.fromString(keycloakId));
+        staff.setAccountProvisioned(true);
+        staff.setAccountActivatedAt(null);
+        staff.setInvitationAcceptedAt(null);
+        staff.setAccessRole(access.name());
+        staff.setUpdatedBy(by);
+        staffRepository.save(staff);
+
+        User user = userRepository.findByEmail(staff.getEmail()).orElse(null);
+        if (user == null) {
+            boolean phoneFree = staff.getPhone() == null || !userRepository.existsByPhone(staff.getPhone());
+            user = User.builder()
+                    .email(staff.getEmail())
+                    .firstName(staff.getFirstName())
+                    .lastName(staff.getLastName())
+                    .phone(phoneFree ? staff.getPhone() : null)
+                    .emailVerified(false)
+                    .tenantId(staff.getTenantId())
+                    .isPlatformAdmin(false)
+                    .createdBy(by)
+                    .build();
+        }
+        user.setKeycloakId(keycloakId);
+        userRepository.save(user);
+        log.info("Created login for staff {} with access {}", staff.getStaffNumber(), access);
+
+        boolean sent = sendStaffInvitation(staff, tempPassword);
+        return loginStatus(staff).withInvitationSent(sent);
+    }
+
+    /** Gives a new temporary password and emails it. */
+    @Transactional
+    public StaffLoginStatus resendLogin(UUID id, UUID schoolId) {
+        Staff staff = staffAt(id, schoolId);
+        if (staff.getUserId() == null || !keycloakUserService.userExists(staff.getUserId().toString())) {
+            throw new BusinessException("This staff member has no login yet. Create one first.");
+        }
+        String tempPassword = PasswordGenerator.generatePassword();
+        keycloakUserService.setUserPassword(staff.getUserId().toString(), tempPassword, true);
+        boolean sent = sendStaffInvitation(staff, tempPassword);
+        return loginStatus(staff).withInvitationSent(sent);
+    }
+
+    /** Changes what a staff member can do in the app: their login's role, and the record. */
+    @Transactional
+    public StaffLoginStatus changeAccess(UUID id, UUID schoolId, UUID by, AccessRole access, boolean byAdmin) {
+        if (access == null) throw new BusinessException("Choose the app access.");
+        Staff staff = staffAt(id, schoolId);
+        if (staff.getUserId() != null && staff.getUserId().equals(by)) {
+            throw new BusinessException("You can't change your own access. Ask another School Admin.");
+        }
+        boolean hasLogin = staff.getUserId() != null && keycloakUserService.userExists(staff.getUserId().toString());
+        AccessRole current = hasLogin
+                ? AccessRole.fromRealmRoles(keycloakUserService.realmRoleNames(staff.getUserId().toString()))
+                : (staff.getAccessRole() == null ? null : AccessRole.valueOf(staff.getAccessRole()));
+        if (!byAdmin && (AccessRole.ADMIN_GRANTS.contains(access) || (current != null && AccessRole.ADMIN_GRANTS.contains(current)))) {
+            throw new BusinessException("Only the School Admin can give, or change, School Admin, Principal or Head Teacher access.");
+        }
+        if (hasLogin) {
+            keycloakUserService.replaceRealmRole(staff.getUserId().toString(), access.keycloakRole(), AccessRole.APP_ROLES);
+        }
+        staff.setAccessRole(access.name());
+        staff.setUpdatedBy(by);
+        staffRepository.save(staff);
+        log.info("Changed access for staff {} from {} to {}", staff.getStaffNumber(), current, access);
+        return loginStatus(staff);
     }
 
     private StaffResponse toStaffResponse(Staff staff) {
@@ -433,6 +595,8 @@ public class StaffService {
                 .schoolSectionDisplay(staff.getSchoolSection() != null ? staff.getSchoolSection().getDisplayName() : null)
                 .primaryRole(staff.getPrimaryRole())
                 .primaryRoleDisplay(staff.getPrimaryRole() != null ? staff.getPrimaryRole().getDisplayName() : null)
+                .accessRole(staff.getAccessRole())
+                .accessRoleDisplay(staff.getAccessRole() == null ? null : AccessRole.valueOf(staff.getAccessRole()).label())
                 .department(staff.getDepartment())
                 .highestQualification(staff.getHighestQualification())
                 .trcnLicenseNumber(staff.getTrcnLicenseNumber())

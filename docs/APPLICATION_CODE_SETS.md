@@ -366,7 +366,13 @@ Platform-seeded; tenant may **relabel** at most. Code logic branches on them.
 
 ---
 
-## 9A. Multi-tenant scoping — one system, every tenant's own code sets
+## 9A. Multi-tenant scoping — general lists once, plus every tenant's own code sets
+
+> **Update 2026-12-21:** every built-in list (all 27, from gender and blood group to residency,
+> transport, staff departments, meal and nap plans) is now a **general list**: one copy with no
+> tenant, seeded at startup, kept only by the platform admin, read by every tenant, and Enforced
+> (schools pick from it). Tenants no longer get copies and "Seed defaults" is gone. A tenant
+> creates only its own lists (e.g. CCA Clubs); the rest of this section holds for those.
 
 ### 9A.1 The problem
 
@@ -392,7 +398,8 @@ school additions where allowed), and never another tenant's.
 
 For a field bound to list `KEY`, for a user in tenant **T** at school **S**:
 
-1. Take tenant **T**'s values for `KEY`.
+0. If `KEY` is a **general list** → its values, the same for everyone (a tenant set with the same code is ignored).
+1. Otherwise take tenant **T**'s values for `KEY`.
 2. If the list's policy for T is **Append** → also add school **S**'s own values.
    If S has a **Custom** configuration (where allowed) → S's values replace T's.
    If **Enforced** → T's values only.
@@ -406,8 +413,9 @@ Every field in every form uses this rule. Nothing is special-cased per field, wh
 
 | Kind | Values come from | Tenant can | Examples |
 |---|---|---|---|
-| **System-locked** | Platform seed | Relabel only | `EDUCATION_TIER`, `CLASS_LEVEL`, `ATTENDANCE_STATUS` |
-| **Tenant-managed** | Seeded from a platform **template** when the tenant is provisioned, then **owned by the tenant** | Add, rename, retire | `BLOOD_GROUP`, `RELIGION`, `INCIDENT_TYPE`, `DOCUMENT_TYPE` |
+| **General** | One platform copy (`tenant_id` null), seeded at startup, kept by the platform admin | Read only | `GENDER`, `BLOOD_GROUP`, `TRANSPORT_MODE`, `STAFF_DEPARTMENT` |
+| **System-locked** | Platform seed | Relabel only | `EDUCATION_TIER`, `CLASS_LEVEL` |
+| ~~Tenant-managed~~ | No longer used: every built-in list is general | — | — |
 | **Module-backed** | A tenant config module with richer data | Manage in that module | `SPORTS_HOUSE` (Sports Houses), `SUBJECT` (Subjects Catalogue), `ACADEMIC_SESSION` (Academic Calendar) |
 | **Tenant custom** | Created by the tenant in the hub | Everything | `CCA_CLUBS`, `BUS_LINES` |
 
@@ -417,9 +425,9 @@ says *"source = Sports Houses module"*. The form field still just asks for `SPOR
 the resolver gets the tenant's houses from that module. The form doesn't need to know where
 the values come from.
 
-**Why copy templates into each tenant at provisioning?** After that, the tenant owns its values
-and every lookup is "this tenant's rows". There's no fallback chain to the platform at runtime,
-and one tenant's edits can't affect another tenant.
+**Why no copies per tenant?** Built-in lists are the same for every school, so they are general:
+a correction reaches every school at once and nothing is duplicated. A tenant's own lists stay
+its own, and one tenant's edits can't affect another tenant.
 
 ### 9A.5 What makes cross-tenant mix-ups impossible
 
@@ -496,8 +504,8 @@ and one tenant's edits can't affect another tenant.
 |---|---|
 | `CodeSet` / `CodeValue` entities | Tenant-owned sets and values; `kind` SYSTEM / DEFAULT / CUSTOM; `status` DRAFT / PUBLISHED / ARCHIVED; `policy` ENFORCED / APPEND; value `scope` TENANT / SCHOOL; `revision` for sync; optimistic locking |
 | `CodeGenerator` | The code rules from §9.3 (server is authoritative; the frontend mirrors them for previews) |
-| `DefaultCodeSets` | Platform templates (32 sets from §3) seeded per tenant; their codes are reserved |
-| `CodeSetService` | Create, edit, publish, archive, restore, duplicate, delete (drafts only), add / bulk add / edit / retire / restore / delete (unpublished only) / reorder values, school-appended values, seed defaults |
+| `DefaultCodeSets` | `GENERAL_LISTS` (27, one copy for everyone, seeded by `startup/GeneralCodeSetSeeder`); their codes are reserved |
+| `CodeSetService` | Create, edit, publish, archive, restore, duplicate, delete (drafts only), add / bulk add / edit / retire / restore / delete (unpublished only) / reorder values, school-appended values |
 | `CodeSetLookupService` | The §9A.3 resolution rule, plus `requireSelectableValue()` for save-time validation in other modules |
 
 **API** — `/api/v1/application-code-sets` (tenant and school always from the token)

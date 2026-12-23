@@ -142,8 +142,8 @@ export function ChangeClassModal({ student, onClose }: { student: Student; onClo
 
 // ----------------------------------------------------------------------------
 
-export function ArchiveModal({ student, onClose }: { student: Student; onClose: () => void }) {
-  const [reason, setReason] = useState('')
+export function ArchiveModal({ student, onClose, defaultReason = '' }: { student: Student; onClose: () => void; defaultReason?: string }) {
+  const [reason, setReason] = useState(defaultReason)
   const [note, setNote] = useState('')
   const archive = useArchiveStudent(student.id)
 

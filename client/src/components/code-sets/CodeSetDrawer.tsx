@@ -25,7 +25,9 @@ import {
   type CodeSetPolicy,
   type CodeValue,
 } from '@/types'
-import { attributesToText, CodeChip, fmtDate, Icon, KindBadge, pill, StatusBadge, textToAttributes } from './ui'
+import { attributesToText, CodeChip, fmtDate, GeneralBadge, Icon, KindBadge, pill, StatusBadge, textToAttributes } from './ui'
+import { useAuth } from '@/store'
+import { accessScopeOf } from '@/config/route-access'
 import { TablePager, usePagination } from '@/components/table/TablePager'
 
 const field =
@@ -60,7 +62,10 @@ function DrawerBody({ set, onClose, onDuplicate }: { set: ApplicationCodeSet; on
   const publish = usePublishCodeSet()
   const archive = useArchiveCodeSet()
   const restore = useRestoreCodeSet()
-  const readOnly = set.status === 'ARCHIVED'
+  const { user } = useAuth()
+  // General lists are kept by the platform admin; a tenant only reads them
+  const locked = set.general && accessScopeOf(user) !== 'SYSTEM'
+  const readOnly = set.status === 'ARCHIVED' || locked
   const system = set.kind === 'SYSTEM'
 
   return (
@@ -71,7 +76,7 @@ function DrawerBody({ set, onClose, onDuplicate }: { set: ApplicationCodeSet; on
           <div className="flex items-center gap-2 flex-wrap">
             <h2 className="text-xl font-semibold text-slate-900 truncate">{set.name}</h2>
             <StatusBadge status={set.status} />
-            <KindBadge kind={set.kind} />
+            {set.general ? <GeneralBadge /> : <KindBadge kind={set.kind} />}
           </div>
           <div className="mt-1.5 flex items-center gap-2 text-xs text-slate-500 flex-wrap">
             <CodeChip code={set.code} />
@@ -94,6 +99,7 @@ function DrawerBody({ set, onClose, onDuplicate }: { set: ApplicationCodeSet; on
       </div>
 
       {/* Lifecycle actions */}
+      {!locked && (
       <div className="px-6 py-3 bg-slate-50 flex items-center gap-2 flex-wrap">
         {set.status === 'DRAFT' && (
           <button
@@ -133,15 +139,23 @@ function DrawerBody({ set, onClose, onDuplicate }: { set: ApplicationCodeSet; on
           {set.activeValueCount} active / {set.valueCount} values
         </span>
       </div>
+      )}
 
       <div className="flex-1 overflow-y-auto px-6 py-5 flex flex-col gap-6">
-        {readOnly && (
+        {locked && (
+          <p className="p-3 rounded-lg bg-emerald-50 text-xs text-emerald-900 flex items-center gap-2">
+            <Icon name="public" className="text-[18px]" />
+            General list: kept by the platform and the same in every school, so there is nothing to set up here.
+            If a value you need is missing, ask the platform admin.
+          </p>
+        )}
+        {set.status === 'ARCHIVED' && (
           <p className="p-3 rounded-lg bg-slate-100 text-xs text-slate-700 flex items-center gap-2">
             <Icon name="inventory_2" className="text-[18px]" />
             Archived: hidden from forms and read-only. Existing records that use its values keep them. Restore to edit.
           </p>
         )}
-        {system && (
+        {system && !locked && (
           <p className="p-3 rounded-lg bg-violet-50 text-xs text-violet-900 flex items-center gap-2">
             <Icon name="lock" className="text-[18px]" />
             System code set: the application depends on these codes. You can rename labels and reorder values only.

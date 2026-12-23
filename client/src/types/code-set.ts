@@ -36,6 +36,8 @@ export interface ApplicationCodeSet {
   description: string | null
   category: CodeSetCategory
   kind: CodeSetKind
+  /** A general list: one copy kept by the platform admin for every tenant; read-only for tenants. */
+  general: boolean
   policy: CodeSetPolicy
   status: CodeSetStatus
   revision: number
@@ -111,11 +113,6 @@ export interface CodeSetBundle {
   schoolId: string | null
   generatedAt: string
   codeSets: Record<string, CodeSetLookup>
-}
-
-export interface SeedDefaultsResult {
-  created: string[]
-  skipped: string[]
 }
 
 export const CODE_SET_CATEGORY_LABELS: Record<CodeSetCategory, string> = {

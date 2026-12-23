@@ -14,9 +14,12 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Academic calendar (Tenant Settings → Academic Calendar).
- * The tenant always comes from the token; managing the calendar is for tenant admins,
- * reading it is open to any signed-in user of the tenant.
+ * Academic calendar. The tenant admin keeps the tenant calendar (Tenant Settings → Academic
+ * Calendar); a school admin can give their school its own sessions (School Settings → Academic
+ * Calendar). Tenant and school come from the token. Reading is open to any signed-in user, and
+ * school users read the sessions their school runs on.
+ *
+ * <p>Session and holiday writes take either admin; the service checks the session is theirs.</p>
  */
 @RestController
 @RequestMapping("/api/v1/academic-calendar")
@@ -24,6 +27,8 @@ import java.util.UUID;
 public class AcademicCalendarController {
 
     private static final String TENANT_ADMIN = "hasRole('TENANT_ADMIN')";
+    private static final String SCHOOL_ADMIN = "hasRole('SCHOOL_ADMIN')";
+    private static final String MANAGERS = "hasAnyRole('TENANT_ADMIN', 'SCHOOL_ADMIN')";
 
     private final AcademicCalendarService service;
 
@@ -55,6 +60,29 @@ public class AcademicCalendarController {
         return service.listHolidays(id);
     }
 
+    // ------------------------------------------------------- school calendar
+
+    /** The sessions the school runs on (own + tenant) and the tenant calendar for reference. */
+    @GetMapping("/school")
+    @PreAuthorize(SCHOOL_ADMIN)
+    public SchoolCalendarResponse schoolCalendar() {
+        return service.schoolCalendar();
+    }
+
+    /** A session of the school's own calendar, used instead of the tenant's for those dates. */
+    @PostMapping("/school/sessions")
+    @PreAuthorize(SCHOOL_ADMIN)
+    public ResponseEntity<SessionResponse> createSchoolSession(@Valid @RequestBody SessionRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.createSchoolSession(request));
+    }
+
+    /** Go back to the tenant calendar: unused own sessions deleted, the current one archived. */
+    @PostMapping("/school/return-to-tenant")
+    @PreAuthorize(SCHOOL_ADMIN)
+    public SchoolCalendarResponse returnToTenantCalendar() {
+        return service.returnToTenantCalendar();
+    }
+
     // -------------------------------------------------------------- sessions
 
     @PostMapping("/sessions")
@@ -65,27 +93,27 @@ public class AcademicCalendarController {
 
     /** Replaces the session's details and terms. Archived sessions are read-only. */
     @PutMapping("/sessions/{id}")
-    @PreAuthorize(TENANT_ADMIN)
+    @PreAuthorize(MANAGERS)
     public SessionResponse updateSession(@PathVariable UUID id, @Valid @RequestBody SessionRequest request) {
         return service.updateSession(id, request);
     }
 
     /** Set as current. The previous current session is archived. */
     @PostMapping("/sessions/{id}/activate")
-    @PreAuthorize(TENANT_ADMIN)
+    @PreAuthorize(MANAGERS)
     public SessionResponse activate(@PathVariable UUID id) {
         return service.activate(id);
     }
 
     @PostMapping("/sessions/{id}/archive")
-    @PreAuthorize(TENANT_ADMIN)
+    @PreAuthorize(MANAGERS)
     public SessionResponse archive(@PathVariable UUID id) {
         return service.archive(id);
     }
 
     /** Only sessions that were never current. */
     @DeleteMapping("/sessions/{id}")
-    @PreAuthorize(TENANT_ADMIN)
+    @PreAuthorize(MANAGERS)
     public ResponseEntity<Void> deleteSession(@PathVariable UUID id) {
         service.deleteSession(id);
         return ResponseEntity.noContent().build();
@@ -94,20 +122,20 @@ public class AcademicCalendarController {
     // -------------------------------------------------------------- holidays
 
     @PostMapping("/sessions/{id}/holidays")
-    @PreAuthorize(TENANT_ADMIN)
+    @PreAuthorize(MANAGERS)
     public ResponseEntity<HolidayResponse> addHoliday(@PathVariable UUID id, @Valid @RequestBody HolidayRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.addHoliday(id, request));
     }
 
     @PutMapping("/sessions/{id}/holidays/{holidayId}")
-    @PreAuthorize(TENANT_ADMIN)
+    @PreAuthorize(MANAGERS)
     public HolidayResponse updateHoliday(@PathVariable UUID id, @PathVariable UUID holidayId,
                                          @Valid @RequestBody HolidayRequest request) {
         return service.updateHoliday(id, holidayId, request);
     }
 
     @DeleteMapping("/sessions/{id}/holidays/{holidayId}")
-    @PreAuthorize(TENANT_ADMIN)
+    @PreAuthorize(MANAGERS)
     public ResponseEntity<Void> deleteHoliday(@PathVariable UUID id, @PathVariable UUID holidayId) {
         service.deleteHoliday(id, holidayId);
         return ResponseEntity.noContent().build();
@@ -115,7 +143,7 @@ public class AcademicCalendarController {
 
     /** Adds missing Nigerian public holidays (fixed dates + Easter). Safe to repeat. */
     @PostMapping("/sessions/{id}/holidays/statutory")
-    @PreAuthorize(TENANT_ADMIN)
+    @PreAuthorize(MANAGERS)
     public List<HolidayResponse> generateStatutory(@PathVariable UUID id) {
         return service.generateStatutoryHolidays(id);
     }

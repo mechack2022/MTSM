@@ -29,16 +29,26 @@ public final class AdmissionRequests {
     // ---- Intakes --------------------------------------------------------------
 
     public record SaveIntake(
-            @NotBlank(message = "Intake name is required") @Size(max = 150) String name,
-            @NotBlank(message = "Session is required") @Pattern(regexp = "\\d{4}/\\d{4}", message = "Session must look like 2027/2028") String session,
+            /**
+             * Optional words added to the name, e.g. "Second batch". The name itself is built from
+             * the session and joining term.
+             */
+            @Size(max = 60, message = "Keep the label under 60 characters") String label,
+            /** A session of the school's academic calendar. */
+            @NotNull(message = "Pick the session applicants join") UUID sessionId,
+            /** The term applicants start in; defaults to the session's first term. */
+            UUID termId,
             @NotEmpty(message = "Pick at least one tier") List<SchoolSection> sections,
-            @NotNull(message = "Opening date is required") LocalDate opensOn,
-            @NotNull(message = "Closing date is required") LocalDate closesOn,
+            /** Required unless legacy. */
+            LocalDate opensOn,
+            LocalDate closesOn,
             @NotNull(message = "Status is required") AdmissionIntake.Status status,
             /** Seats per class, e.g. {"JSS 1": 120}. A class left out has no limit. */
             java.util.Map<String, @Min(value = 0, message = "Seats cannot be negative") @Max(value = 5000, message = "Seats cannot be more than 5000") Integer> seats,
             /** Offer freed seats to the top of the waiting list automatically. */
-            Boolean autoOffer) {}
+            Boolean autoOffer,
+            /** Records from before the system: any session, no dates, seats or tests. */
+            Boolean legacy) {}
 
     // ---- Question bank --------------------------------------------------------
 
@@ -91,11 +101,15 @@ public final class AdmissionRequests {
             @NotBlank(message = "Admission type is required") String admissionType,
             @NotNull @Valid Guardian guardian) {}
 
+    /**
+     * Name and phone may be left blank when the email already has a parent account: they come
+     * from that account (see GuardianLookupService). Otherwise they are required.
+     */
     public record Guardian(
-            @NotBlank(message = "Guardian first name is required") @Size(max = 100) String firstName,
-            @NotBlank(message = "Guardian last name is required") @Size(max = 100) String lastName,
+            @Size(max = 100) String firstName,
+            @Size(max = 100) String lastName,
             @NotBlank(message = "Relationship is required") String relationship,
-            @NotBlank(message = "Guardian phone is required") @NigerianPhone String phone,
+            @NigerianPhone String phone,
             @NotBlank(message = "Guardian email is required") @Email(message = "Enter a valid email") @Size(max = 200) String email) {}
 
     public record Documents(boolean birthCertificate, boolean reportCard, boolean passportPhoto) {}
@@ -135,7 +149,11 @@ public final class AdmissionRequests {
 
     public record SavePaper(
             @NotNull(message = "Intake is required") UUID intakeId,
-            @NotBlank(message = "Paper name is required") @Size(max = 150) String name,
+            /**
+             * Optional words added to the name, e.g. "Resit" or "Saturday sitting". The name itself is
+             * built from the class and the intake ("JSS 1 Entrance Test – 2026/2027 First Term").
+             */
+            @Size(max = 60, message = "Keep the label under 60 characters") String label,
             @NotNull(message = "Tier is required") SchoolSection section,
             @NotBlank(message = "Class is required") @Size(max = 40) String level,
             @NotNull(message = "Mode is required") EntranceTestPaper.Mode mode,

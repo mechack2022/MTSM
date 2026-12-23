@@ -42,6 +42,13 @@ export interface EnrollStudentRequest {
   religion?: string
   nationality?: string
   admissionType?: string
+  /** Direct enrolment only: how the learner is joining (required then). */
+  joiningRoute?: string
+  joiningNote?: string
+  /** Existing or returning learner: the number the school already gave them. */
+  existingAdmissionNumber?: string
+  /** The school confirmed this is a different child from a learner with the same name and date of birth. */
+  confirmNotDuplicate?: boolean
 
   guardian: EnrollGuardianDetails
   emergencyContactPhone?: string
@@ -105,6 +112,9 @@ export interface Student {
   religion: string | null
   nationality: string | null
   admissionType: string | null
+  joiningRoute: string | null
+  joiningRouteLabel: string | null
+  joiningNote: string | null
   /** Primary guardian */
   guardian: StudentGuardianSummary | null
   /** All current guardians, primary first */

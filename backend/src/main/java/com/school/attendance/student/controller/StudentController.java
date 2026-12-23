@@ -40,12 +40,15 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class StudentController {
 
-    private static final String VIEW = "hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER', 'TEACHER', 'CLASS_TEACHER', 'SUBJECT_TEACHER')";
+    // The whole school's learners. Teachers see their own class's learners through /api/v1/teacher.
+    private static final String VIEW = "hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER')";
     private static final String MANAGE = "hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER')";
     private static final String GUARDIANS = "hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL')";
     private static final String ADMIN = "hasRole('SCHOOL_ADMIN')";
 
     private final StudentService studentService;
+    private final com.school.attendance.student.service.DirectEnrolmentService directEnrolments;
+    private final com.school.attendance.student.service.LeavingNoticeService leavingNotices;
     private final StudentGuardianService guardianService;
 
     /** Enrolls a learner and creates (or links) the primary guardian's account. */
@@ -181,6 +184,48 @@ public class StudentController {
             throw new BusinessException("Missing " + name + " in your session. Sign in with a school account.");
         }
         return UUID.fromString(value);
+    }
+
+    /**
+     * Learners who joined without admissions, enrolled between {@code from} and {@code to}.
+     * Tenant admin: every school of the tenant. School leaders: their own school.
+     */
+    /** Parents' reports that a learner has left this school, still to be handled. */
+    @GetMapping("/leaving-notices")
+    @PreAuthorize(VIEW)
+    public List<com.school.attendance.student.service.LeavingNoticeService.Notice> leavingNotices(@AuthenticationPrincipal Jwt jwt) {
+        return leavingNotices.open(school(jwt));
+    }
+
+    public record DismissNotice(String note) {}
+
+    /** The learner hasn't left (archiving them closes the notice instead). */
+    @PostMapping("/leaving-notices/{id}/dismiss")
+    @PreAuthorize(MANAGE)
+    public ResponseEntity<Void> dismissLeavingNotice(@PathVariable UUID id, @RequestBody DismissNotice body, @AuthenticationPrincipal Jwt jwt) {
+        leavingNotices.dismiss(id, school(jwt), body == null ? null : body.note(), actor(jwt).userId());
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Learners of this school who may be the one being enrolled (enrolment form: restore instead of a second record). */
+    @GetMapping("/possible-matches")
+    @PreAuthorize(MANAGE)
+    public List<StudentService.PossibleMatch> possibleMatches(@RequestParam(required = false) String firstName,
+                                                              @RequestParam(required = false) String lastName,
+                                                              @RequestParam(required = false) java.time.LocalDate dateOfBirth,
+                                                              @RequestParam(required = false) String admissionNumber,
+                                                              @AuthenticationPrincipal Jwt jwt) {
+        return studentService.possibleMatches(school(jwt), firstName, lastName, dateOfBirth, admissionNumber);
+    }
+
+    @GetMapping("/direct-enrolments")
+    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER')")
+    public com.school.attendance.student.service.DirectEnrolmentService.Report directEnrolments(
+            @RequestParam java.time.LocalDate from, @RequestParam java.time.LocalDate to, @AuthenticationPrincipal Jwt jwt) {
+        if (to.isBefore(from)) throw new BusinessException("The end date must be on or after the start date.");
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean tenantAdmin = auth != null && auth.getAuthorities().stream().anyMatch(a -> "ROLE_TENANT_ADMIN".equals(a.getAuthority()));
+        return directEnrolments.report(claim(jwt, "tenant_id"), tenantAdmin ? null : school(jwt), from, to);
     }
 
     private static Actor actor(Jwt jwt) {

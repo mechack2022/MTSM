@@ -8,6 +8,7 @@
 
 import { useNavigate } from 'react-router-dom'
 import { useTeacherHome } from '@/hooks/use-teacher'
+import { useMyTeaching } from '@/hooks/use-teaching'
 import { useMyAttendance } from '@/hooks/use-staff-attendance'
 import { SECTION_LABEL, errorText } from '@/lib/admissions/meta'
 import { longDate, rateTone } from '@/lib/attendance/meta'
@@ -97,7 +98,7 @@ export default function TeacherProfilePage() {
                   </div>
                   <div>
                     <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Subjects</p>
-                    <p className="text-sm text-slate-600">Subject assignments come with the next phase, once the school sets who teaches what.</p>
+                    <MySubjects onOpen={() => navigate('/teacher/teaching')} />
                   </div>
                 </div>
               </Card>
@@ -133,5 +134,23 @@ export default function TeacherProfilePage() {
         </div>
       )}
     </AttendanceShell>
+  )
+}
+
+function MySubjects({ onOpen }: { onOpen: () => void }) {
+  const { data } = useMyTeaching()
+  if (!data) return <p className="text-sm text-slate-500">Loading…</p>
+  if (data.lines.length === 0) return <p className="text-sm text-slate-600">No subjects this term yet.</p>
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {data.lines.map((l) => (
+        <span key={l.armId + l.subjectId} className="px-3 py-1.5 rounded-lg bg-slate-100 text-sm text-slate-800">
+          <b className="font-semibold">{l.armName}</b> {l.subjectName}
+        </span>
+      ))}
+      <button type="button" onClick={onOpen} className="text-sm font-semibold text-blue-700 hover:underline">
+        {data.periods} periods a week · see all
+      </button>
+    </div>
   )
 }

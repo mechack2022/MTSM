@@ -1,10 +1,10 @@
 package com.school.attendance.attendance.service;
 
+import com.school.attendance.academiccalendar.service.CalendarScope;
 import com.school.attendance.academiccalendar.entity.AcademicSession;
 import com.school.attendance.academiccalendar.entity.AcademicTerm;
 import com.school.attendance.academiccalendar.entity.CalendarHoliday;
 import com.school.attendance.academiccalendar.entity.HolidayType;
-import com.school.attendance.academiccalendar.repository.AcademicSessionRepository;
 import com.school.attendance.academiccalendar.repository.AcademicTermRepository;
 import com.school.attendance.academiccalendar.repository.CalendarHolidayRepository;
 import com.school.attendance.academiccalendar.service.CalendarMath;
@@ -30,9 +30,9 @@ public class SchoolDays {
     /** Holiday types that close the school. */
     static final Set<HolidayType> CLOSED = EnumSet.of(HolidayType.PUBLIC_HOLIDAY, HolidayType.STATE_HOLIDAY, HolidayType.SCHOOL_BREAK);
 
-    private final AcademicSessionRepository sessionRepository;
     private final AcademicTermRepository termRepository;
     private final CalendarHolidayRepository holidayRepository;
+    private final CalendarScope calendarScope;
 
     public record Term(UUID id, String name, String session, LocalDate start, LocalDate end, LocalDate midStart, LocalDate midEnd, UUID sessionId) {
         boolean contains(LocalDate d) {
@@ -44,12 +44,12 @@ public class SchoolDays {
     public record Day(LocalDate date, boolean schoolDay, String closedReason, Term term) {}
 
     public Calendar calendar(UUID tenantId, UUID schoolId) {
-        return new Calendar(load(tenantId, schoolId), load(tenantId, null));
+        // One list: the school's own sessions where it has them, the tenant's elsewhere
+        return new Calendar(load(calendarScope.sessionsFor(tenantId, schoolId)), new Scope(List.of(), Map.of()));
     }
 
-    private Scope load(UUID tenantId, UUID schoolId) {
+    private Scope load(List<AcademicSession> sessions) {
         // Archived sessions are kept: they still describe past days
-        List<AcademicSession> sessions = sessionRepository.findByScope(tenantId, schoolId);
         if (sessions.isEmpty()) return new Scope(List.of(), Map.of());
         Map<UUID, String> names = new HashMap<>();
         sessions.forEach(s -> names.put(s.getId(), s.getName()));

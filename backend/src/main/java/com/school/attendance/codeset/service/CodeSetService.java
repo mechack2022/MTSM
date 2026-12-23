@@ -22,11 +22,13 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Management of application code sets for the caller's tenant.
+ * Management of application code sets.
  *
- * <p>The tenant always comes from the session ({@link TenantContext}); it is never
- * accepted from the request. Every lookup is filtered by tenant, so an id from
- * another tenant behaves exactly like a non-existent id.</p>
+ * <p>Two owners: the <b>platform admin</b> manages the general lists (no tenant: one copy that every
+ * tenant reads), and a <b>tenant admin</b> manages their tenant's own lists. Tenants see the general
+ * lists but can't change them. The tenant always comes from the session ({@link TenantContext});
+ * it is never accepted from the request, so an id from another tenant behaves exactly like a
+ * non-existent id.</p>
  *
  * <p>Lifecycle rules:</p>
  * <ul>
@@ -54,11 +56,21 @@ public class CodeSetService {
 
     @Transactional(readOnly = true)
     public List<CodeSetResponse> listCodeSets(CodeSetStatus status, CodeSetCategory category, String search) {
-        UUID tenantId = requireTenant();
-        Map<UUID, long[]> counts = countsByCodeSet(tenantId);
         String q = search == null ? null : search.trim().toLowerCase(Locale.ROOT);
+        Map<UUID, long[]> counts = new HashMap<>();
+        List<CodeSet> sets = new ArrayList<>(codeSetRepository.findByTenantIdIsNullAndDeletedAtIsNullOrderByNameAsc());
+        collectCounts(counts, codeValueRepository.countByCodeSetForGeneral());
+        if (!platform()) {
+            UUID tenantId = requireTenant();
+            Set<String> general = sets.stream().map(CodeSet::getCode).collect(Collectors.toSet());
+            // A tenant's old copy of a general list is never used again, so it isn't shown
+            codeSetRepository.findByTenantIdAndDeletedAtIsNullOrderByNameAsc(tenantId).stream()
+                    .filter(s -> !general.contains(s.getCode()))
+                    .forEach(sets::add);
+            collectCounts(counts, codeValueRepository.countByCodeSetForTenant(tenantId));
+        }
 
-        return codeSetRepository.findByTenantIdAndDeletedAtIsNullOrderByNameAsc(tenantId).stream()
+        return sets.stream()
                 .filter(s -> status == null || s.getStatus() == status)
                 .filter(s -> category == null || s.getCategory() == category)
                 .filter(s -> q == null || q.isEmpty()
@@ -80,7 +92,7 @@ public class CodeSetService {
 
     @Transactional
     public CodeSetResponse createCodeSet(CreateCodeSetRequest request) {
-        UUID tenantId = requireTenant();
+        UUID tenantId = ownerTenant();
         String name = request.getName().trim();
         String code = resolveSetCode(tenantId, request.getCode(), name);
 
@@ -103,8 +115,8 @@ public class CodeSetService {
         if (request.isPublish()) {
             publishInternal(set);
         }
-        log.info("Tenant {} created code set {} ({} values, status {})",
-                tenantId, code, request.getValues().size(), set.getStatus());
+        log.info("{} created code set {} ({} values, status {})",
+                tenantId == null ? "Platform (general list)" : "Tenant " + tenantId, code, request.getValues().size(), set.getStatus());
         return detail(set);
     }
 
@@ -124,7 +136,7 @@ public class CodeSetService {
 
     @Transactional
     public CodeSetResponse publish(UUID id) {
-        CodeSet set = loadSet(id);
+        CodeSet set = loadForChange(id);
         if (set.isArchived()) {
             throw new BusinessException("Restore the code set before publishing it.");
         }
@@ -136,7 +148,7 @@ public class CodeSetService {
 
     @Transactional
     public CodeSetResponse archive(UUID id) {
-        CodeSet set = loadSet(id);
+        CodeSet set = loadForChange(id);
         if (set.isSystem()) {
             throw new BusinessException("System code sets cannot be archived; the application depends on them.");
         }
@@ -151,7 +163,7 @@ public class CodeSetService {
 
     @Transactional
     public CodeSetResponse restore(UUID id) {
-        CodeSet set = loadSet(id);
+        CodeSet set = loadForChange(id);
         if (set.isArchived()) {
             set.setStatus(set.wasEverPublished() ? CodeSetStatus.PUBLISHED : CodeSetStatus.DRAFT);
             set.setArchivedAt(null);
@@ -164,7 +176,7 @@ public class CodeSetService {
     /** Hard delete — only for drafts that were never published (so no record can use their codes). */
     @Transactional
     public void delete(UUID id) {
-        CodeSet set = loadSet(id);
+        CodeSet set = loadForChange(id);
         if (set.isSystem()) {
             throw new BusinessException("System code sets cannot be deleted.");
         }
@@ -172,15 +184,15 @@ public class CodeSetService {
             throw new BusinessException("'" + set.getName() + "' has been published, so records may already use its "
                     + "codes. Archive it instead of deleting it.");
         }
-        codeValueRepository.deleteAllByCodeSet(set.getId(), set.getTenantId());
+        codeValueRepository.deleteAllBySet(set.getId());
         codeSetRepository.delete(set);
-        log.info("Tenant {} deleted draft code set {}", set.getTenantId(), set.getCode());
+        log.info("{} deleted draft code set {}", set.isGeneral() ? "Platform" : "Tenant " + set.getTenantId(), set.getCode());
     }
 
     /** Copies a set (active tenant values only, same codes) into a new CUSTOM draft. */
     @Transactional
     public CodeSetResponse duplicate(UUID id, DuplicateCodeSetRequest request) {
-        CodeSet source = loadSet(id);
+        CodeSet source = loadForChange(id);
         UUID tenantId = source.getTenantId();
         String name = request.getName().trim();
         String code = resolveSetCode(tenantId, request.getCode(), name);
@@ -199,7 +211,7 @@ public class CodeSetService {
                 .build());
 
         List<CodeValue> values = codeValueRepository
-                .findByCodeSetIdAndTenantIdOrderBySortOrderAscLabelAsc(source.getId(), tenantId).stream()
+                .findByCodeSetIdOrderBySortOrderAscLabelAsc(source.getId()).stream()
                 .filter(v -> v.getScope() == CodeValueScope.TENANT && Boolean.TRUE.equals(v.getActive()))
                 .map(v -> CodeValue.builder()
                         .codeSetId(copy.getId())
@@ -246,7 +258,7 @@ public class CodeSetService {
     /** A school admin appends a value for their own school (policy APPEND only). */
     @Transactional
     public CodeSetResponse addSchoolValue(UUID setId, CreateCodeValueRequest request) {
-        CodeSet set = loadSet(setId);
+        CodeSet set = loadForChange(setId);
         UUID schoolId = tenantContext.getCurrentSchoolId()
                 .orElseThrow(() -> new BusinessException("Your session is not linked to a school."));
         School school = schoolRepository.findById(schoolId)
@@ -349,7 +361,7 @@ public class CodeSetService {
     public CodeSetResponse reorderValues(UUID setId, ReorderCodeValuesRequest request) {
         CodeSet set = loadEditableSet(setId);
         Map<UUID, CodeValue> byId = codeValueRepository
-                .findByCodeSetIdAndTenantIdOrderBySortOrderAscLabelAsc(set.getId(), set.getTenantId()).stream()
+                .findByCodeSetIdOrderBySortOrderAscLabelAsc(set.getId()).stream()
                 .collect(Collectors.toMap(CodeValue::getId, Function.identity()));
 
         int order = 1;
@@ -373,32 +385,7 @@ public class CodeSetService {
     // Seeding
     // =========================================================================
 
-    /**
-     * Copies the platform templates the tenant doesn't have yet. Idempotent:
-     * existing code sets (even edited or archived ones) are never overwritten.
-     */
-    @Transactional
-    public SeedDefaultsResponse seedDefaults() {
-        UUID tenantId = requireTenant();
-        Set<String> existing = codeSetRepository.findByTenantIdAndDeletedAtIsNull(tenantId).stream()
-                .map(CodeSet::getCode)
-                .collect(Collectors.toSet());
-
-        List<String> created = new ArrayList<>();
-        List<String> skipped = new ArrayList<>();
-        for (DefaultCodeSets.Template t : DefaultCodeSets.TEMPLATES) {
-            if (existing.contains(t.code())) {
-                skipped.add(t.code());
-                continue;
-            }
-            createFromTemplate(tenantId, t);
-            created.add(t.code());
-        }
-        log.info("Seeded {} default code sets for tenant {} ({} already present)", created.size(), tenantId, skipped.size());
-        return SeedDefaultsResponse.builder().created(created).skipped(skipped).build();
-    }
-
-    /** Creates one platform template (published, with its values) for the tenant. */
+    /** Creates one platform template, published with its values ({@code tenantId} null for a general list). */
     @Transactional
     public CodeSet createFromTemplate(UUID tenantId, DefaultCodeSets.Template t) {
         CodeSet set = codeSetRepository.save(CodeSet.builder()
@@ -463,7 +450,7 @@ public class CodeSetService {
         if (requests == null || requests.isEmpty()) return List.of();
 
         List<CodeValue> existing = codeValueRepository
-                .findByCodeSetIdAndTenantIdOrderBySortOrderAscLabelAsc(set.getId(), set.getTenantId());
+                .findByCodeSetIdOrderBySortOrderAscLabelAsc(set.getId());
         // Codes are unique across the whole set, retired values included, and never reused
         Set<String> takenCodes = existing.stream().map(CodeValue::getCode).collect(Collectors.toCollection(HashSet::new));
         Set<String> visibleLabels = existing.stream()
@@ -533,7 +520,7 @@ public class CodeSetService {
     private void ensureLabelFree(CodeSet set, CodeValueScope scope, UUID schoolId, String label, UUID exceptId) {
         String normalized = normalizeLabel(label);
         boolean clash = codeValueRepository
-                .findByCodeSetIdAndTenantIdOrderBySortOrderAscLabelAsc(set.getId(), set.getTenantId()).stream()
+                .findByCodeSetIdOrderBySortOrderAscLabelAsc(set.getId()).stream()
                 .filter(v -> !v.getId().equals(exceptId))
                 .filter(v -> Boolean.TRUE.equals(v.getActive()) && visibleTogether(v, scope, schoolId))
                 .anyMatch(v -> normalizeLabel(v.getLabel()).equals(normalized));
@@ -555,19 +542,30 @@ public class CodeSetService {
                 throw new BusinessException("Cannot generate a code from '" + name + "'. Please enter a code.");
             }
         }
+        if (DefaultCodeSets.GENERAL_CODES.contains(code)
+                || (tenantId != null && codeSetRepository.findByTenantIdIsNullAndCodeAndDeletedAtIsNull(code).isPresent())) {
+            throw new DuplicateResourceException("'" + code + "' is a general list, kept by the platform for every school. "
+                    + "Choose another name or code.");
+        }
         if (DefaultCodeSets.isReserved(code)) {
             throw new DuplicateResourceException("'" + code + "' is reserved for a built-in code set. "
-                    + "Use 'Seed default code sets' to add it, or choose another name or code.");
+                    + "Choose another name or code.");
         }
-        if (codeSetRepository.existsByTenantIdAndCodeAndDeletedAtIsNull(tenantId, code)) {
-            throw new DuplicateResourceException("A code set with code '" + code + "' already exists.");
+        boolean taken = tenantId == null
+                // A new general list must not clash with any tenant's own list of the same code
+                ? codeSetRepository.existsByCodeAndDeletedAtIsNull(code)
+                : codeSetRepository.existsByTenantIdAndCodeAndDeletedAtIsNull(tenantId, code);
+        if (taken) {
+            throw new DuplicateResourceException(tenantId == null
+                    ? "A code set with code '" + code + "' already exists (in a tenant or as a general list)."
+                    : "A code set with code '" + code + "' already exists.");
         }
         return code;
     }
 
     private long activeTenantValueCount(CodeSet set) {
         return codeValueRepository
-                .findByCodeSetIdAndTenantIdOrderBySortOrderAscLabelAsc(set.getId(), set.getTenantId()).stream()
+                .findByCodeSetIdOrderBySortOrderAscLabelAsc(set.getId()).stream()
                 .filter(v -> v.getScope() == CodeValueScope.TENANT && Boolean.TRUE.equals(v.getActive()))
                 .count();
     }
@@ -581,20 +579,34 @@ public class CodeSetService {
 
     /** Tenant admins may change any value; school staff only their own school's values. */
     private void requireValueAccess(CodeValue value) {
-        if (tenantContext.isTenantAdmin()) return;
+        if (tenantContext.isTenantAdmin() || platform()) return;
         UUID schoolId = tenantContext.getCurrentSchoolId().orElse(null);
         if (value.getScope() != CodeValueScope.SCHOOL || schoolId == null || !schoolId.equals(value.getSchoolId())) {
             throw new AccessDeniedException("You can only change values your school added.");
         }
     }
 
+    /** A set the caller may read: the platform admin the general lists; a tenant its own and the general ones. */
     private CodeSet loadSet(UUID id) {
-        return codeSetRepository.findByIdAndTenantIdAndDeletedAtIsNull(id, requireTenant())
-                .orElseThrow(() -> new ResourceNotFoundException("Code set not found."));
+        Optional<CodeSet> set = platform()
+                ? codeSetRepository.findByIdAndTenantIdIsNullAndDeletedAtIsNull(id)
+                : codeSetRepository.findByIdAndTenantIdAndDeletedAtIsNull(id, requireTenant())
+                        .or(() -> codeSetRepository.findByIdAndTenantIdIsNullAndDeletedAtIsNull(id));
+        return set.orElseThrow(() -> new ResourceNotFoundException("Code set not found."));
+    }
+
+    /** A set the caller may change: tenants never change a general list. */
+    private CodeSet loadForChange(UUID id) {
+        CodeSet set = loadSet(id);
+        if (set.isGeneral() && !platform()) {
+            throw new BusinessException("'" + set.getName() + "' is a general list, kept by the platform for every "
+                    + "school, so it can't be changed here. Ask the platform admin if a value is missing.");
+        }
+        return set;
     }
 
     private CodeSet loadEditableSet(UUID id) {
-        CodeSet set = loadSet(id);
+        CodeSet set = loadForChange(id);
         if (set.isArchived()) {
             throw new BusinessException("'" + set.getName() + "' is archived. Restore it before making changes.");
         }
@@ -602,16 +614,16 @@ public class CodeSetService {
     }
 
     private CodeValue loadValue(CodeSet set, UUID valueId) {
-        return codeValueRepository.findByIdAndCodeSetIdAndTenantId(valueId, set.getId(), set.getTenantId())
+        return codeValueRepository.findByIdAndCodeSetId(valueId, set.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Value not found in this code set."));
     }
 
     private CodeSetResponse detail(CodeSet set) {
         List<CodeValue> values = codeValueRepository
-                .findByCodeSetIdAndTenantIdOrderBySortOrderAscLabelAsc(set.getId(), set.getTenantId());
+                .findByCodeSetIdOrderBySortOrderAscLabelAsc(set.getId());
 
         // School staff see tenant values plus their own school's additions only
-        if (!tenantContext.isTenantAdmin()) {
+        if (!tenantContext.isTenantAdmin() && !platform()) {
             UUID schoolId = tenantContext.getCurrentSchoolId().orElse(null);
             values = values.stream()
                     .filter(v -> v.getScope() == CodeValueScope.TENANT || Objects.equals(v.getSchoolId(), schoolId))
@@ -622,12 +634,10 @@ public class CodeSetService {
                 values.stream().map(CodeSetService::toValueResponse).toList());
     }
 
-    private Map<UUID, long[]> countsByCodeSet(UUID tenantId) {
-        Map<UUID, long[]> counts = new HashMap<>();
-        for (Object[] row : codeValueRepository.countByCodeSetForTenant(tenantId)) {
+    private static void collectCounts(Map<UUID, long[]> counts, List<Object[]> rows) {
+        for (Object[] row : rows) {
             counts.put((UUID) row[0], new long[]{((Number) row[1]).longValue(), ((Number) row[2]).longValue()});
         }
-        return counts;
     }
 
     private static CodeSetResponse toResponse(CodeSet s, long[] counts, List<CodeValueResponse> values) {
@@ -638,6 +648,7 @@ public class CodeSetService {
                 .description(s.getDescription())
                 .category(s.getCategory())
                 .kind(s.getKind())
+                .general(s.isGeneral())
                 .policy(s.getPolicy())
                 .status(s.getStatus())
                 .revision(s.getRevision())
@@ -667,6 +678,16 @@ public class CodeSetService {
                 .createdAt(v.getCreatedAt())
                 .updatedAt(v.getUpdatedAt())
                 .build();
+    }
+
+    /** The platform admin manages the general lists. */
+    private boolean platform() {
+        return tenantContext.isPlatformAdmin();
+    }
+
+    /** Who a new set belongs to: no tenant (a general list) for the platform admin, else the caller's tenant. */
+    private UUID ownerTenant() {
+        return platform() ? null : requireTenant();
     }
 
     private UUID requireTenant() {

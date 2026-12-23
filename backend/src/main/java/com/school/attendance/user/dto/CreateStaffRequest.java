@@ -35,6 +35,9 @@ public class CreateStaffRequest {
     @NotNull(message = "Primary role is required")
     private StaffRole primaryRole;
 
+    /** What the login can do. Empty: suggested from the job title (never School Admin). */
+    private com.school.attendance.user.entity.AccessRole accessRole;
+
     /** STAFF_DEPARTMENT code set code. */
     @Pattern(regexp = "^[A-Z][A-Z0-9_]{0,39}$", message = "Department must be a code set code (UPPER_SNAKE_CASE)")
     private String department;

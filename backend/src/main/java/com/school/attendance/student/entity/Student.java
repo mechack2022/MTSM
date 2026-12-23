@@ -161,6 +161,15 @@ public class Student {
     @Column(name = "medical_notes", length = 1000)
     private String medicalNotes;
 
+    /** How the learner joined (admissions, transfer, migration, ...). Null on learners enrolled before this was recorded. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "joining_route", length = 30)
+    private JoiningRoute joiningRoute;
+
+    /** Why, for a direct enrolment: the previous school, the placement letter, the reason for a special placement. */
+    @Column(name = "joining_note", length = 300)
+    private String joiningNote;
+
     @Column(name = "status", nullable = false, length = 20)
     @Builder.Default
     private String status = "ACTIVE";

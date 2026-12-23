@@ -17,6 +17,7 @@ import { useCodeSetOptions } from '@/hooks/use-application-code-sets'
 import { useNavigate } from 'react-router-dom'
 import { PageHeader, UnifiedSidebar } from '@/components/layout'
 import { useStaff } from '@/hooks/use-staff'
+import { ImportStaffModal } from '@/components/staff/ImportStaffModal'
 import type { Staff } from '@/types'
 import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
@@ -177,6 +178,7 @@ const MOCK_STAFF = [
 export default function SchoolAdminStaffDirectoryPage() {
   const navigate = useNavigate()
   const [selectedScope, setSelectedScope] = useState('Whole School')
+  const [importOpen, setImportOpen] = useState(false)
   const [selectedStatus, setSelectedStatus] = useState('All')
   const [departmentFilter, setDepartmentFilter] = useState('')
   // Department labels come from the tenant's STAFF_DEPARTMENT code set (retired values included)
@@ -255,6 +257,15 @@ export default function SchoolAdminStaffDirectoryPage() {
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                     </svg>
                     Export Directory
+                  </button>
+                  <button
+                    onClick={() => setImportOpen(true)}
+                    className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 font-semibold text-sm transition-all"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                    </svg>
+                    Import Staff
                   </button>
                   <button
                     onClick={() => navigate('/add-staff')}
@@ -671,6 +682,16 @@ export default function SchoolAdminStaffDirectoryPage() {
                       <span className="text-sm font-medium text-gray-900">Add New Staff</span>
                     </button>
 
+                    <button
+                      onClick={() => setImportOpen(true)}
+                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg bg-white hover:bg-blue-50 text-left transition-all border border-transparent hover:border-blue-200"
+                    >
+                      <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                      </svg>
+                      <span className="text-sm font-medium text-gray-900">Import Staff from a File</span>
+                    </button>
+
                     <button className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg bg-white hover:bg-blue-50 text-left transition-all border border-transparent hover:border-blue-200">
                       <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -731,6 +752,7 @@ export default function SchoolAdminStaffDirectoryPage() {
         </main>
         <PageFooter />
       </div>
+      {importOpen && <ImportStaffModal onClose={() => setImportOpen(false)} />}
     </div>
   )
 }

@@ -233,3 +233,48 @@ export function useStaffLoginAction(staffId: string) {
     },
   })
 }
+
+// ----------------------------------------------------------------------------
+// Import staff from a CSV file (Staff Directory)
+// ----------------------------------------------------------------------------
+
+export interface StaffImportRow {
+  line: number
+  name: string
+  email: string | null
+  section: string | null
+  jobTitle: string | null
+  access: string | null
+  /** READY / ERROR on a check; ADDED / FAILED / ERROR after an import */
+  status: 'READY' | 'ERROR' | 'ADDED' | 'FAILED'
+  problems: string[]
+  staffNumber: string | null
+}
+
+export interface StaffImportResult {
+  imported: boolean
+  total: number
+  ready: number
+  added: number
+  failed: number
+  rows: StaffImportRow[]
+}
+
+/** check: true reads and checks the file, saving nothing; false adds the good rows. */
+export function useImportStaff() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ file, check, sendInvitations }: { file: File; check: boolean; sendInvitations: boolean }) => {
+      const form = new FormData()
+      form.append('file', file)
+      const res = await api.post<StaffImportResult>('/staff/import', form, {
+        params: { check, sendInvitations },
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      return res.data
+    },
+    onSuccess: (r) => {
+      if (r.imported) queryClient.invalidateQueries({ queryKey: ['staff'] })
+    },
+  })
+}

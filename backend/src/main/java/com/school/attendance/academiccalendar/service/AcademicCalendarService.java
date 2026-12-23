@@ -487,7 +487,7 @@ public class AcademicCalendarService {
             try {
                 var auditLogService = auditLogs.getIfAvailable();
                 if (auditLogService != null) auditLogService.createAuditLog(com.school.attendance.audit.dto.CreateAuditLogRequest.builder()
-                        .tenantId(tenantId).schoolId(schoolId).userName("System")
+                        .tenantId(tenantId).schoolId(schoolId).userName("System").userRole("SYSTEM")
                         .category(com.school.attendance.audit.enums.AuditLogCategory.AUDIT_TRAIL)
                         .eventTitle("Academic session started automatically")
                         .eventDescription(s.getName() + " began on " + s.getStartDate() + " and nothing else was current, so it was set as current.")

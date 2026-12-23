@@ -24,17 +24,19 @@ public class KeycloakUserService {
     private final Keycloak keycloak;
     private final KeycloakAdminConfig config;
 
-    public String createTenantAdmin(String tenantId, String fullName, String email, String tempPassword) {
+    /**
+     * The tenant admin's Keycloak user, without a tenant_id yet: the tenant's id is set once the
+     * tenant is saved (TenantService). Never store the tenant code there: every tenant screen
+     * reads tenant_id as the tenant's UUID.
+     */
+    public String createTenantAdmin(String fullName, String email, String tempPassword) {
         String[] names = fullName != null ? fullName.split(" ", 2) : new String[]{"", ""};
         String firstName = names.length > 0 && !names[0].isEmpty() ? names[0] : "Admin";
         String lastName = names.length > 1 ? names[1] : "";
 
         // Create user as DISABLED initially - will be enabled when tenant is activated
         String userId = createUser(email, firstName, lastName, tempPassword, "tenant_admin", false);
-        setUserAttributes(userId, Map.of("tenant_id", List.of(tenantId)));
-        // Password already set in createUser, no need to set it again
-
-        log.info("Created tenant admin: {} for tenant: {} (disabled until tenant activation)", email, tenantId);
+        log.info("Created tenant admin: {} (disabled until tenant activation)", email);
         return userId;
     }
 
@@ -196,6 +198,23 @@ public class KeycloakUserService {
 
         UserRepresentation user = userResource.toRepresentation();
         user.setAttributes(attributes);
+        userResource.update(user);
+    }
+
+    /** One attribute of a user, or null. */
+    public String getUserAttribute(String userId, String name) {
+        Map<String, List<String>> attrs = keycloak.realm(config.getRealm()).users().get(userId).toRepresentation().getAttributes();
+        List<String> values = attrs == null ? null : attrs.get(name);
+        return values == null || values.isEmpty() ? null : values.get(0);
+    }
+
+    /** Sets one attribute and keeps the others (setUserAttributes replaces them all). */
+    public void setUserAttribute(String userId, String name, String value) {
+        UserResource userResource = keycloak.realm(config.getRealm()).users().get(userId);
+        UserRepresentation user = userResource.toRepresentation();
+        Map<String, List<String>> attrs = user.getAttributes() == null ? new java.util.HashMap<>() : new java.util.HashMap<>(user.getAttributes());
+        attrs.put(name, List.of(value));
+        user.setAttributes(attrs);
         userResource.update(user);
     }
 

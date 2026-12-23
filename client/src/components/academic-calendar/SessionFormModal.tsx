@@ -6,7 +6,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { PolicyPicker } from '@/components/config-inheritance/ConfigInheritance'
-import { moduleStats, useModuleConfig, type OverridePolicy } from '@/components/config-inheritance/store'
+import { moduleStats, useModuleConfig, type ModuleConfig, type OverridePolicy } from '@/components/config-inheritance/store'
 import type { AcademicSession as ApiSession, SessionInput } from '@/types'
 import {
   addDays,
@@ -28,7 +28,6 @@ export interface CreateOpts {
 }
 
 const DEFAULT_TERM_LABELS = ['First Term', 'Second Term', 'Third Term']
-const CAMPUS_COUNT = 15
 const pill = 'text-[11px] font-bold tracking-wide'
 
 const weeksBetween = (start: string, end: string) =>
@@ -92,7 +91,11 @@ export function SessionFormModal(props: {
   /** Edit mode: prefill from this session and save via onSave. */
   initial?: ApiSession
   onSave?: (input: SessionInput) => Promise<void>
+  /** Tenant calendar: the group's real school count and school adoption (else the sample store) */
+  campusCount?: number
+  calendarConfig?: ModuleConfig
 }) {
+  const CAMPUS_COUNT = props.campusCount ?? 0
   const editing = !!props.initial
   const isTenant = (props.scope ?? 'tenant') === 'tenant'
   // Suggest the year after the latest existing session
@@ -125,7 +128,8 @@ export function SessionFormModal(props: {
   const termLabel = (i: number) => props.initial?.terms[i]?.name ?? TERM_NAMES[i] ?? `Term ${i + 1}`
   const [inheritHolidays, setInheritHolidays] = useState(true)
   const [autoSync, setAutoSync] = useState(true)
-  const calendarModule = useModuleConfig('academic-calendar')
+  const sampleModule = useModuleConfig('academic-calendar')
+  const calendarModule = props.calendarConfig ?? sampleModule
   const customSchools = moduleStats(calendarModule).custom
   const [setAsDefault, setSetAsDefault] = useState(false)
   const [policy, setPolicy] = useState<OverridePolicy>(calendarModule.policy)

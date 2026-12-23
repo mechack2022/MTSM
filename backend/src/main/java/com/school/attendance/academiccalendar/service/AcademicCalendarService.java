@@ -49,6 +49,7 @@ public class AcademicCalendarService {
     private final CalendarHolidayRepository holidayRepository;
     private final TenantContext tenantContext;
     private final CalendarScope calendarScope;
+    private final com.school.attendance.tenant.repository.TenantRepository tenants;
     private final org.springframework.beans.factory.ObjectProvider<SessionUsage> sessionUsages;
     private final org.springframework.beans.factory.ObjectProvider<com.school.attendance.audit.service.AuditLogService> auditLogs;
 
@@ -135,6 +136,9 @@ public class AcademicCalendarService {
     /** A session of the school's own calendar (school admin, school from the token). */
     @Transactional
     public SessionResponse createSchoolSession(SessionRequest request) {
+        if ("ENFORCE".equals(calendarPolicy(requireTenant()))) {
+            throw new BusinessException("Your group requires every school to use the group calendar, so schools can't add their own sessions. Ask the Tenant Admin.");
+        }
         return createIn(requireSchool(), request);
     }
 
@@ -145,9 +149,12 @@ public class AcademicCalendarService {
      */
     @Transactional
     public SchoolCalendarResponse returnToTenantCalendar() {
-        UUID tenantId = requireTenant();
-        UUID schoolId = requireSchool();
-        String user = userId();
+        returnToTenant(requireTenant(), requireSchool(), userId());
+        return schoolCalendar();
+    }
+
+    /** Moves one school back onto the group calendar (also used when the tenant enforces it). Returns the sessions archived. */
+    int returnToTenant(UUID tenantId, UUID schoolId, String user) {
         LocalDate today = CalendarMath.today();
         int deleted = 0, returned = 0;
         for (AcademicSession s : calendarScope.ownSessions(tenantId, schoolId)) {
@@ -169,7 +176,42 @@ public class AcademicCalendarService {
             returned++;
         }
         log.info("School {} returned to the tenant calendar ({} session(s) archived, {} deleted)", schoolId, returned, deleted);
-        return schoolCalendar();
+        return returned;
+    }
+
+    /** "ENFORCE" when schools must use the group calendar, else "ALLOW". */
+    @Transactional(readOnly = true)
+    public String calendarPolicy(UUID tenantId) {
+        return tenants.findById(tenantId).map(t -> "ENFORCE".equals(t.getCalendarPolicy()) ? "ENFORCE" : "ALLOW").orElse("ALLOW");
+    }
+
+    /**
+     * Tenant Admin: may schools keep their own calendar? Enforcing moves every school with its
+     * own calendar back onto the group calendar (their used sessions are archived, never deleted).
+     * Returns how many schools were moved.
+     */
+    @Transactional
+    public int setCalendarPolicy(String policy) {
+        if (!tenantContext.isTenantAdmin()) throw new AccessDeniedException("Only the tenant admin sets the calendar policy.");
+        String p = policy == null ? "" : policy.trim().toUpperCase(Locale.ROOT);
+        if (!p.equals("ALLOW") && !p.equals("ENFORCE")) throw new BusinessException("The policy is ALLOW or ENFORCE.");
+        UUID tenantId = requireTenant();
+        var tenant = tenants.findById(tenantId).orElseThrow(() -> new BusinessException("Tenant not found."));
+        tenant.setCalendarPolicy(p);
+        tenants.save(tenant);
+        int moved = 0;
+        if (p.equals("ENFORCE")) {
+            Set<UUID> schools = sessionRepository.findAll().stream()
+                    .filter(x -> tenantId.equals(x.getTenantId()) && x.getSchoolId() != null
+                            && x.getStatus() != SessionStatus.ARCHIVED && !x.isReturnedToTenant())
+                    .map(AcademicSession::getSchoolId).collect(Collectors.toSet());
+            for (UUID school : schools) {
+                returnToTenant(tenantId, school, userId());
+                moved++;
+            }
+        }
+        log.info("Tenant {} calendar policy {} ({} school(s) moved to the group calendar)", tenantId, p, moved);
+        return moved;
     }
 
     private SessionResponse createIn(UUID schoolId, SessionRequest request) {

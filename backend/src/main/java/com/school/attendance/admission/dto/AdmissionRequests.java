@@ -101,11 +101,15 @@ public final class AdmissionRequests {
             @NotBlank(message = "Admission type is required") String admissionType,
             @NotNull @Valid Guardian guardian) {}
 
+    /**
+     * Name and phone may be left blank when the email already has a parent account: they come
+     * from that account (see GuardianLookupService). Otherwise they are required.
+     */
     public record Guardian(
-            @NotBlank(message = "Guardian first name is required") @Size(max = 100) String firstName,
-            @NotBlank(message = "Guardian last name is required") @Size(max = 100) String lastName,
+            @Size(max = 100) String firstName,
+            @Size(max = 100) String lastName,
             @NotBlank(message = "Relationship is required") String relationship,
-            @NotBlank(message = "Guardian phone is required") @NigerianPhone String phone,
+            @NigerianPhone String phone,
             @NotBlank(message = "Guardian email is required") @Email(message = "Enter a valid email") @Size(max = 200) String email) {}
 
     public record Documents(boolean birthCertificate, boolean reportCard, boolean passportPhoto) {}

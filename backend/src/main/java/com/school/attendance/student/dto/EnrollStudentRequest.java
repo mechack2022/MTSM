@@ -96,11 +96,11 @@ public class EnrollStudentRequest {
 
     @Data
     public static class GuardianDetails {
-        @NotBlank(message = "Guardian first name is required")
+        // Name and phone may be blank when the email already has a parent account: they come
+        // from that account (GuardianAccountService.complete). Otherwise they are required.
         @Size(max = 100)
         private String firstName;
 
-        @NotBlank(message = "Guardian surname is required")
         @Size(max = 100)
         private String lastName;
 
@@ -108,7 +108,6 @@ public class EnrollStudentRequest {
         @Email(message = "Guardian email is invalid")
         private String email;
 
-        @NotBlank(message = "Guardian phone is required")
         @NigerianPhone
         private String phone;
 

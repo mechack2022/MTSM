@@ -140,6 +140,8 @@ public class StudentService {
         School school = schoolRepository.findById(schoolId)
                 .filter(s -> tenantId.equals(s.getTenantId()))
                 .orElseThrow(() -> new ResourceNotFoundException("School not found"));
+        // A blank guardian name or phone comes from the parent account the email already has
+        guardianAccountService.complete(tenantId, request.getGuardian());
 
         SchoolSection section = request.getSchoolSection();
         if (!school.getEducationalTiers().contains(EducationalTier.valueOf(section.name()))) {

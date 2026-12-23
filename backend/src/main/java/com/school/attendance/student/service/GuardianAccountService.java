@@ -27,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.Locale;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -68,7 +69,28 @@ public class GuardianAccountService {
     }
 
     @Transactional
+    /**
+     * Fills a blank name or phone from the parent account the email already has, so a school
+     * doesn't retype them (and can't see them before the link). Without an account they are required.
+     */
+    public void complete(UUID tenantId, GuardianDetails d) {
+        var account = contactRules.reusableGuardian(tenantId, d.getEmail());
+        if (blank(d.getFirstName())) d.setFirstName(account.map(User::getFirstName).orElse(null));
+        if (blank(d.getLastName())) d.setLastName(account.map(User::getLastName).orElse(null));
+        if (blank(d.getPhone())) d.setPhone(account.map(User::getPhone).orElse(null));
+        Map<String, String> missing = new LinkedHashMap<>();
+        if (blank(d.getFirstName())) missing.put("guardian.firstName", "Guardian first name is required");
+        if (blank(d.getLastName())) missing.put("guardian.lastName", "Guardian surname is required");
+        if (blank(d.getPhone())) missing.put("guardian.phone", "Guardian phone is required");
+        if (!missing.isEmpty()) throw new com.school.attendance.common.exception.FieldValidationException(missing);
+    }
+
+    private static boolean blank(String s) {
+        return s == null || s.isBlank();
+    }
+
     public GuardianAccount findOrCreate(UUID tenantId, UUID schoolId, UUID createdBy, GuardianDetails details) {
+        complete(tenantId, details);
         String email = details.getEmail().trim().toLowerCase(Locale.ROOT);
         String phone = normalizePhone(details.getPhone());
         // Same rule the admission form checks up front (deactivated, other organisation, phone in use)
@@ -77,13 +99,13 @@ public class GuardianAccountService {
         var existing = userRepository.findByEmail(email);
         if (existing.isPresent()) {
             User user = existing.get();
-            boolean newOrganisation = !tenantId.equals(user.getTenantId())
-                    && userRoleRepository.findByUserIdAndTenantId(user.getId(), tenantId).isEmpty();
+            // A school this parent wasn't linked to before: tell them (a wrong link is then noticed)
+            boolean newSchool = userRoleRepository.findSchoolRoleAnyState(user.getId(), GUARDIAN_ROLE, schoolId).isEmpty();
             ensureGuardianRole(user, tenantId, schoolId, createdBy);
             log.info("Linked existing user {} as guardian for school {}", user.getId(), schoolId);
             // One parent, one login: a school of another organisation reuses the account and
             // tells the parent, who signs in as usual. No new password is sent.
-            if (newOrganisation) notifyLinked(user, schoolId);
+            if (newSchool) notifyLinked(user, schoolId);
             return new GuardianAccount(user, false);
         }
 

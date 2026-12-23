@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useGuardianLookup, detailsFromAccount } from '@/hooks/use-guardian-lookup'
+import { GuardianEmailHint } from '@/components/students/GuardianEmailHint'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useApplication, useIntakes } from '@/hooks/use-admissions'
 import toast from 'react-hot-toast'
@@ -120,6 +122,20 @@ export default function EnrollStudentPage() {
     : undefined
   /** Details from the admission application are fixed: they are what the guardian applied with and accepted. */
   const locked = !!application
+  // Guardian email check (not for an admitted applicant: their details are fixed by the application)
+  const guardianLookup = useGuardianLookup(guardianEmail, !locked)
+  const guardianFromAccount = !locked && detailsFromAccount(guardianLookup.result)
+  const [guardianFilledFor, setGuardianFilledFor] = useState('')
+  useEffect(() => {
+    const r = guardianLookup.result
+    const key = guardianEmail.trim().toLowerCase()
+    if (locked || r?.status !== 'HERE' || guardianFilledFor === key) return
+    setGuardianFilledFor(key)
+    if (r.firstName) setGuardianFirstName(r.firstName)
+    if (r.lastName) setGuardianLastName(r.lastName)
+    if (r.phone) setGuardianPhone(r.phone)
+    if (r.relationship) setGuardianRelationship((x) => x || r.relationship!)
+  }, [guardianLookup.result, guardianFilledFor, guardianEmail, locked])
   useEffect(() => {
     if (!application) return
     const tier = (Object.keys(TIER_SECTION) as AcademicTier[]).find((t) => TIER_SECTION[t] === application.section)
@@ -161,12 +177,13 @@ export default function EnrollStudentPage() {
   if (isNigerian && !lga) errors.lga = 'Select the LGA'
   if (!nationality) errors.nationality = 'Select the nationality'
   if (!admissionType) errors.admissionType = 'Select the admission type'
-  if (!guardianFirstName.trim()) errors.guardianFirstName = "Enter the guardian's first name"
-  if (!guardianLastName.trim()) errors.guardianLastName = "Enter the guardian's surname"
+  if (!guardianFromAccount && !guardianFirstName.trim()) errors.guardianFirstName = "Enter the guardian's first name"
+  if (!guardianFromAccount && !guardianLastName.trim()) errors.guardianLastName = "Enter the guardian's surname"
   if (!guardianRelationship) errors.guardianRelationship = 'Select the relationship to the learner'
   if (!guardianEmail.trim()) errors.guardianEmail = "Enter the guardian's email"
   else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guardianEmail.trim())) errors.guardianEmail = 'Enter a valid email address'
-  const guardianPhoneProblem = phoneFieldError(guardianPhone, { required: true, label: 'Guardian phone' })
+  if (guardianLookup.result?.status === 'UNUSABLE') errors.guardianEmail = guardianLookup.result.message ?? 'This email cannot be used for a guardian'
+  const guardianPhoneProblem = guardianFromAccount ? undefined : phoneFieldError(guardianPhone, { required: true, label: 'Guardian phone' })
   if (guardianPhoneProblem) errors.guardianPhone = guardianPhoneProblem
   const emergencyPhoneProblem = phoneFieldError(emergencyPhone, { label: 'Emergency phone' })
   if (emergencyPhoneProblem) errors.emergencyPhone = emergencyPhoneProblem
@@ -272,11 +289,12 @@ export default function EnrollStudentPage() {
         religion: religion || undefined,
         nationality: nationality || undefined,
         admissionType: admissionType || undefined,
+        // An existing parent account supplies the name and phone (the server fills them)
         guardian: {
-          firstName: guardianFirstName.trim(),
-          lastName: guardianLastName.trim(),
+          firstName: guardianFromAccount ? '' : guardianFirstName.trim(),
+          lastName: guardianFromAccount ? '' : guardianLastName.trim(),
           email: guardianEmail.trim(),
-          phone: guardianPhone,
+          phone: guardianFromAccount ? '' : guardianPhone,
           relationship: guardianRelationship,
         },
         emergencyContactPhone: emergencyPhone || undefined,
@@ -1111,6 +1129,29 @@ export default function EnrollStudentPage() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div data-field="guardianEmail">
+                  <label className="block text-sm font-semibold text-gray-900 mb-2">Guardian Email (Portal Login) <span className="text-red-600">*</span></label>
+                  <input
+                    type="email"
+                    className={"w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600 read-only:bg-gray-100 read-only:text-gray-600 read-only:cursor-not-allowed read-only:focus:ring-0" + bad('guardianEmail')}
+                    placeholder="e.g., adewale.johnson@example.com"
+                    value={guardianEmail}
+                    readOnly={locked}
+                    onChange={(e) => setGuardianEmail(e.target.value)}
+                  />
+                  <FieldError k="guardianEmail" />
+                  {!locked && <GuardianEmailHint result={guardianLookup.result} checking={guardianLookup.checking} />}
+                  <p className="text-xs text-gray-500 mt-1">
+                    New guardians get a verification email to activate their portal account. A guardian already registered (e.g. for a sibling) is linked automatically.
+                  </p>
+                </div>
+
+                {guardianFromAccount ? (
+                  <div className="md:col-span-1 lg:col-span-2 rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-600 self-start">
+                    Name and phone come from the parent's own account, which they keep up to date. You don't need to type them.
+                  </div>
+                ) : (
+                  <>
                 <div data-field="guardianFirstName">
                   <label className="block text-sm font-semibold text-gray-900 mb-2">Primary Guardian First Name <span className="text-red-600">*</span></label>
                   <input
@@ -1139,6 +1180,20 @@ export default function EnrollStudentPage() {
                   <FieldError k="guardianLastName" />
                 </div>
 
+                <div data-field="guardianPhone">
+                  <label className="block text-sm font-semibold text-gray-900 mb-2">Primary Phone (SMS) <span className="text-red-600">*</span></label>
+                  <PhoneInput
+                    value={guardianPhone}
+                    onChange={setGuardianPhone}
+                    disabled={locked}
+                    label="Guardian phone"
+                    error={err('guardianPhone')}
+                    className={"w-full pr-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-mono focus:outline-none focus:ring-2 focus:ring-blue-600" + bad('guardianPhone')}
+                  />
+                </div>
+
+                  </>
+                )}
                 <div data-field="guardianRelationship">
                   <label className="block text-sm font-semibold text-gray-900 mb-2">Relationship to Learner <span className="text-red-600">*</span></label>
                   <CodeSetSelect
@@ -1152,34 +1207,6 @@ export default function EnrollStudentPage() {
                     className={selectCls + bad('guardianRelationship')}
                   />
                   <FieldError k="guardianRelationship" />
-                </div>
-
-                <div data-field="guardianEmail">
-                  <label className="block text-sm font-semibold text-gray-900 mb-2">Guardian Email (Portal Login) <span className="text-red-600">*</span></label>
-                  <input
-                    type="email"
-                    className={"w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600 read-only:bg-gray-100 read-only:text-gray-600 read-only:cursor-not-allowed read-only:focus:ring-0" + bad('guardianEmail')}
-                    placeholder="e.g., adewale.johnson@example.com"
-                    value={guardianEmail}
-                    readOnly={locked}
-                    onChange={(e) => setGuardianEmail(e.target.value)}
-                  />
-                  <FieldError k="guardianEmail" />
-                  <p className="text-xs text-gray-500 mt-1">
-                    New guardians get a verification email to activate their portal account. A guardian already registered (e.g. for a sibling) is linked automatically.
-                  </p>
-                </div>
-
-                <div data-field="guardianPhone">
-                  <label className="block text-sm font-semibold text-gray-900 mb-2">Primary Phone (SMS) <span className="text-red-600">*</span></label>
-                  <PhoneInput
-                    value={guardianPhone}
-                    onChange={setGuardianPhone}
-                    disabled={locked}
-                    label="Guardian phone"
-                    error={err('guardianPhone')}
-                    className={"w-full pr-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-mono focus:outline-none focus:ring-2 focus:ring-blue-600" + bad('guardianPhone')}
-                  />
                 </div>
 
                 <div data-field="emergencyPhone">

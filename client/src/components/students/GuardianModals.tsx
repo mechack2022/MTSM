@@ -5,7 +5,9 @@
 // accounts: the server links/unlinks them and handles their portal access.
 // ============================================================================
 
-import { useState } from 'react'
+import { useGuardianLookup, detailsFromAccount } from '@/hooks/use-guardian-lookup'
+import { GuardianEmailHint } from '@/components/students/GuardianEmailHint'
+import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { CodeSetSelect } from '@/components/code-sets/CodeSetField'
 import {
@@ -36,29 +38,74 @@ const splitName = (full: string | null) => {
   return { firstName: parts[0] ?? '', lastName: parts.slice(1).join(' ') }
 }
 
-function GuardianFields({ form, set, hideRelationship }: { form: GuardianForm; set: (f: GuardianForm) => void; hideRelationship?: boolean }) {
+/**
+ * Guardian email check for the add and replace forms: a parent already at this school fills in;
+ * one with an account elsewhere needs no name or phone (the server takes them from the account).
+ */
+function useGuardianCheck(form: GuardianForm, set: (f: GuardianForm) => void) {
+  const lookup = useGuardianLookup(form.email)
+  const [filledFor, setFilledFor] = useState('')
+  useEffect(() => {
+    const r = lookup.result
+    const key = form.email.trim().toLowerCase()
+    if (r?.status !== 'HERE' || filledFor === key) return
+    setFilledFor(key)
+    set({
+      ...form,
+      firstName: r.firstName ?? form.firstName,
+      lastName: r.lastName ?? form.lastName,
+      phone: r.phone ? toPhoneValue(r.phone) : form.phone,
+      relationship: form.relationship || r.relationship || '',
+    })
+  }, [lookup.result, filledFor, form, set])
+  return { lookup, fromAccount: detailsFromAccount(lookup.result), unusable: lookup.result?.status === 'UNUSABLE' }
+}
+
+type GuardianCheck = ReturnType<typeof useGuardianCheck>
+
+function GuardianFields({
+  form,
+  set,
+  hideRelationship,
+  check,
+}: {
+  form: GuardianForm
+  set: (f: GuardianForm) => void
+  hideRelationship?: boolean
+  check?: GuardianCheck
+}) {
   const field = (k: keyof GuardianForm) => ({
     value: form[k],
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => set({ ...form, [k]: e.target.value }),
   })
+  const fromAccount = !!check?.fromAccount
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      <div>
-        <label className={labelCls}>First name</label>
-        <input {...field('firstName')} maxLength={100} className={fieldCls} />
-      </div>
-      <div>
-        <label className={labelCls}>Surname</label>
-        <input {...field('lastName')} maxLength={100} className={fieldCls} />
-      </div>
-      <div>
+      <div className="sm:col-span-2">
         <label className={labelCls}>Email (portal login)</label>
         <input {...field('email')} type="email" className={fieldCls} placeholder="parent@example.com" />
+        {check && <GuardianEmailHint result={check.lookup.result} checking={check.lookup.checking} />}
       </div>
-      <div>
-        <label className={labelCls}>Phone</label>
-        <PhoneInput value={form.phone} onChange={(v) => set({ ...form, phone: v })} required label="Phone" className={`${fieldCls} pr-4`} />
-      </div>
+      {fromAccount ? (
+        <p className="sm:col-span-2 text-sm text-gray-600 bg-gray-50 rounded-lg px-3 py-2.5">
+          Name and phone come from the parent's own account, which they keep up to date.
+        </p>
+      ) : (
+        <>
+          <div>
+            <label className={labelCls}>First name</label>
+            <input {...field('firstName')} maxLength={100} className={fieldCls} />
+          </div>
+          <div>
+            <label className={labelCls}>Surname</label>
+            <input {...field('lastName')} maxLength={100} className={fieldCls} />
+          </div>
+          <div>
+            <label className={labelCls}>Phone</label>
+            <PhoneInput value={form.phone} onChange={(v) => set({ ...form, phone: v })} required label="Phone" className={`${fieldCls} pr-4`} />
+          </div>
+        </>
+      )}
       {!hideRelationship && (
         <div className="sm:col-span-2">
           <label className={labelCls}>Relationship to learner</label>
@@ -76,8 +123,16 @@ function GuardianFields({ form, set, hideRelationship }: { form: GuardianForm; s
   )
 }
 
-const formValid = (f: GuardianForm) =>
-  f.firstName.trim() && f.lastName.trim() && EMAIL_RE.test(f.email.trim()) && !phoneFieldError(f.phone, { required: true }) && f.relationship
+const formValid = (f: GuardianForm, check?: GuardianCheck) =>
+  check?.unusable
+    ? false
+    : check?.fromAccount
+      ? EMAIL_RE.test(f.email.trim()) && !!f.relationship
+      : f.firstName.trim() && f.lastName.trim() && EMAIL_RE.test(f.email.trim()) && !phoneFieldError(f.phone, { required: true }) && f.relationship
+
+/** What is sent: with an existing account elsewhere, the name and phone are left to the server. */
+const guardianPayload = (f: GuardianForm, check: GuardianCheck) =>
+  check.fromAccount ? { ...f, firstName: '', lastName: '', phone: '', email: f.email.trim() } : { ...f, email: f.email.trim() }
 
 const emptyForm: GuardianForm = { firstName: '', lastName: '', email: '', phone: '', relationship: '' }
 
@@ -93,10 +148,11 @@ export function AddGuardianModal({ student, onClose }: { student: Student; onClo
   const [primary, setPrimary] = useState(false)
   const [reason, setReason] = useState('')
   const add = useAddGuardian(student.id)
+  const check = useGuardianCheck(form, setForm)
 
   const submit = () =>
     add.mutate(
-      { guardian: { ...form, email: form.email.trim() }, primary, reason: reason.trim() || undefined },
+      { guardian: guardianPayload(form, check), primary, reason: reason.trim() || undefined },
       {
         onSuccess: (g) => {
           createdToast(g)
@@ -112,9 +168,9 @@ export function AddGuardianModal({ student, onClose }: { student: Student; onClo
       subtitle={`An existing account with this email is linked; otherwise a new account is created and a verification email is sent.`}
       onClose={onClose}
       wide
-      footer={<ModalButtons onCancel={onClose} onConfirm={submit} confirmLabel="Add Guardian" busy={add.isPending} disabled={!formValid(form)} />}
+      footer={<ModalButtons onCancel={onClose} onConfirm={submit} confirmLabel="Add Guardian" busy={add.isPending} disabled={!formValid(form, check)} />}
     >
-      <GuardianFields form={form} set={setForm} />
+      <GuardianFields form={form} set={setForm} check={check} />
       <label className="flex items-center gap-2 text-sm text-gray-700">
         <input type="checkbox" checked={primary} onChange={(e) => setPrimary(e.target.checked)} className="w-4 h-4 rounded text-blue-600" />
         Make this the primary guardian
@@ -139,13 +195,14 @@ export function ReplaceGuardianModal({
   onClose: () => void
 }) {
   const [form, setForm] = useState<GuardianForm>(emptyForm)
+  const check = useGuardianCheck(form, setForm)
   const [reason, setReason] = useState('')
   const [notify, setNotify] = useState(false)
   const replace = useReplaceGuardian(student.id)
 
   const submit = () =>
     replace.mutate(
-      { linkId: guardian.linkId, guardian: { ...form, email: form.email.trim() }, reason: reason.trim(), notifyRemovedGuardian: notify },
+      { linkId: guardian.linkId, guardian: guardianPayload(form, check), reason: reason.trim(), notifyRemovedGuardian: notify },
       {
         onSuccess: (g) => {
           toast.success(`${formatPersonName(guardian.fullName)} replaced by ${formatPersonName(g.fullName)}`)
@@ -169,7 +226,7 @@ export function ReplaceGuardianModal({
           onConfirm={submit}
           confirmLabel="Replace Guardian"
           busy={replace.isPending}
-          disabled={!formValid(form) || !reason.trim()}
+          disabled={!formValid(form, check) || !reason.trim()}
           tone="warning"
         />
       }
@@ -177,7 +234,7 @@ export function ReplaceGuardianModal({
       <p className="text-sm text-gray-700 bg-orange-50 rounded-xl p-3">
         {formatPersonName(guardian.fullName)}'s account is not deleted. If they have no other active child in this school, their portal login is disabled.
       </p>
-      <GuardianFields form={form} set={setForm} />
+      <GuardianFields form={form} set={setForm} check={check} />
       <div>
         <label className={labelCls}>Reason</label>
         <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={500} className={fieldCls} placeholder="e.g. Custody change by court order" />

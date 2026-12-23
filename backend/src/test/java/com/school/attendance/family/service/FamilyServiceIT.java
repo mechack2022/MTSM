@@ -262,6 +262,36 @@ class FamilyServiceIT {
         return s;
     }
 
+    @Test
+    void theGuardianEmailCheckRevealsOnlyWhatTheSchoolAlreadyKnows() {
+        var rules = org.mockito.Mockito.mock(com.school.attendance.user.service.UserContactRules.class);
+        when(rules.guardianProblem(any(), any(), any())).thenReturn(Optional.empty());
+        var lookup = new com.school.attendance.student.service.GuardianLookupService(users, rules, links, students, arms,
+                org.mockito.Mockito.mock(com.school.attendance.audit.service.AuditLogService.class));
+
+        // The college already has Tolulope with this mother: her details and the child come back
+        var here = lookup.decide(tenantId, college, mother.getEmail());
+        assertThat(here.status().name()).isEqualTo("HERE");
+        assertThat(here.firstName()).isEqualTo("Folake");
+        assertThat(here.phone()).isEqualTo(mother.getPhone());
+        assertThat(here.relationship()).isEqualTo("MOTHER");
+        // Only the college's own active children: not Ife (another school), Kings College's Ada, the archived or unlinked
+        assertThat(here.children()).extracting(c -> c.name()).contains("Tolulope Adeyemi")
+                .doesNotContain("Ifeoluwa Adeyemi", "Ada Adeyemi", "Gone Adeyemi");
+
+        // A school where the family has no child learns only that an account exists: no names, phone or children
+        var elsewhere = lookup.decide(tenantId, UUID.randomUUID(), mother.getEmail());
+        assertThat(elsewhere.status().name()).isEqualTo("ELSEWHERE");
+        assertThat(elsewhere.firstName()).isNull();
+        assertThat(elsewhere.phone()).isNull();
+        assertThat(elsewhere.children()).isEmpty();
+        assertThat(elsewhere.message()).doesNotContain("Folake", "Tolulope", "Bright Future");
+
+        assertThat(lookup.decide(tenantId, college, "nobody@example.com").status().name()).isEqualTo("NEW");
+        when(rules.guardianProblem(any(), any(), any())).thenReturn(Optional.of("The email is already registered to another organisation."));
+        assertThat(lookup.decide(tenantId, college, mother.getEmail()).status().name()).isEqualTo("UNUSABLE");
+    }
+
     private User user(String first, String last) {
         return User.builder().email(first.toLowerCase() + "." + UUID.randomUUID().toString().substring(0, 8) + "@example.com")
                 .firstName(first).lastName(last).phone("+23480" + String.format("%08d", (long) (Math.random() * 100_000_000L)))

@@ -71,6 +71,16 @@ public class UserContactRules {
     }
 
     /** A parent's login: it has held the GUARDIAN role and never any other (active or revoked). */
+    /**
+     * The existing account an email would reuse as a guardian, when it can be used as one. The
+     * guardian forms may leave the name and phone blank for it: they come from the account.
+     */
+    public Optional<User> reusableGuardian(UUID tenantId, String rawEmail) {
+        String email = rawEmail == null ? "" : rawEmail.trim().toLowerCase(Locale.ROOT);
+        if (email.isEmpty()) return Optional.empty();
+        return userRepository.findByEmail(email).filter(u -> guardianProblem(tenantId, email, null).isEmpty());
+    }
+
     public boolean isGuardianAccount(User user) {
         var roles = userRoleRepository.findByUserId(user.getId());
         return !roles.isEmpty() && roles.stream().allMatch(r -> GUARDIAN_ROLE.equals(r.getRole()));

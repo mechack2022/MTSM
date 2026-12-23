@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { SessionStartBanner } from '@/components/academic-calendar/SessionStartBanner'
 import { JOINING_ROUTES, type JoiningRoute } from '@/lib/students/joining'
 import { usePossibleMatches } from '@/hooks/use-students'
 import { useGuardianLookup, detailsFromAccount } from '@/hooks/use-guardian-lookup'
@@ -574,6 +575,7 @@ export default function EnrollStudentPage() {
 
           {/* Main Form */}
           <form onSubmit={handleSubmit} noValidate className="space-y-6">
+            <SessionStartBanner />
             {!application && (
               <div data-field="joiningRoute" className="bg-white rounded-2xl shadow-sm p-6">
                 <div className="flex items-start justify-between gap-4 flex-wrap">

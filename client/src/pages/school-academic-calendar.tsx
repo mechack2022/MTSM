@@ -8,6 +8,7 @@
 // any time. The tenant calendar itself is never changed from here.
 // ============================================================================
 
+import { SessionStartBanner } from '@/components/academic-calendar/SessionStartBanner'
 import { useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
@@ -152,6 +153,7 @@ export default function SchoolAcademicCalendarPage() {
           <div className="absolute top-64 -left-24 w-80 h-80 bg-teal-600/10 rounded-full blur-3xl pointer-events-none" />
 
           <div className="relative max-w-7xl mx-auto flex flex-col gap-6">
+            <SessionStartBanner />
             {/* Title */}
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
               <div>

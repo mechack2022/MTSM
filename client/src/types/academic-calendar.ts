@@ -79,6 +79,19 @@ export interface CalendarSummary {
   upcomingCount: number
   archivedCount: number
   totalSessions: number
+  /** A session that has begun but is still Upcoming (null when there is none) */
+  startDue: SessionStartDue | null
+}
+
+export interface SessionStartDue {
+  sessionId: string
+  name: string
+  startDate: string
+  /** On the group (tenant) calendar: only the Tenant Admin can set it as current */
+  groupCalendar: boolean
+  /** Another session still current: why it wasn't started automatically */
+  currentName: string | null
+  currentEnds: string | null
 }
 
 export interface TermInput {

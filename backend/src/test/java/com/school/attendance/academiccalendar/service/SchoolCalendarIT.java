@@ -108,6 +108,40 @@ class SchoolCalendarIT {
     }
 
     @Test
+    void aSessionStartsByItselfOnItsStartDate_onlyWhenNothingElseIsCurrent() {
+        // A group whose only session was never set as current (FAG's case)
+        UUID group = UUID.randomUUID();
+        when(ctx.getCurrentTenantId()).thenReturn(Optional.of(group));
+        SessionResponse fag = service.createSession(request("2026/2027", "2026-11-20", "2027-09-29",
+                term("2026-11-20", "2027-02-12"), term("2027-03-15", "2027-06-04"), term("2027-06-21", "2027-09-29")));
+
+        assertThat(service.autoStartDue(LocalDate.parse("2026-11-19"))).isEmpty(); // not begun yet
+        assertThat(scope.startDue(group, null, LocalDate.parse("2026-11-19"))).isEmpty();
+
+        assertThat(scope.startDue(group, null, LocalDate.parse("2026-12-23"))).get()
+                .satisfies(d -> { assertThat(d.name()).isEqualTo("2026/2027"); assertThat(d.currentName()).isNull(); assertThat(d.groupCalendar()).isTrue(); });
+        assertThat(service.autoStartDue(LocalDate.parse("2026-12-23"))).extracting(AcademicSession::getId).containsExactly(fag.getId());
+        assertThat(sessions.findById(fag.getId()).orElseThrow().getStatus()).isEqualTo(com.school.attendance.academiccalendar.entity.SessionStatus.CURRENT);
+        assertThat(service.autoStartDue(LocalDate.parse("2026-12-24"))).isEmpty(); // once only
+
+        // The other group still has 2026/2027 current: its next session isn't started over it, only flagged
+        when(ctx.getCurrentTenantId()).thenReturn(Optional.of(tenant));
+        SessionResponse next = service.createSession(request("2027/2028", "2027-09-07", "2028-07-23",
+                term("2027-09-07", "2027-12-17"), term("2028-01-10", "2028-04-07"), term("2028-04-24", "2028-07-21")));
+        assertThat(service.autoStartDue(LocalDate.parse("2027-09-08"))).isEmpty();
+        assertThat(sessions.findById(next.getId()).orElseThrow().getStatus()).isEqualTo(com.school.attendance.academiccalendar.entity.SessionStatus.UPCOMING);
+        assertThat(scope.startDue(tenant, null, LocalDate.parse("2027-09-08"))).get()
+                .satisfies(d -> { assertThat(d.name()).isEqualTo("2027/2028"); assertThat(d.currentName()).isEqualTo("2026/2027"); });
+
+        // A school's own session doesn't push the group's current one aside either
+        asSchoolAdmin(schoolA);
+        SessionResponse own = ownJanuaryYear();
+        assertThat(service.autoStartDue(LocalDate.parse("2026-11-10"))).isEmpty();
+        assertThat(scope.startDue(tenant, schoolA, LocalDate.parse("2026-11-10"))).get()
+                .satisfies(d -> { assertThat(d.sessionId()).isEqualTo(own.getId()); assertThat(d.groupCalendar()).isFalse(); });
+    }
+
+    @Test
     void aSchoolWithNoSessionsOfItsOwnSeesTheTenantCalendar() {
         asSchoolAdmin(schoolA);
         SchoolCalendarResponse cal = service.schoolCalendar();

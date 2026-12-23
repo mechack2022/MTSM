@@ -5,6 +5,7 @@
 // Only shows sections enabled for this specific school
 // ============================================================================
 
+import { SessionStartBanner } from '@/components/academic-calendar/SessionStartBanner'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { PageHeader, UnifiedSidebar } from '@/components/layout'
@@ -134,6 +135,7 @@ export default function SchoolAdminDashboard() {
         {/* Main Content Area */}
         <main className="w-full pt-16 bg-gray-50 min-h-screen px-6 py-6">
           <div className="flex flex-col w-full space-y-8 pb-12">
+            <SessionStartBanner />
             {/* Top Global Institutional Context Bar */}
             <section className="bg-white rounded-xl p-5 shadow-sm space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-4">

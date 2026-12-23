@@ -50,6 +50,7 @@ public class AcademicCalendarService {
     private final TenantContext tenantContext;
     private final CalendarScope calendarScope;
     private final org.springframework.beans.factory.ObjectProvider<SessionUsage> sessionUsages;
+    private final org.springframework.beans.factory.ObjectProvider<com.school.attendance.audit.service.AuditLogService> auditLogs;
 
     // =========================================================================
     // Queries
@@ -95,6 +96,7 @@ public class AcademicCalendarService {
                 .upcomingCount(scope.stream().filter(s -> s.getStatus() == SessionStatus.UPCOMING).count())
                 .archivedCount(scope.stream().filter(s -> s.getStatus() == SessionStatus.ARCHIVED).count())
                 .totalSessions(scope.size())
+                .startDue(calendarScope.startDue(tenantId, schoolId, java.time.LocalDate.now(java.time.ZoneId.of("Africa/Lagos"))).orElse(null))
                 .build();
     }
 
@@ -413,6 +415,48 @@ public class AcademicCalendarService {
                     .build());
         }
         termRepository.saveAll(entities);
+    }
+
+    /**
+     * Sessions whose start date has come, in a calendar with nothing current: they become current,
+     * as if "Set as current" were pressed, and it is audited. A calendar where another session is
+     * still current is left alone (its users see a warning instead). Run nightly and at start-up.
+     */
+    @Transactional
+    public List<AcademicSession> autoStartDue(java.time.LocalDate today) {
+        List<AcademicSession> started = new ArrayList<>();
+        Map<String, List<AcademicSession>> calendars = sessionRepository.findAll().stream()
+                .collect(Collectors.groupingBy(s -> s.getTenantId() + "|" + s.getSchoolId()));
+        for (List<AcademicSession> rows : calendars.values()) {
+            UUID tenantId = rows.get(0).getTenantId();
+            UUID schoolId = rows.get(0).getSchoolId();
+            List<AcademicSession> calendar = sameCalendar(tenantId, schoolId);
+            // Nothing current where this calendar's users look: the group calendar itself, or what the school runs on
+            boolean somethingCurrent = schoolId == null
+                    ? calendar.stream().anyMatch(s -> s.getStatus() == SessionStatus.CURRENT)
+                    : calendarScope.currentFor(tenantId, schoolId).isPresent();
+            if (somethingCurrent) continue;
+            Optional<AcademicSession> due = CalendarScope.dueToStart(calendar, today);
+            if (due.isEmpty()) continue;
+            AcademicSession s = due.get();
+            activateInternal(s, calendar, "system");
+            started.add(s);
+            log.info("Session {} started automatically on its start date ({})", s.getName(), s.getStartDate());
+            try {
+                var auditLogService = auditLogs.getIfAvailable();
+                if (auditLogService != null) auditLogService.createAuditLog(com.school.attendance.audit.dto.CreateAuditLogRequest.builder()
+                        .tenantId(tenantId).schoolId(schoolId).userName("System")
+                        .category(com.school.attendance.audit.enums.AuditLogCategory.AUDIT_TRAIL)
+                        .eventTitle("Academic session started automatically")
+                        .eventDescription(s.getName() + " began on " + s.getStartDate() + " and nothing else was current, so it was set as current.")
+                        .affectedEntity(s.getName()).affectedEntityType("ACADEMIC_SESSION")
+                        .severity("INFO").isSystemGenerated(true)
+                        .build());
+            } catch (Exception e) {
+                log.warn("Could not audit the automatic start of {}: {}", s.getName(), e.getMessage());
+            }
+        }
+        return started;
     }
 
     private void activateInternal(AcademicSession session, List<AcademicSession> scope, String user) {

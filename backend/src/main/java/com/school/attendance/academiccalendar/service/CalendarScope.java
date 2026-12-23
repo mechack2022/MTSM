@@ -62,6 +62,60 @@ public class CalendarScope {
                 .or(() -> all.stream().filter(s -> s.getStatus() == SessionStatus.CURRENT).findFirst());
     }
 
+    /**
+     * A session whose start date has passed but which is still Upcoming, in the calendar this
+     * school (or, with schoolId null, the tenant) runs on. {@code currentName} is set when another
+     * session is still current, which is why it wasn't started automatically.
+     */
+    public record StartDue(UUID sessionId, String name, java.time.LocalDate startDate, boolean groupCalendar,
+                           String currentName, java.time.LocalDate currentEnds) {}
+
+    public Optional<StartDue> startDue(UUID tenantId, UUID schoolId, java.time.LocalDate today) {
+        List<AcademicSession> all = sessionsFor(tenantId, schoolId);
+        Optional<AcademicSession> current = currentFor(tenantId, schoolId);
+        return dueToStart(all, today).map(s -> new StartDue(s.getId(), s.getName(), s.getStartDate(), s.getSchoolId() == null,
+                current.map(AcademicSession::getName).orElse(null), current.map(AcademicSession::getEndDate).orElse(null)));
+    }
+
+    /** The Upcoming session that has begun and not yet ended (the latest, if several), not a past session. */
+    static Optional<AcademicSession> dueToStart(List<AcademicSession> sessions, java.time.LocalDate today) {
+        return sessions.stream()
+                .filter(s -> s.getStatus() == SessionStatus.UPCOMING && !s.isHistorical())
+                .filter(s -> !s.getStartDate().isAfter(today) && !s.getEndDate().isBefore(today))
+                .max(Comparator.comparing(AcademicSession::getStartDate));
+    }
+
+    /**
+     * The school's current session, or an error that says what is wrong and who must fix it:
+     * a session that has started but was never set as current, the next one not started yet,
+     * or no session at all. Schools on the group's calendar can't change it: the Tenant Admin does.
+     */
+    public AcademicSession requireCurrent(UUID tenantId, UUID schoolId) {
+        return currentFor(tenantId, schoolId).orElseThrow(() -> new com.school.attendance.common.exception.BusinessException(
+                noCurrentMessage(sessionsFor(tenantId, schoolId), java.time.LocalDate.now())));
+    }
+
+    static String noCurrentMessage(List<AcademicSession> sessions, java.time.LocalDate today) {
+        java.time.format.DateTimeFormatter d = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.ENGLISH);
+        List<AcademicSession> upcoming = sessions.stream().filter(x -> x.getStatus() == SessionStatus.UPCOMING)
+                .sorted(Comparator.comparing(AcademicSession::getStartDate)).toList();
+        java.util.function.Function<AcademicSession, String> where = x -> x.getSchoolId() == null
+                ? "The Tenant Admin does this in Tenant Settings › Academic Calendar (this school runs on the group's calendar)."
+                : "A School Admin does this in School Settings › Academic Calendar.";
+        AcademicSession started = upcoming.stream().filter(x -> !x.getStartDate().isAfter(today)).reduce((a, b) -> b).orElse(null);
+        if (started != null) {
+            return "There is no current academic session. " + started.getName() + " began on " + started.getStartDate().format(d)
+                    + " but is still marked Upcoming: it needs to be set as current. " + where.apply(started);
+        }
+        if (!upcoming.isEmpty()) {
+            AcademicSession next = upcoming.get(0);
+            return "There is no current academic session: " + next.getName() + " starts on " + next.getStartDate().format(d)
+                    + ". It can be set as current once it begins. " + where.apply(next);
+        }
+        return "There is no current academic session, and no upcoming one. Add the session first: the Tenant Admin in "
+                + "Tenant Settings › Academic Calendar, or a School Admin in School Settings › Academic Calendar for a school with its own calendar.";
+    }
+
     static boolean overlaps(AcademicSession a, AcademicSession b) {
         return !a.getEndDate().isBefore(b.getStartDate()) && !a.getStartDate().isAfter(b.getEndDate());
     }

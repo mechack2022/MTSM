@@ -7,6 +7,7 @@
 // metrics still uses the dummy config-inheritance store.
 // ============================================================================
 
+import { SessionStartBanner } from '@/components/academic-calendar/SessionStartBanner'
 import { useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import {
@@ -278,6 +279,7 @@ export default function TenantConfigAcademicCalendarPage() {
           <div className="absolute top-48 -left-20 w-80 h-80 bg-teal-600/10 rounded-full blur-3xl pointer-events-none" />
 
           <div className="relative flex flex-col w-full max-w-7xl mx-auto">
+            <SessionStartBanner className="mb-6" />
             {/* ── Title & actions ─────────────────────────────────────── */}
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 pb-8">
               <div className="flex flex-col space-y-1">

@@ -56,9 +56,7 @@ public class ClassSubjectService {
 
     /** The school's current session, else the tenant's. */
     AcademicSession currentSession(UUID tenant, UUID school) {
-        return calendarScope.currentFor(tenant, school)
-                .orElseThrow(() -> new BusinessException(
-                        "There is no current academic session. Set one first in School Settings › Academic Calendar."));
+        return calendarScope.requireCurrent(tenant, school);
     }
 
     // ------------------------------------------------------------------ read

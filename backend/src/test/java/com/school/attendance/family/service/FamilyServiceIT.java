@@ -58,7 +58,8 @@ import static org.mockito.Mockito.when;
 @DataJpaTest
 @ActiveProfiles("test")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({com.school.attendance.academiccalendar.service.CalendarScope.class, FamilyService.class, SchoolDays.class})
+@Import({com.school.attendance.academiccalendar.service.CalendarScope.class, FamilyService.class, SchoolDays.class,
+        com.school.attendance.student.service.LeavingNoticeService.class})
 class FamilyServiceIT {
 
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
@@ -90,6 +91,7 @@ class FamilyServiceIT {
     @Autowired StaffRepository staff;
     @Autowired UserRepository users;
     @Autowired StudentGuardianRepository links;
+    @Autowired com.school.attendance.student.service.LeavingNoticeService leavingNotices;
 
     final UUID tenantId = UUID.randomUUID();
     final UUID college = UUID.randomUUID();
@@ -320,6 +322,70 @@ class FamilyServiceIT {
         assertThat(group.bySchool()).hasSize(2);
         // Outside the period: nothing
         assertThat(report.report(tenantId, null, today.minusDays(30), today.minusDays(10)).total()).isZero();
+    }
+
+    @Test
+    void aParentTellsTheOldSchoolTheChildLeft_withoutSayingWhere() {
+        // Tolulope also turns up at the primary school (the same child, enrolled again after a move)
+        Student again = students.save(student("Tolulope", primary, arms.findAll().stream()
+                .filter(a -> a.getSchoolId().equals(primary)).findFirst().orElseThrow(),
+                sessions.findAll().get(0), terms.findAll().get(0), tolu.getDateOfBirth()));
+        link(again, mother, "MOTHER", true);
+
+        var kids = family.children();
+        var atCollege = kids.stream().filter(k -> k.id().equals(tolu.getId())).findFirst().orElseThrow();
+        assertThat(atCollege.possiblySameAs()).containsExactly(again.getId());
+        assertThat(atCollege.leavingReportedAt()).isNull();
+        // Different children are never flagged
+        assertThat(kids.stream().filter(k -> k.id().equals(ife.getId())).findFirst().orElseThrow().possiblySameAs()).isEmpty();
+
+        var after = family.reportLeaving(tolu.getId(), new com.school.attendance.family.dto.FamilyDtos.LeavingRequest("Moved to Kano"));
+        assertThat(after.leavingReportedAt()).isNotNull();
+        family.reportLeaving(tolu.getId(), null); // twice: still one notice
+
+        var notices = leavingNotices.open(college);
+        assertThat(notices).hasSize(1);
+        assertThat(notices.get(0).learnerName()).isEqualTo("Tolulope Adeyemi");
+        assertThat(notices.get(0).reportedBy()).isEqualTo("Folake Adeyemi");
+        assertThat(notices.get(0).note()).isEqualTo("Moved to Kano");
+        // The other school sees nothing
+        assertThat(leavingNotices.open(primary)).isEmpty();
+
+        // A child who isn't hers can't be reported
+        assertThatThrownBy(() -> family.reportLeaving(neighbour.getId(), null)).isInstanceOf(com.school.attendance.common.exception.ResourceNotFoundException.class);
+
+        // Dismissing needs a reason; archiving closes it
+        assertThatThrownBy(() -> leavingNotices.dismiss(notices.get(0).id(), college, " ", UUID.randomUUID()))
+                .isInstanceOf(com.school.attendance.common.exception.BusinessException.class);
+        leavingNotices.closeOnArchive(tolu.getId(), UUID.randomUUID());
+        assertThat(leavingNotices.open(college)).isEmpty();
+    }
+
+    @Test
+    void theTransferPackIsTheChildsOwnRecord() {
+        var pack = family.transferPack(tolu.getId());
+        assertThat(pack.child().fullName()).isEqualTo("Tolulope Adeyemi");
+        assertThat(pack.school().schoolName()).isEqualTo("Bright Future College");
+        assertThat(pack.health().allergies()).contains("Groundnuts");
+        assertThat(pack.reportCards()).isEmpty();
+        assertThatThrownBy(() -> family.transferPack(neighbour.getId())).isInstanceOf(com.school.attendance.common.exception.ResourceNotFoundException.class);
+    }
+
+    @Test
+    void enrolmentFindsTheSameChildByNameAndBirthDateOrByNumber_inThisSchoolOnly() {
+        // Same name and date of birth, any case, archived learners included
+        assertThat(students.findPossibleMatches(college, "tolulope", "ADEYEMI", tolu.getDateOfBirth(), ""))
+                .extracting(Student::getId).containsExactly(tolu.getId());
+        assertThat(students.findPossibleMatches(college, "Old", "Adeyemi", archived.getDateOfBirth(), ""))
+                .extracting(Student::getId).containsExactly(archived.getId());
+        // Another birth date is another child
+        assertThat(students.findPossibleMatches(college, "Tolulope", "Adeyemi", tolu.getDateOfBirth().plusDays(1), "")).isEmpty();
+        // By admission number
+        assertThat(students.findPossibleMatches(college, "", "", java.time.LocalDate.of(1, 1, 1), tolu.getAdmissionNumber().toLowerCase()))
+                .extracting(Student::getId).containsExactly(tolu.getId());
+        // Never another school's learners
+        assertThat(students.findPossibleMatches(primary, "Tolulope", "Adeyemi", tolu.getDateOfBirth(), "")).isEmpty();
+        assertThat(students.existsBySchoolIdAndAdmissionNumberIgnoreCase(college, tolu.getAdmissionNumber().toUpperCase())).isTrue();
     }
 
     private User user(String first, String last) {

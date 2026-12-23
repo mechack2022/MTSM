@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom'
 import { AttendanceShell, Card, EmptyState, Icon, RateRing, Rise } from '@/components/attendance/ui'
 import { ChildAvatar, FamilyShell, SampleNotice, TONE, Tag, fmt, setChild } from '@/components/family/ui'
 import { useChildProfile, useChosenChild } from '@/hooks/use-family'
+import { MovingSchoolCard, SameChildNotice } from '@/components/family/MovingSchool'
 import type { ChildProfile, FamilyChild } from '@/lib/family/types'
 import type { Tone } from '@/lib/family/dummy'
 import { CHILDREN, HOMEWORK, ageOf, feeTotals, naira } from '@/lib/family/dummy'
@@ -144,7 +145,7 @@ export function FamilyChildProfilePage() {
       ) : !child || !profile.data ? (
         <Card><EmptyState icon="family_restroom" title="No children linked to your account yet" body="The school links children to your account using the email and phone number on their records. Ask the school office." action={<Link to="/family/requests" className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-semibold">Ask to link a child</Link>} /></Card>
       ) : (
-        <Profile p={profile.data} tone={tone} tab={tab} setTab={setTab} />
+        <Profile p={profile.data} all={list} tone={tone} tab={tab} setTab={setTab} />
       )}
     </AttendanceShell>
   )
@@ -152,12 +153,13 @@ export function FamilyChildProfilePage() {
 
 type ToneStyle = (typeof TONE)[Tone]
 
-function Profile({ p, tone, tab, setTab }: { p: ChildProfile; tone: ToneStyle; tab: (typeof TABS)[number]['id']; setTab: (t: (typeof TABS)[number]['id']) => void }) {
+function Profile({ p, all, tone, tab, setTab }: { p: ChildProfile; all: FamilyChild[]; tone: ToneStyle; tab: (typeof TABS)[number]['id']; setTab: (t: (typeof TABS)[number]['id']) => void }) {
   const c = p.child
   const att = p.term.attendance
   const issues = p.health.allergies.length + p.health.conditions.length
   return (
     <>
+      <SameChildNotice child={c} all={all} />
       <Rise>
         <Card className="overflow-hidden">
           <div className={`h-20 bg-gradient-to-r ${tone.grad} relative`}>
@@ -295,6 +297,9 @@ function Profile({ p, tone, tab, setTab }: { p: ChildProfile; tone: ToneStyle; t
               )}
               <Link to="/family/attendance" className="mt-4 text-sm font-semibold text-blue-700 hover:underline flex items-center gap-1">See attendance <Icon name="arrow_forward" className="text-[16px]" /></Link>
             </Card>
+          </Rise>
+          <Rise i={2}>
+            <MovingSchoolCard child={c} />
           </Rise>
           {p.school.classTeacher?.name && (
             <Rise i={2}>

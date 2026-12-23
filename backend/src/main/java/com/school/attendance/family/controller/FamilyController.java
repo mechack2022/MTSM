@@ -4,6 +4,8 @@ import com.school.attendance.family.dto.FamilyDtos.ChildProfile;
 import com.school.attendance.family.dto.FamilyDtos.ChildSummary;
 import com.school.attendance.family.dto.FamilyDtos.MyAccount;
 import com.school.attendance.family.dto.FamilyDtos.UpdateMyAccount;
+import com.school.attendance.family.dto.FamilyDtos.TransferPack;
+import com.school.attendance.family.dto.FamilyDtos.LeavingRequest;
 import jakarta.validation.Valid;
 import com.school.attendance.family.service.FamilyService;
 import lombok.RequiredArgsConstructor;
@@ -38,6 +40,20 @@ public class FamilyController {
     @PreAuthorize(GUARDIAN)
     public ChildProfile profile(@PathVariable UUID studentId) {
         return service.profile(studentId);
+    }
+
+    /** The child's record from this school, for the parent to take to a new school. */
+    @GetMapping("/children/{studentId}/transfer-pack")
+    @PreAuthorize(GUARDIAN)
+    public TransferPack transferPack(@PathVariable UUID studentId) {
+        return service.transferPack(studentId);
+    }
+
+    /** The parent tells this school the child has left; the school archives them. */
+    @PostMapping("/children/{studentId}/leaving")
+    @PreAuthorize(GUARDIAN)
+    public ChildSummary reportLeaving(@PathVariable UUID studentId, @Valid @RequestBody(required = false) LeavingRequest request) {
+        return service.reportLeaving(studentId, request);
     }
 
     /** My Account: the guardian's own name, phone and email. */

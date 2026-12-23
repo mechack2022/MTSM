@@ -11,6 +11,8 @@ import java.util.UUID;
 public interface ReportCardDeliveryRepository extends JpaRepository<ReportCardDelivery, UUID> {
     List<ReportCardDelivery> findByTermIdAndClassArmIdOrderBySentAtDesc(UUID termId, UUID classArmId);
 
+    List<ReportCardDelivery> findByStudentIdOrderBySentAtDesc(UUID studentId);
+
     /** [email, first name, primary?] of a learner's linked guardians with an email, the primary first. */
     @Query("SELECT u.email, u.firstName, g.isPrimary FROM StudentGuardian g, User u WHERE g.guardianUserId = u.id AND g.studentId = :studentId " +
            "AND g.unlinkedAt IS NULL AND u.email IS NOT NULL ORDER BY g.isPrimary DESC, g.linkedAt ASC")

@@ -45,6 +45,10 @@ export interface EnrollStudentRequest {
   /** Direct enrolment only: how the learner is joining (required then). */
   joiningRoute?: string
   joiningNote?: string
+  /** Existing or returning learner: the number the school already gave them. */
+  existingAdmissionNumber?: string
+  /** The school confirmed this is a different child from a learner with the same name and date of birth. */
+  confirmNotDuplicate?: boolean
 
   guardian: EnrollGuardianDetails
   emergencyContactPhone?: string

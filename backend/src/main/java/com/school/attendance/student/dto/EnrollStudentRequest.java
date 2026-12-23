@@ -84,6 +84,16 @@ public class EnrollStudentRequest {
     @jakarta.validation.constraints.Size(max = 300, message = "Keep the note under 300 characters")
     private String joiningNote;
 
+    /**
+     * The number the school already gave the learner: required for an existing learner,
+     * optional for a returning one. Ignored for other routes (a new number is generated).
+     */
+    @jakarta.validation.constraints.Size(max = 40, message = "Keep the admission number under 40 characters")
+    private String existingAdmissionNumber;
+
+    /** The school confirmed this is a different child from a learner with the same name and date of birth. */
+    private boolean confirmNotDuplicate;
+
     // ---- Section III: guardian & contacts
     @NotNull(message = "Primary guardian details are required")
     @Valid

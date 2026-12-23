@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { JOINING_ROUTES, type JoiningRoute } from '@/lib/students/joining'
+import { usePossibleMatches } from '@/hooks/use-students'
 import { useGuardianLookup, detailsFromAccount } from '@/hooks/use-guardian-lookup'
 import { GuardianEmailHint } from '@/components/students/GuardianEmailHint'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -92,6 +93,8 @@ export default function EnrollStudentPage() {
   const [admissionType, setAdmissionType] = useState('')
   const [joiningRoute, setJoiningRoute] = useState<JoiningRoute | ''>('')
   const [joiningNote, setJoiningNote] = useState('')
+  const [existingAdmissionNumber, setExistingAdmissionNumber] = useState('')
+  const [confirmDifferent, setConfirmDifferent] = useState(false)
   const [stateOfOrigin, setStateOfOrigin] = useState('')
   const [lga, setLga] = useState('')
   const [residency, setResidency] = useState('')
@@ -183,6 +186,17 @@ export default function EnrollStudentPage() {
   // A direct enrolment says how the learner is joining (new applicants go through Admissions)
   if (!application && !joiningRoute) errors.joiningRoute = 'Say how this learner is joining'
   if (!application && joiningRoute === 'SPECIAL_PLACEMENT' && !joiningNote.trim()) errors.joiningNote = 'Give the reason for a special placement'
+  // Existing and returning learners keep the number the school already gave them
+  const keepsNumber = !application && (joiningRoute === 'MIGRATED' || joiningRoute === 'RETURNING')
+  const typedNumber = keepsNumber ? existingAdmissionNumber.trim() : ''
+  if (keepsNumber && joiningRoute === 'MIGRATED' && !typedNumber) errors.existingAdmissionNumber = "Enter the learner's current admission number"
+  // The same child already in the school?
+  const { matches, checking: checkingMatches } = usePossibleMatches({ firstName, lastName, dateOfBirth, admissionNumber: typedNumber })
+  const numberTakenBy = matches.find((m) => m.reason === 'Same admission number')
+  const sameChild = matches.filter((m) => m.reason === 'Same name and date of birth')
+  if (numberTakenBy) errors.existingAdmissionNumber = `${formatPersonName(numberTakenBy.name)} already has admission number ${numberTakenBy.admissionNumber}`
+  if (sameChild.length > 0 && !confirmDifferent) errors.duplicate = 'A learner with the same name and date of birth is already in the school. Check below.'
+  useEffect(() => setConfirmDifferent(false), [firstName, lastName, dateOfBirth])
   if (!guardianFromAccount && !guardianFirstName.trim()) errors.guardianFirstName = "Enter the guardian's first name"
   if (!guardianFromAccount && !guardianLastName.trim()) errors.guardianLastName = "Enter the guardian's surname"
   if (!guardianRelationship) errors.guardianRelationship = 'Select the relationship to the learner'
@@ -297,6 +311,8 @@ export default function EnrollStudentPage() {
         admissionType: admissionType || undefined,
         joiningRoute: application ? undefined : joiningRoute || undefined,
         joiningNote: application ? undefined : joiningNote.trim() || undefined,
+        existingAdmissionNumber: typedNumber || undefined,
+        confirmNotDuplicate: confirmDifferent,
         // An existing parent account supplies the name and phone (the server fills them)
         guardian: {
           firstName: guardianFromAccount ? '' : guardianFirstName.trim(),
@@ -605,6 +621,27 @@ export default function EnrollStudentPage() {
                       className={"w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-600" + bad('joiningNote')}
                     />
                     <FieldError k="joiningNote" />
+                  </div>
+                )}
+                {keepsNumber && (
+                  <div data-field="existingAdmissionNumber" className="mt-4 max-w-md">
+                    <label className="block text-sm font-semibold text-gray-900 mb-2">
+                      Current admission number{' '}
+                      {joiningRoute === 'MIGRATED' ? <span className="text-red-600">*</span> : <span className="font-normal text-gray-500">(if they had one)</span>}
+                    </label>
+                    <input
+                      value={existingAdmissionNumber}
+                      onChange={(e) => setExistingAdmissionNumber(e.target.value)}
+                      maxLength={40}
+                      placeholder="e.g. FAG/2022/0145"
+                      className={"w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 font-mono focus:outline-none focus:ring-2 focus:ring-blue-600" + bad('existingAdmissionNumber')}
+                    />
+                    <FieldError k="existingAdmissionNumber" />
+                    <p className="text-xs text-gray-500 mt-1">
+                      {joiningRoute === 'MIGRATED'
+                        ? 'Kept as it is on their file and report cards. No new number is made.'
+                        : 'Leave blank to give them a new number. A learner archived in the system is brought back with Restore instead (see below).'}
+                    </p>
                   </div>
                 )}
               </div>
@@ -1411,6 +1448,60 @@ export default function EnrollStudentPage() {
                 </label>
               </div>
             </div>
+
+            {/* The same child already in the school? */}
+            {(sameChild.length > 0 || (joiningRoute === 'RETURNING' && !application)) && (
+              <div data-field="duplicate" className={`rounded-2xl p-5 ring-1 ${sameChild.length > 0 ? 'bg-amber-50 ring-amber-200' : 'bg-white ring-gray-200'}`}>
+                <h3 className="font-bold text-gray-900 flex items-center gap-2">
+                  <span className="material-symbols-outlined text-[20px] text-amber-700">{sameChild.length > 0 ? 'person_search' : 'undo'}</span>
+                  {sameChild.length > 0 ? 'Is this the same child?' : 'Returning learner'}
+                  {checkingMatches && <span className="text-xs font-normal text-gray-500">checking…</span>}
+                </h3>
+                {sameChild.length === 0 ? (
+                  <p className="text-sm text-gray-600 mt-1">
+                    Fill in the learner's name and date of birth: if they were archived in the system, they're shown here to restore with their old number, class
+                    history and results.
+                  </p>
+                ) : (
+                  <>
+                    <p className="text-sm text-gray-700 mt-1">
+                      {sameChild.length === 1 ? 'A learner' : `${sameChild.length} learners`} in this school {sameChild.length === 1 ? 'has' : 'have'} the same name and
+                      date of birth. If it is the same child, don't enrol them again.
+                    </p>
+                    <ul className="mt-3 space-y-2">
+                      {sameChild.map((m) => {
+                        const archived = m.status !== 'ACTIVE'
+                        return (
+                          <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl px-4 py-3 ring-1 ring-amber-100">
+                            <div>
+                              <p className="font-semibold text-gray-900">{formatPersonName(m.name)}</p>
+                              <p className="text-xs text-gray-600">
+                                {m.admissionNumber}
+                                {m.className ? ` · ${m.className}` : ''} ·{' '}
+                                {archived
+                                  ? `archived${m.archivedAt ? ` ${new Date(m.archivedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}`
+                                  : 'active'}
+                              </p>
+                            </div>
+                            <Link
+                              to={archived ? `/students/${m.id}?restore=1` : `/students/${m.id}`}
+                              className={`px-4 py-2 rounded-lg text-sm font-semibold ${archived ? 'bg-green-600 text-white hover:bg-green-700' : 'bg-gray-100 text-gray-800 hover:bg-gray-200'}`}
+                            >
+                              {archived ? 'Bring back with Restore' : 'Open their record'}
+                            </Link>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                    <label className="mt-4 flex items-start gap-2 text-sm text-gray-800">
+                      <input type="checkbox" checked={confirmDifferent} onChange={(e) => setConfirmDifferent(e.target.checked)} className="mt-0.5 w-4 h-4 accent-blue-600" />
+                      <span>It's a different child (for example a twin or a namesake). Enrol as a new learner.</span>
+                    </label>
+                    <FieldError k="duplicate" />
+                  </>
+                )}
+              </div>
+            )}
 
             {/* Action Bar */}
             <div className="sticky bottom-4 bg-white/90 backdrop-blur-xl rounded-2xl shadow-xl p-4 flex flex-col md:flex-row items-center justify-between gap-4">

@@ -5,9 +5,9 @@
 // ============================================================================
 
 import { useSyncExternalStore } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import api from '@/lib/api-client'
-import type { ChildProfile, FamilyChild } from '@/lib/family/types'
+import type { ChildProfile, FamilyChild, TransferPack } from '@/lib/family/types'
 
 export const familyKeys = {
   children: ['family', 'children'] as const,
@@ -41,4 +41,22 @@ export function useChosenChild() {
   const list = children.data ?? []
   const child = list.find((c) => c.id === id) ?? list[0] ?? null
   return { children, list, child, choose }
+}
+
+// ---- moving school ---------------------------------------------------------------------------
+
+/** The child's record from this school, to hand to a new one (fetched when the parent asks). */
+export const fetchTransferPack = (id: string) => get<TransferPack>(`/family/children/${id}/transfer-pack`)
+
+/** "My child has left this school": the school is told (never where the child went). */
+export function useReportLeaving() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: { id: string; note?: string }) =>
+      (await api.post<FamilyChild>(`/family/children/${input.id}/leaving`, { note: input.note || undefined })).data!,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: familyKeys.children })
+      qc.invalidateQueries({ queryKey: ['family', 'child'] })
+    },
+  })
 }

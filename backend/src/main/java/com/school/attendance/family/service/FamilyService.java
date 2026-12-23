@@ -68,6 +68,10 @@ public class FamilyService {
     private final CodeSetLookupService codeSets;
     private final StorageService storageService;
     private final GuardianAccountService guardianAccounts;
+    private final com.school.attendance.student.service.LeavingNoticeService leavingNotices;
+    private final com.school.attendance.result.repository.ReportCardDeliveryRepository reportCardDeliveries;
+    private final com.school.attendance.academiccalendar.repository.AcademicTermRepository termRepository;
+    private final com.school.attendance.academiccalendar.repository.AcademicSessionRepository sessionRepository;
 
     /** The signed-in guardian's children, oldest first. The parent pages call this first, so it also records the first sign-in. */
     @Transactional
@@ -84,7 +88,7 @@ public class FamilyService {
 
         return kids.stream()
                 .map(s -> summary(s, schools.get(s.getSchoolId()), arms.get(s.getClassArmId()), myLinks.get(s.getId()),
-                        labels.computeIfAbsent(s.getSchoolId(), id -> labels(s))))
+                        labels.computeIfAbsent(s.getSchoolId(), id -> labels(s)), kids))
                 .toList();
     }
 
@@ -92,7 +96,8 @@ public class FamilyService {
     @Transactional(readOnly = true)
     public ChildProfile profile(UUID studentId) {
         User me = currentGuardian();
-        Student s = myChildren(me).stream().filter(k -> k.getId().equals(studentId)).findFirst()
+        List<Student> kids = myChildren(me);
+        Student s = kids.stream().filter(k -> k.getId().equals(studentId)).findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException("Child not found"));
 
         School school = schoolRepository.findById(s.getSchoolId()).orElse(null);
@@ -101,7 +106,7 @@ public class FamilyService {
         StudentGuardian mine = links.stream().filter(l -> l.getGuardianUserId().equals(me.getId())).findFirst().orElse(null);
         Labels l = labels(s);
 
-        ChildSummary child = summary(s, school, arm, mine, l);
+        ChildSummary child = summary(s, school, arm, mine, l, kids);
         About about = new About(
                 s.getFullName(), s.getDateOfBirth(), l.of("GENDER", s.getGender()), l.of("NATIONALITY", s.getNationality()),
                 stateName(s.getStateOfOriginId()), lgaName(s.getLgaId()), l.of("RELIGION", s.getReligion()),
@@ -188,7 +193,7 @@ public class FamilyService {
 
     // ---- Building blocks --------------------------------------------------------------------
 
-    private ChildSummary summary(Student s, School school, ClassArm arm, StudentGuardian mine, Labels l) {
+    private ChildSummary summary(Student s, School school, ClassArm arm, StudentGuardian mine, Labels l, List<Student> kids) {
         return new ChildSummary(
                 s.getId(), s.getFirstName(), s.getLastName(), s.getFullName(), l.of("GENDER", s.getGender()),
                 s.getDateOfBirth(), storageService.presignedUrl(s.getPhotoKey()), s.getAdmissionNumber(),
@@ -196,7 +201,43 @@ public class FamilyService {
                 s.getSchoolSection() == null ? null : s.getSchoolSection().getDisplayName(),
                 s.getClassArmId(), arm == null ? null : arm.getFullName(),
                 mine == null ? null : l.of("RELATIONSHIP", mine.getRelationship()),
-                mine != null && Boolean.TRUE.equals(mine.getIsPrimary()));
+                mine != null && Boolean.TRUE.equals(mine.getIsPrimary()),
+                leavingNotices.openFor(s.getId()).map(com.school.attendance.student.entity.LeavingNotice::getReportedAt).orElse(null),
+                kids.stream().filter(k -> !k.getId().equals(s.getId()) && !k.getSchoolId().equals(s.getSchoolId())
+                        && k.getFirstName().trim().equalsIgnoreCase(s.getFirstName().trim())
+                        && k.getLastName().trim().equalsIgnoreCase(s.getLastName().trim())
+                        && Objects.equals(k.getDateOfBirth(), s.getDateOfBirth())).map(Student::getId).toList());
+    }
+
+    // ---- Moving school ----------------------------------------------------------------------
+
+    /**
+     * The transfer pack: this school's record of the child, for the parent to hand to a new
+     * school. Built only for the parent, from their own child's record; no school sees another's.
+     */
+    @Transactional(readOnly = true)
+    public TransferPack transferPack(UUID studentId) {
+        ChildProfile p = profile(studentId);
+        List<ReportCardSent> sent = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (var d : reportCardDeliveries.findByStudentIdOrderBySentAtDesc(studentId)) {
+            if (!"SENT".equalsIgnoreCase(d.getStatus()) || !seen.add(d.getTermId() + ":" + d.getClassArmId())) continue;
+            var term = termRepository.findById(d.getTermId()).orElse(null);
+            String session = term == null ? null : sessionRepository.findById(term.getSessionId()).map(x -> x.getName()).orElse(null);
+            String arm = classArmRepository.findById(d.getClassArmId()).map(ClassArm::getFullName).orElse(null);
+            sent.add(new ReportCardSent(term == null ? null : term.getName(), session, arm, d.getSentAt(), d.getEmail()));
+        }
+        return new TransferPack(p.child(), p.about(), p.school(), p.health(), p.term(), sent, java.time.LocalDateTime.now());
+    }
+
+    /** "My child has left this school": the school gets a notice to archive the learner. It never learns where they went. */
+    @Transactional
+    public ChildSummary reportLeaving(UUID studentId, LeavingRequest r) {
+        User me = currentGuardian();
+        Student s = myChildren(me).stream().filter(k -> k.getId().equals(studentId)).findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Child not found"));
+        leavingNotices.report(s, me, r == null ? null : r.note());
+        return children().stream().filter(c -> c.id().equals(studentId)).findFirst().orElseThrow();
     }
 
     private ClassTeacher classTeacher(ClassArm arm) {

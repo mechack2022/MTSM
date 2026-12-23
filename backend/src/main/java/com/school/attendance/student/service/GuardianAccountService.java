@@ -272,6 +272,10 @@ public class GuardianAccountService {
                                 + "<p><b>" + HtmlUtils.htmlEscape(school) + "</b> has added your child to your parent account.</p>"
                                 + "<p>Sign in with your usual email and password to see them alongside your other children: "
                                 + "<a href=\"" + appUrl + "\">" + appUrl + "</a></p>"
+                                + "<p><b>Has your child moved from another school?</b> Let the old school know, so they stop "
+                                + "marking your child absent: in the parent portal, open your child at the old school and choose "
+                                + "<i>Tell the school my child has left</i>. The old school isn't told where your child has gone. "
+                                + "You can also download a transfer pack there to give the new school.</p>"
                                 + "<p>If you don't recognise this school, please contact them.</p>");
             } catch (Exception e) {
                 log.warn("Could not send the linked-account email to {}: {}", to, e.getMessage());

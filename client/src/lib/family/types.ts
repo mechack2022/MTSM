@@ -23,6 +23,21 @@ export interface FamilyChild {
   relationship: string | null
   /** The signed-in guardian is the child's main contact */
   primaryContact: boolean
+  /** When the guardian told this school the child has left (still open) */
+  leavingReportedAt: string | null
+  /** Other children of this guardian, at another school, with the same name and date of birth */
+  possiblySameAs: string[]
+}
+
+/** The child's record from one school, for the parent to take to a new school. */
+export interface TransferPack {
+  child: FamilyChild
+  about: ChildProfile['about']
+  school: ChildProfile['school']
+  health: ChildProfile['health']
+  term: ChildProfile['term']
+  reportCards: { term: string | null; session: string | null; classArm: string | null; sentAt: string; sentTo: string }[]
+  generatedAt: string
 }
 
 export interface ChildProfile {

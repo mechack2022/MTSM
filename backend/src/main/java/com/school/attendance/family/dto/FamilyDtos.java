@@ -33,7 +33,29 @@ public final class FamilyDtos {
             /** How the signed-in guardian is related to this child, e.g. Mother */
             String relationship,
             /** True when the signed-in guardian is this child's main contact */
-            boolean primaryContact) {}
+            boolean primaryContact,
+            /** When the guardian told this school the child has left (still open), else null */
+            java.time.LocalDateTime leavingReportedAt,
+            /**
+             * Other children of this guardian, at another school, with the same name and date of
+             * birth: maybe the same child enrolled twice after a move. Only the parent sees this.
+             */
+            List<UUID> possiblySameAs) {}
+
+    /** What the parent takes to a new school: the child's details from this school, at the parent's request. */
+    public record TransferPack(
+            ChildSummary child,
+            About about,
+            SchoolDetails school,
+            Health health,
+            TermGlance term,
+            /** Report cards this school emailed to the family (the parent attaches them) */
+            List<ReportCardSent> reportCards,
+            java.time.LocalDateTime generatedAt) {}
+
+    public record ReportCardSent(String term, String session, String classArm, java.time.LocalDateTime sentAt, String sentTo) {}
+
+    public record LeavingRequest(@jakarta.validation.constraints.Size(max = 500) String note) {}
 
     /** Everything the Child Profile page shows, for one child. */
     public record ChildProfile(

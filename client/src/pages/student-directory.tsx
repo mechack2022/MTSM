@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useCurrentSchool, useSchoolTiers } from '@/hooks/use-schools'
-import { useStudents } from '@/hooks/use-students'
+import { useLeavingNotices, useStudents } from '@/hooks/use-students'
 import { useClassArms } from '@/hooks/use-class-arms'
 import { useReferenceData, type ReferenceData } from '@/hooks/use-locations'
 import { useCodeSetBundle } from '@/hooks/use-application-code-sets'
@@ -297,6 +297,8 @@ export default function StudentDirectoryPage() {
                 </button>
               </div>
             </div>
+
+            <LeavingNoticesBanner />
 
             {/* Stats Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -900,5 +902,40 @@ export default function StudentDirectoryPage() {
         <PageFooter />
       </div>
     </div>
+  )
+}
+
+/** Parents' reports (family portal) that a learner has left: archive them so they leave the registers. */
+function LeavingNoticesBanner() {
+  const { data: notices = [] } = useLeavingNotices()
+  if (notices.length === 0) return null
+  return (
+    <section className="rounded-2xl bg-amber-50 ring-1 ring-amber-200 p-5">
+      <h2 className="font-bold text-amber-900 flex items-center gap-2">
+        <span className="material-symbols-outlined text-[20px]">logout</span>
+        {notices.length === 1 ? 'A parent says their child has left' : `Parents say ${notices.length} learners have left`}
+      </h2>
+      <p className="text-sm text-amber-900/80 mt-0.5">
+        Reported in the parent portal. Archive each learner so they're no longer marked absent, or open them to dismiss the report if they haven't left.
+      </p>
+      <ul className="mt-3 divide-y divide-amber-100 bg-white rounded-xl ring-1 ring-amber-100">
+        {notices.map((n) => (
+          <li key={n.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+            <div className="text-sm">
+              <p className="font-semibold text-gray-900">
+                <Link to={`/students/${n.studentId}`} className="hover:underline">{formatPersonName(n.learnerName)}</Link> <span className="font-normal text-gray-500">· {n.admissionNumber}{n.className ? ` · ${n.className}` : ''}</span>
+              </p>
+              <p className="text-gray-600">
+                {n.reportedBy ? formatPersonName(n.reportedBy) : 'A parent'}, {new Date(n.reportedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                {n.note ? `: "${n.note}"` : ''}
+              </p>
+            </div>
+            <Link to={`/students/${n.studentId}?archive=1`} className="px-3 py-1.5 rounded-lg bg-orange-600 text-white text-sm font-semibold hover:bg-orange-700">
+              Archive
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }

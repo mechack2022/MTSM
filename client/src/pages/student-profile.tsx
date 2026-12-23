@@ -8,13 +8,13 @@
 // The server enforces the same rules.
 // ============================================================================
 
-import { useState, type ReactNode } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useState, type ReactNode } from 'react'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
 import { CodeSetLabel } from '@/components/code-sets/CodeSetField'
 import { ArchiveModal, ChangeClassModal, DeleteStudentModal, RestoreModal } from '@/components/students/StudentModals'
 import { AddGuardianModal, EditGuardianModal, RemoveGuardianModal, ReplaceGuardianModal } from '@/components/students/GuardianModals'
-import { useMakePrimaryGuardian, useStudent, useStudentGuardians, useStudentHistory } from '@/hooks/use-students'
+import { useDismissLeavingNotice, useLeavingNotices, useMakePrimaryGuardian, useStudent, useStudentGuardians, useStudentHistory } from '@/hooks/use-students'
 import { useReferenceData } from '@/hooks/use-locations'
 import { useSessionOptions } from '@/hooks/use-academic-calendar'
 import { useAuth } from '@/store'
@@ -168,6 +168,20 @@ export default function StudentProfilePage() {
   const makePrimary = useMakePrimaryGuardian(id ?? '')
   const [modal, setModal] = useState<ModalState>(null)
   const [showPastGuardians, setShowPastGuardians] = useState(false)
+  // A parent said the learner has left (family portal)
+  const { data: leavingNotices = [] } = useLeavingNotices()
+  const leaving = leavingNotices.find((n) => n.studentId === id)
+  const dismissLeaving = useDismissLeavingNotice()
+  const [dismissNote, setDismissNote] = useState<string | null>(null)
+  // ?restore=1 (from the enrolment form) or ?archive=1 (from a leaving notice) opens that action
+  const [params, setParams] = useSearchParams()
+  useEffect(() => {
+    if (!student || !perms.canManage) return
+    const want = params.get('restore') ? 'restore' : params.get('archive') ? 'archive' : null
+    if (!want) return
+    if ((want === 'restore') === (student.status === 'ARCHIVED')) setModal({ kind: want })
+    setParams({}, { replace: true })
+  }, [student, params, perms.canManage, setParams])
 
   if (isLoading) {
     return (
@@ -254,6 +268,52 @@ export default function StudentProfilePage() {
                       Archived {fmtDate(s.archivedAt)}: <CodeSetLabel codeSet="EXIT_REASON" value={s.archiveReason} />
                       {s.archiveNote ? ` — ${s.archiveNote}` : ''}
                     </p>
+                  )}
+                  {leaving && !archived && (
+                    <div className="mt-3 rounded-xl bg-amber-50 ring-1 ring-amber-200 px-4 py-3 text-sm text-amber-900 max-w-2xl">
+                      <p className="font-semibold flex items-center gap-1.5">
+                        <span className="material-symbols-outlined text-[18px]">logout</span>
+                        {leaving.reportedBy ? formatPersonName(leaving.reportedBy) : 'A parent'} says {formatPersonName(s.firstName)} has left the school
+                      </p>
+                      <p className="mt-0.5">
+                        Reported in the parent portal on {new Date(leaving.reportedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                        {leaving.note ? `: "${leaving.note}"` : '.'} Archive the learner so they leave the registers, or dismiss this if they haven't left.
+                      </p>
+                      {perms.canManage && (
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <button onClick={() => setModal({ kind: 'archive' })} className="px-3 py-1.5 rounded-lg bg-orange-600 text-white font-semibold hover:bg-orange-700">
+                            Archive learner
+                          </button>
+                          {dismissNote === null ? (
+                            <button onClick={() => setDismissNote('')} className="px-3 py-1.5 rounded-lg bg-white ring-1 ring-amber-300 font-medium hover:bg-amber-100">
+                              They haven't left
+                            </button>
+                          ) : (
+                            <>
+                              <input
+                                value={dismissNote}
+                                onChange={(e) => setDismissNote(e.target.value)}
+                                maxLength={500}
+                                placeholder="Why? e.g. parent confirmed by phone it was a mistake"
+                                className="flex-1 min-w-[240px] px-3 py-1.5 rounded-lg ring-1 ring-amber-300 bg-white"
+                              />
+                              <button
+                                disabled={!dismissNote.trim() || dismissLeaving.isPending}
+                                onClick={() =>
+                                  dismissLeaving.mutate(
+                                    { id: leaving.id, note: dismissNote.trim() },
+                                    { onSuccess: () => { setDismissNote(null); toast.success('Notice dismissed') } }
+                                  )
+                                }
+                                className="px-3 py-1.5 rounded-lg bg-amber-700 text-white font-semibold disabled:opacity-50"
+                              >
+                                Dismiss
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>
@@ -529,7 +589,7 @@ export default function StudentProfilePage() {
       </div>
 
       {modal?.kind === 'class' && <ChangeClassModal student={s} onClose={close} />}
-      {modal?.kind === 'archive' && <ArchiveModal student={s} onClose={close} />}
+      {modal?.kind === 'archive' && <ArchiveModal student={s} onClose={close} defaultReason={leaving ? 'TRANSFERRED' : ''} />}
       {modal?.kind === 'restore' && <RestoreModal student={s} onClose={close} />}
       {modal?.kind === 'delete' && <DeleteStudentModal student={s} onClose={close} onDeleted={() => navigate('/student-directory')} />}
       {modal?.kind === 'addGuardian' && <AddGuardianModal student={s} onClose={close} />}

@@ -38,4 +38,19 @@ public interface StudentRepository extends JpaRepository<Student, UUID> {
 
     /** Counts soft-deleted rows too, so admission numbers are never reused. */
     long countBySchoolId(UUID schoolId);
+
+    /** Any learner of the school with this number, deleted ones too: numbers are never reused. */
+    boolean existsBySchoolIdAndAdmissionNumberIgnoreCase(UUID schoolId, String admissionNumber);
+
+    /** Learners of the school who may be the same child: same name and date of birth, or the same admission number ("" = none). */
+    @org.springframework.data.jpa.repository.Query("""
+            SELECT s FROM Student s WHERE s.schoolId = :schoolId AND s.deletedAt IS NULL AND (
+              (lower(s.firstName) = lower(:firstName) AND lower(s.lastName) = lower(:lastName) AND s.dateOfBirth = :dob)
+              OR (:admissionNumber <> '' AND lower(s.admissionNumber) = lower(:admissionNumber)))
+            ORDER BY s.createdAt DESC""")
+    List<Student> findPossibleMatches(@org.springframework.data.repository.query.Param("schoolId") UUID schoolId,
+                                      @org.springframework.data.repository.query.Param("firstName") String firstName,
+                                      @org.springframework.data.repository.query.Param("lastName") String lastName,
+                                      @org.springframework.data.repository.query.Param("dob") java.time.LocalDate dob,
+                                      @org.springframework.data.repository.query.Param("admissionNumber") String admissionNumber);
 }

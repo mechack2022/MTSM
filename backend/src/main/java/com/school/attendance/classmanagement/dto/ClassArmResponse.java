@@ -35,6 +35,12 @@ public class ClassArmResponse {
     private UUID leadCaregiverId;
     private String leadCaregiverName;
     private String leadCaregiverEmail;
+    /** The lead teacher has used their login at least once (needed to take the register). */
+    private Boolean leadCaregiverSignedIn;
+    /** The lead teacher's employment status is On leave: nobody below the school leaders takes the register meanwhile. */
+    private Boolean leadCaregiverOnLeave;
+
+    private String room;
 
     private UUID academicYearId;
     private String academicYearDisplay;

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useCurrentSchool, useSchoolTiers } from '@/hooks/use-schools'
 import { useLeavingNotices, useStudents } from '@/hooks/use-students'
 import { useClassArms } from '@/hooks/use-class-arms'
@@ -164,7 +164,9 @@ export default function StudentDirectoryPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedTier, setSelectedTier] = useState<TierFilter>('all')
-  const [selectedClass, setSelectedClass] = useState('all')
+  // ?arm=<id>: opened from a class's "View learners"
+  const [searchParams] = useSearchParams()
+  const [selectedClass, setSelectedClass] = useState(searchParams.get('arm') ?? 'all')
   const [ninFilter, setNinFilter] = useState<NinFilter>('all')
   const [pageSize, setPageSize] = useState(7)
   const [page, setPage] = useState(1)

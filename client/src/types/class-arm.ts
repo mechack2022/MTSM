@@ -91,6 +91,12 @@ export interface ClassArm {
   leadCaregiverId: string | null
   leadCaregiverName: string | null
   leadCaregiverEmail: string | null
+  /** The lead teacher has used their login (needed to take the register). */
+  leadCaregiverSignedIn?: boolean | null
+  /** The lead teacher is on leave: only school leaders can take the register meanwhile. */
+  leadCaregiverOnLeave?: boolean | null
+  /** Room or venue, e.g. "Room J-204". */
+  room?: string | null
 
   academicYearId: string | null
   academicYearDisplay: string | null
@@ -114,15 +120,35 @@ export interface CreateClassArmRequest {
   armName: ArmName
   capacity: number
   leadCaregiverId?: string | null
+  room?: string | null
   academicYearId?: string | null
   isActive?: boolean
+}
+
+/** A staff member of the section who can lead a class. */
+export interface EligibleLead {
+  id: string
+  fullName: string
+  staffNumber: string | null
+  primaryRoleDisplay: string | null
+  /** Has used their login; they take the register once they have. */
+  signedIn: boolean
+  onLeave: boolean
+  /** The class they already lead (one class each). */
+  leadsArmId: string | null
+  leadsArm: string | null
 }
 
 export interface UpdateClassArmRequest {
   className?: ClassName
   armName?: ArmName
   capacity?: number
+  /** null keeps the current lead teacher. */
   leadCaregiverId?: string | null
+  /** True: take the lead teacher off ("assign later"). */
+  removeLeadCaregiver?: boolean
+  /** null keeps it; '' clears it. */
+  room?: string | null
   isActive?: boolean
 }
 

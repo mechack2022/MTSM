@@ -62,7 +62,8 @@ public class ClassArmController {
                 UUID.fromString(schoolId),
                 UUID.fromString(tenantId),
                 UUID.fromString(userId),
-                request
+                request,
+                actor(jwt, UUID.fromString(userId))
         );
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
@@ -125,6 +126,18 @@ public class ClassArmController {
         return ResponseEntity.ok(classArms);
     }
 
+    /** Who is acting, for the audit log: name from the token, role the highest school one they hold. */
+    private static com.school.attendance.classmanagement.dto.ArmActor actor(Jwt jwt, UUID userId) {
+        String name = jwt.getClaimAsString("name");
+        if (name == null) name = ((jwt.getClaimAsString("given_name") == null ? "" : jwt.getClaimAsString("given_name")) + " "
+                + (jwt.getClaimAsString("family_name") == null ? "" : jwt.getClaimAsString("family_name"))).trim();
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        java.util.Set<String> roles = auth == null ? java.util.Set.of()
+                : auth.getAuthorities().stream().map(a -> a.getAuthority()).collect(java.util.stream.Collectors.toSet());
+        String role = roles.contains("ROLE_SCHOOL_ADMIN") ? "SCHOOL_ADMIN" : roles.contains("ROLE_PRINCIPAL") ? "PRINCIPAL" : "HEAD_TEACHER";
+        return new com.school.attendance.classmanagement.dto.ArmActor(userId, name.isBlank() ? null : name, role);
+    }
+
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER')")
     public ResponseEntity<ClassArmResponse> updateClassArm(
@@ -145,7 +158,8 @@ public class ClassArmController {
                 id,
                 UUID.fromString(schoolId),
                 UUID.fromString(userId),
-                request
+                request,
+                actor(jwt, UUID.fromString(userId))
         );
         return ResponseEntity.ok(classArm);
     }
@@ -207,7 +221,7 @@ public class ClassArmController {
      */
     @GetMapping("/eligible-staff")
     @PreAuthorize("hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER')")
-    public ResponseEntity<List<Staff>> getEligibleStaffForSection(
+    public ResponseEntity<List<com.school.attendance.classmanagement.dto.EligibleLead>> getEligibleStaffForSection(
             @RequestParam String section,
             @org.springframework.security.core.annotation.AuthenticationPrincipal Jwt jwt) {
         String schoolId = jwt.getClaimAsString("school_id");
@@ -216,7 +230,7 @@ public class ClassArmController {
         }
 
         SchoolSection schoolSection = SchoolSection.valueOf(section);
-        List<Staff> eligibleStaff = classArmService.getEligibleStaffForSection(
+        List<com.school.attendance.classmanagement.dto.EligibleLead> eligibleStaff = classArmService.getEligibleStaffForSection(
                 UUID.fromString(schoolId),
                 schoolSection
         );

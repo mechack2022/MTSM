@@ -90,6 +90,15 @@ public class GuardianAccountService {
     }
 
     public GuardianAccount findOrCreate(UUID tenantId, UUID schoolId, UUID createdBy, GuardianDetails details) {
+        return findOrCreate(tenantId, schoolId, createdBy, details, true);
+    }
+
+    /**
+     * {@code sendEmail} false (learner import with emails held back): a new login is made with a
+     * temporary password nobody is told, marked {@code loginEmailPending}, and nothing is emailed,
+     * not even the "linked to your account" note; {@link #sendLogin} sends it later.
+     */
+    public GuardianAccount findOrCreate(UUID tenantId, UUID schoolId, UUID createdBy, GuardianDetails details, boolean sendEmail) {
         complete(tenantId, details);
         String email = details.getEmail().trim().toLowerCase(Locale.ROOT);
         String phone = normalizePhone(details.getPhone());
@@ -105,7 +114,7 @@ public class GuardianAccountService {
             log.info("Linked existing user {} as guardian for school {}", user.getId(), schoolId);
             // One parent, one login: a school of another organisation reuses the account and
             // tells the parent, who signs in as usual. No new password is sent.
-            if (newSchool) notifyLinked(user, schoolId);
+            if (newSchool && sendEmail) notifyLinked(user, schoolId);
             return new GuardianAccount(user, false);
         }
 
@@ -124,6 +133,7 @@ public class GuardianAccountService {
                 .tenantId(tenantId)
                 .isPlatformAdmin(false)
                 .createdBy(createdBy)
+                .loginEmailPending(sendEmail ? null : true)
                 .build());
 
         userRoleRepository.save(UserRole.builder()
@@ -136,6 +146,34 @@ public class GuardianAccountService {
                 .assignedBy(createdBy)
                 .build());
 
+        if (!sendEmail) {
+            log.info("Created guardian account {} for school {}; login email held back", user.getId(), schoolId);
+            return new GuardianAccount(user, true);
+        }
+        emailLogin(user, tenantId, schoolId, keycloakUserId, tempPassword);
+        log.info("Created guardian account {} for school {} and sent verification email", user.getId(), schoolId);
+        return new GuardianAccount(user, true);
+    }
+
+    /**
+     * Sends a held-back login: a new temporary password, emailed with the verification link (the
+     * same email as at enrolment). Only for a login whose email is still pending.
+     */
+    public void sendLogin(User user, UUID tenantId, UUID schoolId) {
+        if (!Boolean.TRUE.equals(user.getLoginEmailPending())) {
+            throw new BusinessException(user.getFullName() + " already has their login.");
+        }
+        if (user.getKeycloakId() == null) throw new BusinessException(user.getFullName() + " has no login.");
+        String tempPassword = PasswordGenerator.generatePassword();
+        keycloakUserService.setUserPassword(user.getKeycloakId(), tempPassword, true);
+        emailLogin(user, tenantId, schoolId, user.getKeycloakId(), tempPassword);
+        user.setLoginEmailPending(null);
+        userRepository.save(user);
+        log.info("Sent the held-back login of guardian {} (school {})", user.getId(), schoolId);
+    }
+
+    private void emailLogin(User user, UUID tenantId, UUID schoolId, String keycloakUserId, String tempPassword) {
+        String email = user.getEmail();
         String recipientName = user.getFullName();
         emailVerificationService.createVerificationAndSendEmail(
                 email,
@@ -149,9 +187,6 @@ public class GuardianAccountService {
                         "recipientName", recipientName,
                         "tempPassword", tempPassword
                 ));
-
-        log.info("Created guardian account {} for school {} and sent verification email", user.getId(), schoolId);
-        return new GuardianAccount(user, true);
     }
 
     private void ensureGuardianRole(User user, UUID tenantId, UUID schoolId, UUID createdBy) {

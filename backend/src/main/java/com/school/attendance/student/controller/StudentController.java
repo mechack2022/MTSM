@@ -50,6 +50,33 @@ public class StudentController {
     private final com.school.attendance.student.service.DirectEnrolmentService directEnrolments;
     private final com.school.attendance.student.service.LeavingNoticeService leavingNotices;
     private final StudentGuardianService guardianService;
+    private final com.school.attendance.student.service.StudentImportService importService;
+
+    /**
+     * Learner Directory › Import learners: a CSV file with one learner per row, in any of the
+     * school's classes. {@code check=true} saves nothing and lists every row's problems; without it
+     * the good rows are enrolled. Guardian logins are emailed only with {@code sendGuardianLogins}.
+     */
+    @PostMapping(value = "/import", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize(MANAGE)
+    public com.school.attendance.student.service.StudentImportService.Result importLearners(
+            @RequestParam("file") org.springframework.web.multipart.MultipartFile file,
+            @RequestParam(defaultValue = "true") boolean check,
+            @RequestParam(defaultValue = "false") boolean sendGuardianLogins,
+            @AuthenticationPrincipal Jwt jwt) throws java.io.IOException {
+        if (file == null || file.isEmpty()) throw new BusinessException("Choose a CSV file.");
+        if (file.getSize() > 3 * 1024 * 1024) throw new BusinessException("The file is larger than 3 MB.");
+        return importService.run(school(jwt), claim(jwt, "tenant_id"), actor(jwt), role(), file.getBytes(), !check, sendGuardianLogins);
+    }
+
+    public record SendLogins(List<UUID> studentIds) {}
+
+    /** Emails the held-back guardian logins of these learners' guardians (one email per parent). */
+    @PostMapping("/guardian-logins/send")
+    @PreAuthorize(MANAGE)
+    public StudentGuardianService.LoginsSent sendGuardianLogins(@RequestBody SendLogins body, @AuthenticationPrincipal Jwt jwt) {
+        return guardianService.sendPendingLogins(body == null ? List.of() : body.studentIds(), school(jwt), actor(jwt));
+    }
 
     /** Enrolls a learner and creates (or links) the primary guardian's account. */
     @PostMapping
@@ -226,6 +253,16 @@ public class StudentController {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         boolean tenantAdmin = auth != null && auth.getAuthorities().stream().anyMatch(a -> "ROLE_TENANT_ADMIN".equals(a.getAuthority()));
         return directEnrolments.report(claim(jwt, "tenant_id"), tenantAdmin ? null : school(jwt), from, to);
+    }
+
+    /** The caller's role as the audit log records it. */
+    private static String role() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null) return "SCHOOL_ADMIN";
+        for (String r : List.of("SCHOOL_ADMIN", "PRINCIPAL", "HEAD_TEACHER")) {
+            if (auth.getAuthorities().stream().anyMatch(a -> ("ROLE_" + r).equals(a.getAuthority()))) return r;
+        }
+        return "SCHOOL_ADMIN";
     }
 
     private static Actor actor(Jwt jwt) {

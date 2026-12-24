@@ -79,6 +79,12 @@ public class StudentGuardianService {
 
     @Transactional
     public GuardianSummary add(UUID studentId, UUID schoolId, StudentActionRequests.AddGuardian req, Actor actor) {
+        return add(studentId, schoolId, req, actor, true);
+    }
+
+    /** {@code sendEmail} false: a new login is made but not emailed (learner import). */
+    @Transactional
+    public GuardianSummary add(UUID studentId, UUID schoolId, StudentActionRequests.AddGuardian req, Actor actor, boolean sendEmail) {
         Student s = requireStudent(studentId, schoolId, true);
         requireRelationship(req.getGuardian().getRelationship(), schoolId);
         List<StudentGuardian> active = linkRepository.findActiveByStudentId(studentId);
@@ -86,7 +92,7 @@ public class StudentGuardianService {
             throw new BusinessException("A learner can have at most " + MAX_GUARDIANS + " guardians. Remove one first.");
         }
 
-        var account = guardianAccountService.findOrCreate(s.getTenantId(), schoolId, actor.userId(), req.getGuardian());
+        var account = guardianAccountService.findOrCreate(s.getTenantId(), schoolId, actor.userId(), req.getGuardian(), sendEmail);
         if (active.stream().anyMatch(l -> l.getGuardianUserId().equals(account.user().getId()))) {
             throw new BusinessException(account.user().getFullName() + " is already a guardian of " + s.getFullName() + ".");
         }
@@ -107,7 +113,7 @@ public class StudentGuardianService {
 
         history.record(s, Action.GUARDIAN_LINKED,
                 "Added " + account.user().getFullName() + " as " + (primary ? "primary " : "") + "guardian"
-                        + (account.created() ? " (new account, verification email sent)" : ""),
+                        + (account.created() ? (sendEmail ? " (new account, verification email sent)" : " (new account, login not emailed yet)") : ""),
                 new Changes().add("relationship", "Relationship", null, link.getRelationship(), "RELATIONSHIP").list(),
                 blankToNull(req.getReason()), actor);
         guardianAccessService.sync(List.of(account.user().getId()), s.getTenantId(), schoolId, actor.userId());
@@ -317,6 +323,48 @@ public class StudentGuardianService {
         }
     }
 
+    /** What "Send guardian logins" did: logins emailed, parents who already had theirs, and failures. */
+    public record LoginsSent(int sent, int alreadyHad, List<String> failed) {}
+
+    /**
+     * Emails the held-back logins (learner import) of these learners' current guardians. A parent
+     * linked to several of them gets one email. Parents whose login was already sent are skipped.
+     * Each parent is sent on their own, so one failure doesn't stop the others.
+     */
+    public LoginsSent sendPendingLogins(Collection<UUID> studentIds, UUID schoolId, Actor actor) {
+        if (studentIds == null || studentIds.isEmpty()) throw new BusinessException("Choose at least one learner.");
+        if (studentIds.size() > 1000) throw new BusinessException("At most 1000 learners at a time.");
+        List<Student> students = studentRepository.findAllById(new HashSet<>(studentIds)).stream()
+                .filter(st -> schoolId.equals(st.getSchoolId()) && st.getDeletedAt() == null).toList();
+        if (students.isEmpty()) throw new ResourceNotFoundException("Learner not found");
+        Map<UUID, Student> byId = students.stream().collect(Collectors.toMap(Student::getId, Function.identity()));
+        List<StudentGuardian> links = linkRepository.findActiveByStudentIds(byId.keySet());
+        Map<UUID, User> users = users(links);
+        Map<UUID, List<Student>> childrenOf = new LinkedHashMap<>();
+        for (StudentGuardian l : links) childrenOf.computeIfAbsent(l.getGuardianUserId(), k -> new ArrayList<>()).add(byId.get(l.getStudentId()));
+
+        int sent = 0, had = 0;
+        List<String> failed = new ArrayList<>();
+        for (var e : childrenOf.entrySet()) {
+            User u = users.get(e.getKey());
+            if (u == null) continue;
+            if (!Boolean.TRUE.equals(u.getLoginEmailPending())) { had++; continue; }
+            Student first = e.getValue().get(0);
+            try {
+                guardianAccountService.sendLogin(u, first.getTenantId(), schoolId);
+                sent++;
+                for (Student child : e.getValue()) {
+                    history.record(child, Action.GUARDIAN_UPDATED, "Login emailed to guardian " + u.getFullName() + " (" + u.getEmail() + ")",
+                            List.of(), null, actor);
+                }
+            } catch (RuntimeException ex) {
+                log.warn("Could not send the login of guardian {}: {}", u.getId(), ex.getMessage());
+                failed.add(u.getFullName() + " (" + u.getEmail() + "): " + (ex.getMessage() == null ? "could not be sent" : ex.getMessage()));
+            }
+        }
+        return new LoginsSent(sent, had, failed);
+    }
+
     public static GuardianSummary toSummary(StudentGuardian l, User u, boolean created) {
         return GuardianSummary.builder()
                 .linkId(l.getId())
@@ -332,6 +380,7 @@ public class StudentGuardianService {
                 .emailVerified(u != null && Boolean.TRUE.equals(u.getEmailVerified()))
                 .accountCreated(created)
                 .managesOwnDetails(u != null && u.getFirstSignedInAt() != null)
+                .loginPending(u != null && Boolean.TRUE.equals(u.getLoginEmailPending()))
                 .build();
     }
 

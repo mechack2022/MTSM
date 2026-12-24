@@ -78,6 +78,8 @@ export interface StudentGuardianSummary {
   emailVerified: boolean
   /** true when this enrollment created the guardian's account and sent the verification email */
   accountCreated: boolean
+  /** Their login was made but not emailed yet (learner import); "Send guardian logins" sends it */
+  loginPending?: boolean
 }
 
 export interface Student {

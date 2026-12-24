@@ -138,6 +138,12 @@ public class StudentService {
      */
     @Transactional
     public StudentResponse enroll(UUID schoolId, UUID tenantId, Actor actor, EnrollStudentRequest request) {
+        return enroll(schoolId, tenantId, actor, request, true);
+    }
+
+    /** {@code sendGuardianLogin} false (learner import): a new guardian login is made but not emailed. */
+    @Transactional
+    public StudentResponse enroll(UUID schoolId, UUID tenantId, Actor actor, EnrollStudentRequest request, boolean sendGuardianLogin) {
         UUID createdBy = actor.userId();
         School school = schoolRepository.findById(schoolId)
                 .filter(s -> tenantId.equals(s.getTenantId()))
@@ -258,7 +264,7 @@ public class StudentService {
 
         // ---- Guardian account (created last, once everything else is valid)
         GuardianAccountService.GuardianAccount guardian = guardianAccountService.findOrCreate(
-                tenantId, schoolId, createdBy, request.getGuardian());
+                tenantId, schoolId, createdBy, request.getGuardian(), sendGuardianLogin);
 
         Student student = studentRepository.save(Student.builder()
                 .tenantId(tenantId)

@@ -12,6 +12,8 @@ import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
+import { ImportStudentsModal } from '@/components/students/ImportStudentsModal'
+import { SendGuardianLoginsModal, pendingGuardians } from '@/components/students/SendGuardianLoginsModal'
 import { formatFullName, formatPersonName } from '@/lib/format-name'
 // ----------------------------------------------------------------------------
 // Real learners from /api/v1/students, shaped into the row model this page renders
@@ -162,6 +164,13 @@ export default function StudentDirectoryPage() {
   })
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [dialog, setDialog] = useState<'import' | 'logins' | null>(null)
+  // Learners whose guardians' logins were held back by an import
+  const waitingLogins = useMemo(() => students.filter((s) => s.status === 'ACTIVE' && pendingGuardians(s).length > 0), [students])
+  const waitingParents = useMemo(
+    () => new Set(waitingLogins.flatMap((s) => pendingGuardians(s).map((g) => g.email.toLowerCase()))).size,
+    [waitingLogins]
+  )
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedTier, setSelectedTier] = useState<TierFilter>('all')
   // ?arm=<id>: opened from a class's "View learners"
@@ -289,6 +298,15 @@ export default function StudentDirectoryPage() {
                   <span>Batch ID Cards</span>
                 </button>
                 <button
+                  onClick={() => setDialog('import')}
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-white border border-blue-200 text-blue-700 font-semibold hover:bg-blue-50 transition-all shadow-sm"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                  </svg>
+                  <span>Import Learners</span>
+                </button>
+                <button
                   onClick={() => navigate('/enroll-student')}
                   className="flex items-center gap-2 px-6 py-2.5 rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-700 transition-all shadow-md"
                 >
@@ -301,6 +319,28 @@ export default function StudentDirectoryPage() {
             </div>
 
             <LeavingNoticesBanner />
+
+            {waitingLogins.length > 0 && (
+              <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-5 py-4 flex items-center gap-4 flex-wrap">
+                <span className="w-10 h-10 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center flex-shrink-0">
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                  </svg>
+                </span>
+                <div className="flex-1 min-w-[240px] text-sm">
+                  <p className="font-semibold text-amber-900">
+                    {waitingParents} parent{waitingParents === 1 ? " hasn't" : "s haven't"} been sent their login yet
+                  </p>
+                  <p className="text-amber-800">
+                    Their accounts were made by an import ({waitingLogins.length} learner{waitingLogins.length === 1 ? '' : 's'}). Send the logins when
+                    you're ready: everyone, a class, or single learners.
+                  </p>
+                </div>
+                <button onClick={() => setDialog('logins')} className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold">
+                  Send guardian logins
+                </button>
+              </div>
+            )}
 
             {/* Stats Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -901,7 +941,9 @@ export default function StudentDirectoryPage() {
             </div>
           </div>
         </main>
-        <PageFooter />
+          {dialog === 'import' && <ImportStudentsModal onClose={() => setDialog(null)} onSendLogins={() => setDialog('logins')} />}
+          {dialog === 'logins' && <SendGuardianLoginsModal students={students} onClose={() => setDialog(null)} />}
+          <PageFooter />
       </div>
     </div>
   )

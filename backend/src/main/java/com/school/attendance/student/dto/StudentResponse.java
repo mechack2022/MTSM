@@ -90,6 +90,9 @@ public class StudentResponse {
         private Boolean emailVerified;
         /** true when this enrollment created the guardian's account (verification email sent). */
         private Boolean accountCreated;
+
+        /** Their login was made but not emailed yet (learner import); "Send guardian logins" sends it. */
+        private Boolean loginPending;
         /** The guardian has signed in, so only they can change their name, phone and email. */
         private Boolean managesOwnDetails;
     }

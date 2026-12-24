@@ -201,3 +201,72 @@ export const useDismissLeavingNotice = () =>
   useStudentMutation(async (input: { id: string; note: string }) => {
     await api.post(`/students/leaving-notices/${input.id}/dismiss`, { note: input.note })
   })
+
+// ---- Learner import and held-back guardian logins
+
+export interface StudentImportRow {
+  line: number
+  name: string
+  className: string | null
+  admissionNumber: string | null
+  guardianEmail: string | null
+  /** READY / ERROR on a check; ADDED / FAILED / ERROR after an import */
+  status: 'READY' | 'ERROR' | 'ADDED' | 'FAILED'
+  problems: string[]
+  /** Added, but something beside it failed (e.g. the second guardian) */
+  warnings: string[]
+}
+
+export interface StudentImportResult {
+  imported: boolean
+  /** The session and term the learners join */
+  session: string
+  term: string
+  total: number
+  ready: number
+  added: number
+  failed: number
+  guardianLoginsSent: boolean
+  rows: StudentImportRow[]
+}
+
+/** check: true reads and checks the file, saving nothing; false enrols the good rows. */
+export function useImportStudents() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ file, check, sendGuardianLogins }: { file: File; check: boolean; sendGuardianLogins: boolean }) => {
+      const form = new FormData()
+      form.append('file', file)
+      const res = await api.post<StudentImportResult>('/students/import', form, {
+        params: { check, sendGuardianLogins },
+        headers: { 'Content-Type': 'multipart/form-data' },
+        // Each learner may make a guardian login: a large file takes a few minutes
+        timeout: 15 * 60 * 1000,
+      })
+      return res.data
+    },
+    onSuccess: (r) => {
+      if (r.imported) {
+        queryClient.invalidateQueries({ queryKey: studentKeys.all })
+        queryClient.invalidateQueries({ queryKey: ['class-arms'] })
+      }
+    },
+  })
+}
+
+export interface GuardianLoginsSent {
+  sent: number
+  /** Parents of these learners whose login had already been sent */
+  alreadyHad: number
+  failed: string[]
+}
+
+/** Emails the held-back logins of these learners' guardians (one email per parent). */
+export function useSendGuardianLogins() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (studentIds: string[]) =>
+      (await api.post<GuardianLoginsSent>('/students/guardian-logins/send', { studentIds }, { timeout: 10 * 60 * 1000 })).data,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: studentKeys.all }),
+  })
+}

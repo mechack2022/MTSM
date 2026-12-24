@@ -14,7 +14,7 @@ import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
 import { CodeSetLabel } from '@/components/code-sets/CodeSetField'
 import { ArchiveModal, ChangeClassModal, DeleteStudentModal, RestoreModal } from '@/components/students/StudentModals'
 import { AddGuardianModal, EditGuardianModal, RemoveGuardianModal, ReplaceGuardianModal } from '@/components/students/GuardianModals'
-import { useDismissLeavingNotice, useLeavingNotices, useMakePrimaryGuardian, useStudent, useStudentGuardians, useStudentHistory } from '@/hooks/use-students'
+import { useDismissLeavingNotice, useLeavingNotices, useMakePrimaryGuardian, useSendGuardianLogins, useStudent, useStudentGuardians, useStudentHistory } from '@/hooks/use-students'
 import { useReferenceData } from '@/hooks/use-locations'
 import { useSessionOptions } from '@/hooks/use-academic-calendar'
 import { useAuth } from '@/store'
@@ -166,6 +166,16 @@ export default function StudentProfilePage() {
   const { data: reference } = useReferenceData()
   const { sessions } = useSessionOptions()
   const makePrimary = useMakePrimaryGuardian(id ?? '')
+  const sendLogins = useSendGuardianLogins()
+  const onSendLogin = (g: StudentGuardianSummary) =>
+    sendLogins.mutate([id ?? ''], {
+      onSuccess: (r) => {
+        // Sends every held-back login of this learner's guardians
+        if (r.sent) toast.success(r.sent === 1 ? `Login emailed to ${formatPersonName(g.fullName)}` : `${r.sent} guardian logins emailed`)
+        else if (r.failed.length) toast.error(r.failed[0])
+        else toast.success('Their login had already been sent.')
+      },
+    })
   const [modal, setModal] = useState<ModalState>(null)
   const [showPastGuardians, setShowPastGuardians] = useState(false)
   // A parent said the learner has left (family portal)
@@ -498,17 +508,35 @@ export default function StudentProfilePage() {
                               {g.primary && ' • Primary'}
                             </p>
                           </div>
-                          <span
-                            className={`px-2 py-0.5 rounded text-[11px] font-bold flex-shrink-0 ${
-                              g.emailVerified ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'
-                            }`}
-                            title={g.emailVerified ? 'Email verified; can sign in' : 'Has not confirmed the verification email yet'}
-                          >
-                            {g.emailVerified ? 'Verified' : 'Pending verification'}
-                          </span>
+                          {g.loginPending ? (
+                            <span
+                              className="px-2 py-0.5 rounded text-[11px] font-bold flex-shrink-0 bg-amber-100 text-amber-800"
+                              title="Their account was made by an import but their login hasn't been emailed yet"
+                            >
+                              Login not sent
+                            </span>
+                          ) : (
+                            <span
+                              className={`px-2 py-0.5 rounded text-[11px] font-bold flex-shrink-0 ${
+                                g.emailVerified ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'
+                              }`}
+                              title={g.emailVerified ? 'Email verified; can sign in' : 'Has not confirmed the verification email yet'}
+                            >
+                              {g.emailVerified ? 'Verified' : 'Pending verification'}
+                            </span>
+                          )}
                         </div>
                         <p className="text-sm text-gray-700 break-all">{g.email}</p>
                         <p className="text-sm text-gray-700">{g.phone ?? '—'}</p>
+                        {g.loginPending && perms.canManage && !archived && (
+                          <button
+                            onClick={() => onSendLogin(g)}
+                            disabled={sendLogins.isPending}
+                            className="w-full mt-1 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold disabled:opacity-50"
+                          >
+                            {sendLogins.isPending ? 'Sending…' : 'Send login email'}
+                          </button>
+                        )}
                         {perms.canManageGuardians && !archived && (
                           <div className="flex flex-wrap gap-x-3 gap-y-1 pt-1 text-xs font-semibold">
                             <button onClick={() => setModal({ kind: 'editGuardian', guardian: g })} className="text-blue-600 hover:underline">

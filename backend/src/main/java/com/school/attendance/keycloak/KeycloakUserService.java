@@ -287,6 +287,23 @@ public class KeycloakUserService {
         return Boolean.TRUE.equals(realmResource.users().get(userId).toRepresentation().isEnabled());
     }
 
+    /**
+     * The email address is known to work (the school emailed this login its temporary password,
+     * which is only in that inbox): mark it verified and drop the verify-email step, so the first
+     * sign-in only asks for a new password. Returns true when something changed.
+     */
+    public boolean confirmEmail(String userId) {
+        UserResource userResource = keycloak.realm(config.getRealm()).users().get(userId);
+        UserRepresentation user = userResource.toRepresentation();
+        List<String> pending = user.getRequiredActions() == null ? List.of() : user.getRequiredActions();
+        if (Boolean.TRUE.equals(user.isEmailVerified()) && !pending.contains("VERIFY_EMAIL")) return false;
+        user.setEmailVerified(true);
+        user.setRequiredActions(pending.stream().filter(a -> !"VERIFY_EMAIL".equals(a)).toList());
+        userResource.update(user);
+        log.info("Email confirmed by the school's invitation for user: {}", userId);
+        return true;
+    }
+
     public void setEmailVerified(String userId, boolean verified) {
         RealmResource realmResource = keycloak.realm(config.getRealm());
         UserResource userResource = realmResource.users().get(userId);

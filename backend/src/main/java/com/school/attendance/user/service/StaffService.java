@@ -411,6 +411,25 @@ public class StaffService {
         return String.format("%s-%s-%05d", schoolCode, sectionCode, count + 1);
     }
 
+    /**
+     * The invitation reached the staff member's inbox (their temporary password is only there),
+     * so their login does not also ask them to verify the email on first sign-in.
+     */
+    public void confirmEmail(Staff staff) {
+        if (staff.getUserId() == null) return;
+        try {
+            keycloakUserService.confirmEmail(staff.getUserId().toString());
+            userRepository.findByKeycloakId(staff.getUserId().toString()).ifPresent(u -> {
+                if (!Boolean.TRUE.equals(u.getEmailVerified())) {
+                    u.setEmailVerified(true);
+                    userRepository.save(u);
+                }
+            });
+        } catch (Exception e) {
+            log.warn("Could not mark the email of staff {} as verified: {}", staff.getStaffNumber(), e.getMessage());
+        }
+    }
+
     private boolean sendStaffInvitation(Staff staff, String tempPassword) {
         try {
             School school = schoolRepository.findById(staff.getSchoolId())
@@ -431,6 +450,7 @@ public class StaffService {
 
             staff.setInvitationSentAt(LocalDateTime.now());
             staffRepository.save(staff);
+            confirmEmail(staff);
 
             log.info("SUCCESS: Invitation email sent to staff: {} ({}) at {}",
                     staff.getStaffNumber(), staff.getFullName(), staff.getEmail());

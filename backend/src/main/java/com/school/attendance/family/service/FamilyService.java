@@ -72,6 +72,12 @@ public class FamilyService {
     private final com.school.attendance.result.repository.ReportCardDeliveryRepository reportCardDeliveries;
     private final com.school.attendance.academiccalendar.repository.AcademicTermRepository termRepository;
     private final com.school.attendance.academiccalendar.repository.AcademicSessionRepository sessionRepository;
+    private final com.school.attendance.academiccalendar.service.CalendarScope calendarScope;
+    private final com.school.attendance.academiccalendar.repository.CalendarHolidayRepository holidayRepository;
+    private final com.school.attendance.timetable.repository.TimetableRunRepository timetableRuns;
+    private final com.school.attendance.timetable.repository.TimetableLessonRepository timetableLessons;
+    private final com.school.attendance.timetable.repository.TimetablePeriodRepository timetablePeriods;
+    private final com.school.attendance.subject.repository.SubjectRepository subjectRepository;
 
     /** The signed-in guardian's children, oldest first. The parent pages call this first, so it also records the first sign-in. */
     @Transactional
@@ -276,6 +282,150 @@ public class FamilyService {
         EmergencyContact emergency = s.getEmergencyContactPhone() == null ? null
                 : new EmergencyContact(s.getEmergencyContactPhone(), l.of("RELATIONSHIP", s.getEmergencyContactRelationship()));
         return new Family(guardians, emergency);
+    }
+
+    /**
+     * The child's class week and the school's calendar dates. The week is the term in progress,
+     * else the next one that has a published timetable (else the next one); lessons show only once
+     * the school has published that term's timetable.
+     */
+    @Transactional(readOnly = true)
+    public ChildTimetable timetable(UUID studentId) {
+        User me = currentGuardian();
+        Student s = myChildren(me).stream().filter(k -> k.getId().equals(studentId)).findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Child not found"));
+        LocalDate today = SchoolDays.today();
+        ClassArm arm = s.getClassArmId() == null ? null : classArmRepository.findById(s.getClassArmId()).orElse(null);
+        List<com.school.attendance.academiccalendar.entity.AcademicSession> sessions = calendarScope.sessionsFor(s.getTenantId(), s.getSchoolId());
+        Map<UUID, String> sessionNames = new HashMap<>();
+        sessions.forEach(x -> sessionNames.put(x.getId(), x.getName()));
+        List<com.school.attendance.academiccalendar.entity.AcademicTerm> terms = sessionNames.isEmpty() ? List.of()
+                : termRepository.findBySessionIdInOrderBySequenceAsc(sessionNames.keySet()).stream()
+                        .filter(t -> t.getStartDate() != null && t.getEndDate() != null)
+                        .sorted(Comparator.comparing(com.school.attendance.academiccalendar.entity.AcademicTerm::getStartDate)).toList();
+
+        // The term to show: in progress, else the first coming one with a published timetable, else the first coming, else the last
+        List<com.school.attendance.academiccalendar.entity.AcademicTerm> ahead = terms.stream().filter(t -> !t.getEndDate().isBefore(today)).toList();
+        Optional<com.school.attendance.academiccalendar.entity.AcademicTerm> term = ahead.stream()
+                .filter(t -> !t.getStartDate().isAfter(today)).findFirst()
+                .or(() -> ahead.stream().filter(t -> published(s.getSchoolId(), t.getId())).findFirst())
+                .or(() -> ahead.stream().findFirst())
+                .or(() -> terms.isEmpty() ? Optional.empty() : Optional.of(terms.get(terms.size() - 1)));
+
+        List<Integer> days = schoolDaysOfWeek(s.getSchoolId());
+        List<TimetablePeriodRef> periods = arm == null ? List.of()
+                : timetablePeriods.findBySchoolIdAndSchoolSectionOrderBySequenceAsc(s.getSchoolId(), arm.getSchoolSection()).stream()
+                        .map(p -> new TimetablePeriodRef(p.getId(), p.getLabel(), p.getStartTime(), p.getEndTime(), p.getKind())).toList();
+        boolean published = term.isPresent() && published(s.getSchoolId(), term.get().getId());
+        List<ChildLesson> lessons = List.of();
+        if (published && arm != null) {
+            List<com.school.attendance.timetable.entity.TimetableLesson> list = timetableLessons.findBySchoolIdAndTermId(s.getSchoolId(), term.get().getId())
+                    .stream().filter(l -> l.getClassArmId().equals(arm.getId())).toList();
+            Map<UUID, com.school.attendance.subject.entity.Subject> subjects = byId(subjectRepository.findAllById(ids(list, com.school.attendance.timetable.entity.TimetableLesson::getSubjectId)),
+                    com.school.attendance.subject.entity.Subject::getId);
+            Map<UUID, Staff> teachers = byId(staffRepository.findAllById(ids(list, com.school.attendance.timetable.entity.TimetableLesson::getStaffId)), Staff::getId);
+            lessons = list.stream().map(l -> {
+                var sub = subjects.get(l.getSubjectId());
+                Staff t = l.getStaffId() == null ? null : teachers.get(l.getStaffId());
+                return new ChildLesson(l.getDayOfWeek(), l.getPeriodId(), sub == null ? "Lesson" : sub.getName(), sub == null ? null : sub.getCode(),
+                        t == null ? null : ((t.getFirstName() == null ? "" : t.getFirstName()) + " " + (t.getLastName() == null ? "" : t.getLastName())).trim());
+            }).toList();
+        }
+        return new ChildTimetable(s.getId(), arm == null ? null : arm.getFullName(), arm == null ? null : arm.getSchoolSection().getDisplayName(),
+                term.map(com.school.attendance.academiccalendar.entity.AcademicTerm::getName).orElse(null),
+                term.map(t -> sessionNames.get(t.getSessionId())).orElse(null),
+                term.map(com.school.attendance.academiccalendar.entity.AcademicTerm::getStartDate).orElse(null),
+                term.map(com.school.attendance.academiccalendar.entity.AcademicTerm::getEndDate).orElse(null),
+                published, days, periods, lessons, events(sessions, terms, today));
+    }
+
+    private boolean published(UUID schoolId, UUID termId) {
+        return timetableRuns.findBySchoolIdAndTermId(schoolId, termId).map(r -> r.getPublishedAt() != null).orElse(false);
+    }
+
+    private List<Integer> schoolDaysOfWeek(UUID schoolId) {
+        String v = schoolRepository.findById(schoolId).map(School::getTimetableDays).orElse(null);
+        List<Integer> out = new ArrayList<>();
+        if (v != null) for (String p : v.split(",")) {
+            try { out.add(Integer.parseInt(p.trim())); } catch (NumberFormatException ignored) { }
+        }
+        return out.isEmpty() ? List.of(1, 2, 3, 4, 5) : out;
+    }
+
+    /** Term dates, mid-term breaks and the calendar's holidays and events, from two months ago on. */
+    private List<CalendarEvent> events(List<com.school.attendance.academiccalendar.entity.AcademicSession> sessions,
+                                       List<com.school.attendance.academiccalendar.entity.AcademicTerm> terms, LocalDate today) {
+        LocalDate from = today.minusMonths(2).withDayOfMonth(1);
+        List<CalendarEvent> out = new ArrayList<>();
+        for (var t : terms) {
+            out.add(new CalendarEvent(t.getStartDate(), null, t.getName() + " begins", "TERM", null));
+            out.add(new CalendarEvent(t.getEndDate(), null, t.getName() + " ends", "TERM", null));
+            if (t.getMidTermStart() != null && t.getMidTermEnd() != null) {
+                out.add(new CalendarEvent(t.getMidTermStart(), t.getMidTermEnd().equals(t.getMidTermStart()) ? null : t.getMidTermEnd(),
+                        "Mid-term break", "HOLIDAY", "No school."));
+            }
+        }
+        for (var x : sessions) {
+            for (var h : holidayRepository.findBySessionIdOrderByStartDateAsc(x.getId())) {
+                String kind = h.getType() == null ? "EVENT" : switch (h.getType()) {
+                    case PUBLIC_HOLIDAY, STATE_HOLIDAY, SCHOOL_BREAK -> "HOLIDAY";
+                    case EXAM_PERIOD -> "EXAM";
+                    case SCHOOL_EVENT -> "EVENT";
+                };
+                LocalDate end = h.getEndDate() == null || h.getEndDate().equals(h.getStartDate()) ? null : h.getEndDate();
+                out.add(new CalendarEvent(h.getStartDate(), end, h.getName(), kind, h.getNotes()));
+            }
+        }
+        return out.stream().filter(e -> !(e.end() == null ? e.date() : e.end()).isBefore(from))
+                .sorted(Comparator.comparing(CalendarEvent::date)).toList();
+    }
+
+    /**
+     * The child's attendance this term (or the last one), day by day, counted the same way as the
+     * school's own pages: only from the day they joined their class, and only marked days count.
+     */
+    @Transactional(readOnly = true)
+    public ChildAttendance attendance(UUID studentId) {
+        User me = currentGuardian();
+        List<Student> kids = myChildren(me);
+        Student s = kids.stream().filter(k -> k.getId().equals(studentId)).findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Child not found"));
+        LocalDate today = SchoolDays.today();
+        SchoolDays.Calendar cal = schoolDays.calendar(s.getTenantId(), s.getSchoolId());
+        Optional<SchoolDays.Term> term = cal.currentOrLast(today);
+        List<SiblingRate> family = kids.stream()
+                .map(k -> new SiblingRate(k.getId(), k.getFirstName(), k.getLastName(), term(k).attendance().rate())).toList();
+        TermGlance glance = term(s);
+        if (term.isEmpty()) {
+            return new ChildAttendance(s.getId(), null, null, null, null, null, null, glance.attendance(), List.of(), List.of(), List.of(), family);
+        }
+        SchoolDays.Term t = term.get();
+        LocalDate upTo = t.end().isBefore(today) ? t.end() : today;
+        List<StudentMark> list = markRepository.findByStudentIdAndDateBetweenOrderByDateDesc(s.getId(), t.start(), upTo);
+        List<LearnerPlacement> mine = placementRepository.findBySchoolIdAndStudentId(s.getSchoolId(), s.getId());
+        LocalDate since = mine.stream().map(LearnerPlacement::getStartDate).filter(Objects::nonNull)
+                .min(Comparator.naturalOrder()).map(d -> d.isAfter(t.start()) ? d : t.start()).orElse(t.start());
+
+        List<ClosedDay> closed = new ArrayList<>();
+        List<LocalDate> notRecorded = new ArrayList<>();
+        Set<LocalDate> marked = list.stream().map(StudentMark::getDate).collect(Collectors.toSet());
+        for (LocalDate d = t.start(); !d.isAfter(t.end()); d = d.plusDays(1)) {
+            if (d.getDayOfWeek() == java.time.DayOfWeek.SATURDAY || d.getDayOfWeek() == java.time.DayOfWeek.SUNDAY) continue;
+            SchoolDays.Day day = cal.day(d);
+            if (!day.schoolDay()) {
+                closed.add(new ClosedDay(d, day.closedReason()));
+                continue;
+            }
+            LocalDate dd = d;
+            boolean inClass = mine.isEmpty()
+                    || mine.stream().anyMatch(p -> p.getStartDate() != null && !p.getStartDate().isAfter(dd) && (p.getEndDate() == null || p.getEndDate().isAfter(dd)));
+            if (d.isBefore(today) && !marked.contains(d) && inClass) notRecorded.add(d);
+        }
+        List<DayMark> marks = list.stream()
+                .map(m -> new DayMark(m.getDate(), m.getStatus().name(), m.getReason()))
+                .sorted(Comparator.comparing(DayMark::date)).toList();
+        return new ChildAttendance(s.getId(), t.name(), t.session(), t.start(), t.end(), since, upTo, glance.attendance(),
+                marks, closed, notRecorded, family);
     }
 
     /** This term so far, counted the same way as the school's own attendance pages. */

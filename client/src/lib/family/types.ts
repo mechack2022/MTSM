@@ -85,3 +85,48 @@ export interface ChildProfile {
     attendance: { present: number; late: number; absent: number; excused: number; marked: number; rate: number | null }
   }
 }
+
+// ---- Attendance page
+
+export type MarkStatus = 'PRESENT' | 'LATE' | 'ABSENT' | 'EXCUSED'
+
+/** One child's attendance this term (or the last one), from /family/children/{id}/attendance. */
+export interface ChildAttendance {
+  childId: string
+  term: string | null
+  session: string | null
+  termStart: string | null
+  termEnd: string | null
+  /** Their first day in class this term: days before it don't count */
+  since: string | null
+  /** Today, or the term's last day once it has ended */
+  upTo: string | null
+  counts: { present: number; late: number; absent: number; excused: number; marked: number; rate: number | null }
+  marks: { date: string; status: MarkStatus; reason: string | null }[]
+  /** Weekdays of the term with no school, e.g. "Mid-term break." */
+  closed: { date: string; reason: string | null }[]
+  /** School days, up to yesterday, when the class register wasn't taken */
+  notRecorded: string[]
+  /** Every child of this guardian, with their rate this term */
+  family: { childId: string; firstName: string; lastName: string; rate: number | null }[]
+}
+
+// ---- Timetable & Calendar page
+
+export interface ChildTimetable {
+  childId: string
+  arm: string | null
+  section: string | null
+  term: string | null
+  session: string | null
+  termStart: string | null
+  termEnd: string | null
+  /** false: the school hasn't published this term's timetable yet (lessons empty) */
+  published: boolean
+  /** ISO days, Monday = 1 */
+  days: number[]
+  /** The class's school day: lessons and breaks, "08:00:00" */
+  periods: { id: string; label: string; start: string; end: string; kind: 'LESSON' | 'BREAK' }[]
+  lessons: { day: number; periodId: string; subject: string; code: string | null; teacher: string | null }[]
+  events: { date: string; end: string | null; title: string; kind: 'TERM' | 'HOLIDAY' | 'EXAM' | 'EVENT'; detail: string | null }[]
+}

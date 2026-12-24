@@ -39,7 +39,7 @@ export const TONE: Record<Tone, { bg: string; soft: string; text: string; ring: 
   sky: { bg: 'bg-sky-500', soft: 'bg-sky-50', text: 'text-sky-700', ring: 'ring-sky-200', hex: '#0ea5e9', grad: 'from-sky-500 to-cyan-400' },
 }
 
-export function ChildAvatar({ child, size = 'md', ring = false }: { child: Child; size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'; ring?: boolean }) {
+export function ChildAvatar({ child, size = 'md', ring = false }: { child: Pick<Child, 'firstName' | 'lastName' | 'tone'>; size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'; ring?: boolean }) {
   const s = { xs: 'w-6 h-6 text-[10px]', sm: 'w-8 h-8 text-xs', md: 'w-10 h-10 text-sm', lg: 'w-14 h-14 text-lg', xl: 'w-20 h-20 text-2xl' }[size]
   const t = TONE[child.tone]
   return (
@@ -67,9 +67,31 @@ export function ChildSwitcher({ value, onChange }: { value: ChildId; onChange: (
   )
 }
 
-/** The page frame for family pages. perChild adds the child switcher. */
-export function FamilyShell({ title, subtitle, crumb, perChild = false, actions, children }: {
-  title: string; subtitle?: string; crumb?: string; perChild?: boolean; actions?: ReactNode; children: ReactNode
+/** The same chips for the guardian's real children (pages on real data). */
+export function LiveChildSwitcher({ list, value, onChange }: { list: { id: string; firstName: string; lastName: string }[]; value: string; onChange: (id: string) => void }) {
+  if (list.length < 2) return null
+  return (
+    <div className="flex items-center gap-1.5 rounded-full bg-white border border-slate-200 p-1 shadow-sm" role="tablist" aria-label="Choose a child">
+      {list.map((c, i) => {
+        const sel = c.id === value
+        return (
+          <button key={c.id} role="tab" aria-selected={sel} onClick={() => onChange(c.id)}
+            className={`flex items-center gap-2 rounded-full pl-1 pr-3 py-1 text-sm font-semibold transition-colors ${sel ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
+            <ChildAvatar child={{ ...c, tone: LIVE_TONES[i % LIVE_TONES.length] }} size="xs" />
+            {c.firstName}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Each real child keeps one colour, by their place in the family (oldest first), as on Child Profile. */
+export const LIVE_TONES: Tone[] = ['violet', 'teal', 'rose', 'blue', 'amber', 'sky']
+
+/** The page frame for family pages. perChild adds the child switcher; switcher replaces it (real children). */
+export function FamilyShell({ title, subtitle, crumb, perChild = false, switcher, actions, children }: {
+  title: string; subtitle?: string; crumb?: string; perChild?: boolean; switcher?: ReactNode; actions?: ReactNode; children: ReactNode
 }) {
   const [child, set] = useChild()
   return (
@@ -77,7 +99,7 @@ export function FamilyShell({ title, subtitle, crumb, perChild = false, actions,
       title={title}
       subtitle={subtitle}
       crumbs={[{ label: 'Home', to: '/family' }, ...(crumb ? [{ label: crumb }] : [{ label: title }])]}
-      actions={<>{actions}{perChild && <ChildSwitcher value={child.id} onChange={set} />}</>}
+      actions={<>{actions}{switcher !== undefined ? switcher : perChild && <ChildSwitcher value={child.id} onChange={set} />}</>}
     >
       {children}
     </AttendanceShell>

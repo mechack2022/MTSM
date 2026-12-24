@@ -2,16 +2,18 @@
 // PARENT & GUARDIAN - ACADEMICS
 // ============================================================================
 // Academic Performance, Assignments & Homework, Timetable & Calendar,
-// Results & Report Cards. Sample data for now. No positions, ever: a child is
+// Results & Report Cards. Timetable & Calendar is real (/family/children/{id}/timetable); the others are sample data for now. No positions, ever: a child is
 // compared with the class average, never ranked.
 // ============================================================================
 
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
-import { Card, CountUp, Icon, Rise } from '@/components/attendance/ui'
+import { useMemo, useState, type ReactNode } from 'react'
+import { Card, CountUp, EmptyState, Icon, Rise } from '@/components/attendance/ui'
+import { useChildTimetable, useChosenChild } from '@/hooks/use-family'
+import type { ChildTimetable, FamilyChild } from '@/lib/family/types'
 import { TablePager, usePagination } from '@/components/table/TablePager'
-import { Bar, ChildAvatar, ChildBanner, Dots, FamilyShell, SampleNotice, TONE, Tag, daysFrom, fmt, termLabel, useChild } from '@/components/family/ui'
+import { Bar, ChildAvatar, ChildBanner, Dots, FamilyShell, LiveChildSwitcher, SampleNotice, TONE, Tag, daysFrom, fmt, termLabel, useChild } from '@/components/family/ui'
 import {
-  AVERAGE_TREND, CHILDREN, EARLY_YEARS, EVENTS, HOMEWORK, PERIODS, REMARKS, REPORT_CARDS, SCORES, TERM, TIMETABLE, TODAY, TRAITS,
+  AVERAGE_TREND, CHILDREN, EARLY_YEARS, HOMEWORK, REMARKS, REPORT_CARDS, SCORES, TERM, TODAY, TRAITS,
   childById, type Child, type ChildId, type EventKind, type HomeworkStatus,
 } from '@/lib/family/dummy'
 
@@ -332,7 +334,6 @@ function ChipBtn({ on, onClick, children }: { on: boolean; onClick: () => void; 
 
 // ================================================================ Timetable & Calendar
 
-const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']
 const SUBJECT_HUE = ['bg-blue-50 text-blue-800', 'bg-teal-50 text-teal-800', 'bg-violet-50 text-violet-800', 'bg-amber-50 text-amber-900', 'bg-rose-50 text-rose-800', 'bg-sky-50 text-sky-800', 'bg-emerald-50 text-emerald-800', 'bg-indigo-50 text-indigo-800']
 const hueOf = (s: string) => SUBJECT_HUE[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % SUBJECT_HUE.length]
 const EVENT_KIND: Record<EventKind, { label: string; cls: string; dot: string; icon: string }> = {
@@ -344,66 +345,75 @@ const EVENT_KIND: Record<EventKind, { label: string; cls: string; dot: string; i
 }
 
 export function FamilyTimetablePage() {
-  const [child] = useChild()
+  const { children, list, child, choose } = useChosenChild()
+  const q = useChildTimetable(child?.id)
   const [view, setView] = useState<'week' | 'calendar'>('week')
+  const switcher = child ? <LiveChildSwitcher list={list} value={child.id} onChange={choose} /> : null
   return (
-    <FamilyShell title="Timetable & Calendar" perChild subtitle="The school week and the term’s key dates."
+    <FamilyShell title="Timetable & Calendar" switcher={switcher} subtitle="The school week and the term’s key dates."
       actions={
         <div className="flex gap-1 bg-white rounded-full ring-1 ring-slate-200 p-1 shadow-sm">
           {(['week', 'calendar'] as const).map((v) => <button key={v} onClick={() => setView(v)} className={`px-3.5 py-1.5 rounded-full text-sm font-semibold ${view === v ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>{v === 'week' ? 'Weekly timetable' : 'Calendar'}</button>)}
         </div>
       }>
-      {view === 'week' ? <WeekGrid child={child} /> : <MonthCalendar child={child} />}
+      {children.isLoading || (child && q.isLoading) ? (
+        <Card className="p-10 flex items-center justify-center text-sm text-slate-500 gap-2"><Icon name="progress_activity" className="animate-spin text-[20px]" />Loading the timetable…</Card>
+      ) : children.isError || q.isError ? (
+        <Card><EmptyState icon="error" title="We couldn’t load the timetable" body="Check your connection and try again. If it keeps happening, contact the school." action={<button onClick={() => { children.refetch(); q.refetch() }} className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-semibold">Try again</button>} /></Card>
+      ) : !child || !q.data ? (
+        <Card><EmptyState icon="family_restroom" title="No children linked to your account yet" body="The school links children to your account using the email and phone number on their records. Ask the school office." /></Card>
+      ) : view === 'week' ? <WeekGrid child={child} t={q.data} /> : <MonthCalendar child={child} t={q.data} />}
     </FamilyShell>
   )
 }
 
-function WeekGrid({ child }: { child: Child }) {
-  if (child.id === 'dami') {
-    const routine = [['8:00', 'Arrival and free play', 'toys'], ['8:30', 'Circle time and songs', 'music_note'], ['9:15', 'Phonics and letters', 'abc'], ['10:00', 'Snack and outdoor play', 'park'], ['10:45', 'Numbers and shapes', 'shapes'], ['11:30', 'Story time', 'menu_book'], ['12:00', 'Lunch', 'restaurant'], ['12:45', 'Rest time', 'bedtime'], ['1:30', 'Art, craft or music', 'palette'], ['2:15', 'Home time', 'home']]
+const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+const hhmm = (t: string) => { const [h, m] = t.split(':').map(Number); return `${h > 12 ? h - 12 : h}:${String(m).padStart(2, '0')}` }
+const mins = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m }
+
+function WeekGrid({ child, t }: { child: FamilyChild; t: ChildTimetable }) {
+  if (!t.published || t.lessons.length === 0) {
     return (
-      <Rise><Card className="p-6">
-        <h3 className="text-sm font-bold text-slate-900 mb-1">{child.firstName}’s day in {child.className}</h3>
-        <p className="text-xs text-slate-500 mb-5">Early Years follow the same routine every day, with a special activity on Wednesdays (Little Explorers).</p>
-        <ol className="relative grid grid-cols-1 md:grid-cols-2 gap-x-10">
-          {routine.map(([time, what, icon], i) => (
-            <li key={time} className="flex items-center gap-4 py-2.5 att-rise" style={{ '--d': `${i * 40}ms` } as CSSProperties}>
-              <span className="w-14 text-right text-sm font-bold text-slate-500 tabular-nums">{time}</span>
-              <span className="w-10 h-10 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center"><Icon name={icon} className="text-[20px]" /></span>
-              <span className="text-sm font-medium text-slate-800">{what}</span>
-            </li>
-          ))}
-        </ol>
+      <Rise><Card>
+        <EmptyState icon="event_upcoming" title={t.term ? `The ${t.term} timetable isn’t out yet` : 'No timetable yet'}
+          body={`${child.schoolName ?? 'The school'} hasn’t published ${child.firstName}’s class timetable${t.term ? ` for ${t.term}` : ''}. It will appear here once it has. The term’s dates are under Calendar.`} />
       </Card></Rise>
     )
   }
-  const grid = TIMETABLE[child.id]
-  const now = { day: 0, period: 2 } // Monday 9:20, on resumption
+  const now = new Date()
+  const today = todayIso()
+  const inTerm = !!t.termStart && !!t.termEnd && today >= t.termStart && today <= t.termEnd
+  const dow = ((now.getDay() + 6) % 7) + 1
+  const minute = now.getHours() * 60 + now.getMinutes()
+  const at = (day: number, periodId: string) => t.lessons.find((l) => l.day === day && l.periodId === periodId)
+  const upcoming = !!t.termStart && today < t.termStart
   return (
     <Rise>
       <Card className="overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-          <div><h3 className="text-sm font-bold text-slate-900">{child.arm} · weekly timetable</h3><p className="text-xs text-slate-500">From Second Term, starting {fmt.long(TERM.nextStarts)}</p></div>
-          <button className="px-3 py-1.5 rounded-lg ring-1 ring-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5"><Icon name="download" className="text-[18px]" />Download</button>
+          <div><h3 className="text-sm font-bold text-slate-900">{t.arm ?? child.classArm} · weekly timetable</h3><p className="text-xs text-slate-500">{upcoming && t.termStart ? `From ${t.term}, starting ${fmt.long(t.termStart)}` : `${t.term ?? ''} ${t.session ?? ''}`.trim()}</p></div>
+          <button onClick={() => window.print()} className="px-3 py-1.5 rounded-lg ring-1 ring-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5"><Icon name="download" className="text-[18px]" />Download</button>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-xs border-separate border-spacing-1.5 p-3 min-w-[980px]">
             <thead>
               <tr>
                 <th className="w-24" />
-                {PERIODS.map((p) => <th key={p} className={`text-[11px] font-semibold text-slate-500 pb-1 ${p === 'Break' || p === 'Lunch' ? 'w-10' : ''}`}>{p}</th>)}
+                {t.periods.map((p) => <th key={p.id} className={`text-[11px] font-semibold text-slate-500 pb-1 ${p.kind === 'BREAK' ? 'w-10' : ''}`}>{p.kind === 'BREAK' ? p.label : hhmm(p.start)}</th>)}
               </tr>
             </thead>
             <tbody>
-              {grid.map((row, d) => (
+              {t.days.map((d, di) => (
                 <tr key={d}>
-                  <td className="text-sm font-bold text-slate-700 pr-2">{DAYS[d].slice(0, 3)}</td>
-                  {row.map((s, p) => {
-                    const brk = PERIODS[p] === 'Break' || PERIODS[p] === 'Lunch'
-                    if (brk) return d === 0 ? <td key={p} rowSpan={5} className="bg-slate-50 rounded-lg text-center"><span className="[writing-mode:vertical-rl] rotate-180 text-[11px] font-semibold text-slate-400 tracking-widest uppercase">{PERIODS[p]}</span></td> : null
-                    const club = /Club|Football|Library|Assembly|Story|Show|Quiet/.test(s)
+                  <td className="text-sm font-bold text-slate-700 pr-2">{DAY_NAMES[d].slice(0, 3)}</td>
+                  {t.periods.map((p) => {
+                    if (p.kind === 'BREAK') return di === 0 ? <td key={p.id} rowSpan={t.days.length} className="bg-slate-50 rounded-lg text-center"><span className="[writing-mode:vertical-rl] rotate-180 text-[11px] font-semibold text-slate-400 tracking-widest uppercase">{p.label}</span></td> : null
+                    const l = at(d, p.id)
+                    const live = inTerm && d === dow && minute >= mins(p.start) && minute < mins(p.end)
+                    if (!l) return <td key={p.id} className={`rounded-lg px-2 py-2.5 bg-slate-50 text-slate-400 italic ${live ? 'ring-2 ring-blue-600' : ''}`}>Free</td>
                     return (
-                      <td key={p} className={`rounded-lg px-2 py-2.5 font-semibold leading-tight ${club ? 'bg-slate-100 text-slate-600 italic' : hueOf(s)} ${now.day === d && now.period === p ? 'ring-2 ring-blue-600' : ''}`}>{s}</td>
+                      <td key={p.id} title={l.teacher ? `${l.subject} · ${l.teacher}` : l.subject}
+                        className={`rounded-lg px-2 py-2.5 font-semibold leading-tight ${hueOf(l.subject)} ${live ? 'ring-2 ring-blue-600' : ''}`}>{l.subject}</td>
                     )
                   })}
                 </tr>
@@ -416,18 +426,34 @@ function WeekGrid({ child }: { child: Child }) {
   )
 }
 
-function MonthCalendar({ child }: { child: Child }) {
-  const months = ['2026-12', '2027-01', '2027-02', '2027-03']
-  const [mi, setMi] = useState(1)
-  const [y, m] = months[mi].split('-').map(Number)
+const DAY_NAMES: Record<number, string> = { 1: 'Monday', 2: 'Tuesday', 3: 'Wednesday', 4: 'Thursday', 5: 'Friday', 6: 'Saturday', 7: 'Sunday' }
+
+function MonthCalendar({ child, t }: { child: FamilyChild; t: ChildTimetable }) {
+  const today = todayIso()
+  const months = useMemo(() => {
+    const first = today.slice(0, 7)
+    const last = t.events.reduce((m, e) => { const x = (e.end ?? e.date).slice(0, 7); return x > m ? x : m }, first)
+    const out: string[] = []
+    const [y0, m0] = (t.events.length && t.events[0].date.slice(0, 7) < first ? t.events[0].date.slice(0, 7) : first).split('-').map(Number)
+    for (let i = 0, y = y0, m = m0; i < 13; i++) {
+      const key = `${y}-${String(m).padStart(2, '0')}`
+      out.push(key)
+      if (key >= last) break
+      m++; if (m > 12) { m = 1; y++ }
+    }
+    return out
+  }, [t.events, today])
+  const [mi, setMi] = useState(() => Math.max(0, months.indexOf(today.slice(0, 7))))
+  const [y, m] = months[Math.min(mi, months.length - 1)].split('-').map(Number)
   const first = new Date(y, m - 1, 1)
   const start = (first.getDay() + 6) % 7
   const days = new Date(y, m, 0).getDate()
   const cells = Array.from({ length: Math.ceil((start + days) / 7) * 7 }, (_, i) => i - start + 1)
-  const mine = EVENTS.filter((e) => !e.children || e.children.includes(child.id))
+  const mine = t.events
   const on = (iso: string) => mine.filter((e) => iso >= e.date && iso <= (e.end ?? e.date))
   const iso = (d: number) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
-  const list = mine.filter((e) => e.date.startsWith(months[mi]) || (e.end ?? '').startsWith(months[mi]))
+  const key = months[Math.min(mi, months.length - 1)]
+  const list = mine.filter((e) => e.date.startsWith(key) || (e.end ?? '').startsWith(key) || (e.date < key && (e.end ?? '') > key))
   return (
     <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
       <Rise className="xl:col-span-2">
@@ -435,7 +461,7 @@ function MonthCalendar({ child }: { child: Child }) {
           <div className="flex items-center justify-between mb-4">
             <button disabled={mi === 0} onClick={() => setMi(mi - 1)} className="w-9 h-9 rounded-lg ring-1 ring-slate-200 flex items-center justify-center disabled:opacity-30 hover:bg-slate-50"><Icon name="chevron_left" /></button>
             <h3 className="text-lg font-bold text-slate-900">{first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</h3>
-            <button disabled={mi === months.length - 1} onClick={() => setMi(mi + 1)} className="w-9 h-9 rounded-lg ring-1 ring-slate-200 flex items-center justify-center disabled:opacity-30 hover:bg-slate-50"><Icon name="chevron_right" /></button>
+            <button disabled={mi >= months.length - 1} onClick={() => setMi(mi + 1)} className="w-9 h-9 rounded-lg ring-1 ring-slate-200 flex items-center justify-center disabled:opacity-30 hover:bg-slate-50"><Icon name="chevron_right" /></button>
           </div>
           <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold text-slate-500 uppercase mb-1.5">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <span key={d}>{d}</span>)}</div>
           <div className="grid grid-cols-7 gap-1.5">
@@ -443,17 +469,17 @@ function MonthCalendar({ child }: { child: Child }) {
               if (d < 1 || d > days) return <span key={i} />
               const ev = on(iso(d))
               const weekend = i % 7 >= 5
-              const today = iso(d) === TODAY
+              const isToday = iso(d) === today
               return (
-                <div key={i} className={`min-h-[84px] rounded-lg p-1.5 text-left flex flex-col gap-1 ${weekend ? 'bg-slate-50' : 'bg-white ring-1 ring-slate-100'} ${today ? 'ring-2 ring-blue-600' : ''}`}>
-                  <span className={`text-xs font-bold ${today ? 'text-blue-700' : weekend ? 'text-slate-400' : 'text-slate-700'}`}>{d}</span>
-                  {ev.slice(0, 2).map((e) => <span key={e.title} className={`rounded px-1 py-0.5 text-[10px] font-semibold leading-tight truncate ${EVENT_KIND[e.kind].cls}`} title={e.title}>{e.title}</span>)}
+                <div key={i} className={`min-h-[84px] rounded-lg p-1.5 text-left flex flex-col gap-1 ${weekend ? 'bg-slate-50' : 'bg-white ring-1 ring-slate-100'} ${isToday ? 'ring-2 ring-blue-600' : ''}`}>
+                  <span className={`text-xs font-bold ${isToday ? 'text-blue-700' : weekend ? 'text-slate-400' : 'text-slate-700'}`}>{d}</span>
+                  {ev.slice(0, 2).map((e) => <span key={e.title + e.date} className={`rounded px-1 py-0.5 text-[10px] font-semibold leading-tight truncate ${EVENT_KIND[e.kind].cls}`} title={e.title}>{e.title}</span>)}
                 </div>
               )
             })}
           </div>
           <div className="flex flex-wrap gap-3 mt-4 text-xs text-slate-600">
-            {(Object.keys(EVENT_KIND) as EventKind[]).map((k) => <span key={k} className="flex items-center gap-1.5"><span className={`w-2.5 h-2.5 rounded-sm ${EVENT_KIND[k].dot}`} />{EVENT_KIND[k].label}</span>)}
+            {(['TERM', 'HOLIDAY', 'EXAM', 'EVENT'] as EventKind[]).map((k) => <span key={k} className="flex items-center gap-1.5"><span className={`w-2.5 h-2.5 rounded-sm ${EVENT_KIND[k].dot}`} />{EVENT_KIND[k].label}</span>)}
           </div>
         </Card>
       </Rise>
@@ -462,7 +488,7 @@ function MonthCalendar({ child }: { child: Child }) {
           <div className="px-5 py-4 border-b border-slate-100"><h3 className="text-sm font-bold text-slate-900">This month</h3><p className="text-xs text-slate-500">{list.length} dates for {child.firstName}</p></div>
           <ul className="divide-y divide-slate-100">
             {list.map((e) => (
-              <li key={e.title} className="px-5 py-3 flex gap-3">
+              <li key={e.title + e.date} className="px-5 py-3 flex gap-3">
                 <div className="w-11 text-center shrink-0"><p className="text-[10px] font-bold uppercase text-slate-400">{fmt.weekday(e.date).split(' ')[0]}</p><p className="text-xl font-bold text-slate-900 leading-none">{new Date(e.date + 'T00:00').getDate()}</p></div>
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-slate-900 flex items-center gap-1.5"><Icon name={EVENT_KIND[e.kind].icon} className="text-[16px] text-slate-400" />{e.title}</p>

@@ -1,5 +1,7 @@
 package com.school.attendance.family.controller;
 
+import com.school.attendance.family.dto.FamilyDtos.ChildAttendance;
+import com.school.attendance.family.dto.FamilyDtos.ChildTimetable;
 import com.school.attendance.family.dto.FamilyDtos.ChildProfile;
 import com.school.attendance.family.dto.FamilyDtos.ChildSummary;
 import com.school.attendance.family.dto.FamilyDtos.MyAccount;
@@ -40,6 +42,20 @@ public class FamilyController {
     @PreAuthorize(GUARDIAN)
     public ChildProfile profile(@PathVariable UUID studentId) {
         return service.profile(studentId);
+    }
+
+    /** Timetable & Calendar: the class week (once published) and the school's dates. */
+    @GetMapping("/children/{studentId}/timetable")
+    @PreAuthorize(GUARDIAN)
+    public ChildTimetable timetable(@PathVariable UUID studentId) {
+        return service.timetable(studentId);
+    }
+
+    /** Attendance: the child's term, day by day. */
+    @GetMapping("/children/{studentId}/attendance")
+    @PreAuthorize(GUARDIAN)
+    public ChildAttendance attendance(@PathVariable UUID studentId) {
+        return service.attendance(studentId);
     }
 
     /** The child's record from this school, for the parent to take to a new school. */

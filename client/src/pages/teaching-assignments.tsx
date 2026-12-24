@@ -13,7 +13,7 @@ import toast from 'react-hot-toast'
 import { AdmissionsShell, Card, EmptyState, Pill, Stat, btn, inputCls } from '@/components/admissions/ui'
 import { CodeChip, ConfirmDialog, Icon, periodsText } from '@/components/subjects/ui'
 import { TablePager, usePagination } from '@/components/table/TablePager'
-import { useAssignTeacher, useCopyPreviousTerm, useTeachingOverview } from '@/hooks/use-teaching'
+import { useAssignTeacher, useCopyPreviousTerm, useSetSchoolLimit, useSetTeacherLimit, useTeachingOverview } from '@/hooks/use-teaching'
 import { errorText } from '@/lib/admissions/meta'
 import { SECTION_META, SECTION_ORDER } from '@/lib/subjects/types'
 import { TERM_STATUS_LABEL, statusLabel, type ArmPlan, type OutsideReason, type Slot, type TeacherLoad, type TeachingOverview } from '@/lib/teaching/types'
@@ -31,6 +31,7 @@ export default function TeachingAssignmentsPage() {
   const [armId, setArmId] = useState<string | null>(null)
   const [openOnly, setOpenOnly] = useState(false)
   const [copying, setCopying] = useState(false)
+  const [limitFor, setLimitFor] = useState<TeacherLoad | 'school' | null>(null)
   const q = useTeachingOverview(termId)
   const copy = useCopyPreviousTerm()
   const o = q.data
@@ -63,6 +64,9 @@ export default function TeachingAssignmentsPage() {
                 <option key={t.id} value={t.id}>{t.name} ({TERM_STATUS_LABEL[t.status]})</option>
               ))}
             </select>
+            <Link to="/timetable" className={btn.secondary + ' flex items-center gap-2'}>
+              <Icon name="calendar_view_week" className="text-[18px]" /> Timetable
+            </Link>
             {canCopy && (
               <button type="button" className={btn.secondary + ' flex items-center gap-2'} onClick={() => setCopying(true)}>
                 <Icon name="content_copy" className="text-[18px]" /> Copy from {o.previous!.name}
@@ -95,8 +99,22 @@ export default function TeachingAssignmentsPage() {
             <Stat icon="how_to_reg" label="Assigned" tone="teal" value={o.totals.assigned} hint={o.totals.slots ? `${Math.round((o.totals.assigned * 100) / o.totals.slots)}% covered` : undefined} />
             <Stat icon="pending_actions" label="No teacher yet" tone={o.totals.open ? 'amber' : 'slate'} value={o.totals.open} hint={o.totals.needsAttention ? `${o.totals.needsAttention} more need attention` : 'Subjects without a teacher'} />
             <Stat icon="groups" label="Teachers teaching" tone={o.totals.overloaded ? 'red' : 'blue'} value={o.totals.teachers}
-              hint={o.totals.overloaded ? `${o.totals.overloaded} over ${o.maxTeacherPeriods} periods a week` : `Up to ${o.maxTeacherPeriods} periods a week each`} />
+              hint={o.totals.overloaded ? `${o.totals.overloaded} over their limit` : `Up to ${o.maxTeacherPeriods} periods a week each`} />
           </div>
+
+          <Card className="p-4 flex flex-wrap items-center gap-3">
+            <span className="w-9 h-9 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center shrink-0"><Icon name="speed" className="text-[20px]" /></span>
+            <div className="flex-1 min-w-[240px]">
+              <p className="text-sm font-semibold text-slate-900">Teaching limit: {o.maxTeacherPeriods} periods a week</p>
+              <p className="text-xs text-slate-600">
+                A teacher can't be given a class that takes them past their limit. A teacher can have their own limit (part-time, a head of department):
+                set it under By teacher.
+              </p>
+            </div>
+            {o.canSetPolicy && (
+              <button type="button" className={btn.secondary + ' text-sm'} onClick={() => setLimitFor('school')}>Change the school's limit</button>
+            )}
+          </Card>
 
           <SubjectFitBar overview={o} outsideOnly={outsideOnly} onOutsideOnly={(v) => { setOutsideOnly(v); if (v) setTab('class') }} />
 
@@ -138,12 +156,14 @@ export default function TeachingAssignmentsPage() {
               <div className="xl:col-span-8">{arm && <ArmPanel key={arm.armId + o.term.id} arm={arm} overview={o} outsideOnly={outsideOnly} />}</div>
             </div>
           ) : tab === 'teacher' ? (
-            <TeacherTable overview={o} />
+            <TeacherTable overview={o} onLimit={(t) => setLimitFor(t)} />
           ) : (
             <SubjectCover overview={o} />
           )}
         </div>
       )}
+
+      {limitFor && o && <LimitDialog overview={o} who={limitFor} onClose={() => setLimitFor(null)} />}
 
       {copying && o?.previous && (
         <ConfirmDialog
@@ -284,15 +304,15 @@ function ArmPanel({ arm, overview, outsideOnly }: { arm: ArmPlan; overview: Teac
                           {left && <option value={s.staffId!} disabled>{s.staffName} (left)</option>}
                           <optgroup label={`Can teach ${s.name}`}>
                             {choices.filter((c) => c.subjectIds.includes(s.subjectId)).sort((a, b) => a.periods - b.periods).map((c) => (
-                              <option key={c.staffId} value={c.staffId}>
-                                ✓ {c.name} · {c.periods} periods{c.status === 'ON_LEAVE' ? ' · on leave' : ''}
+                              <option key={c.staffId} value={c.staffId} disabled={full(c, s)}>
+                                ✓ {c.name} · {c.periods}/{c.limit} periods{full(c, s) ? ' · full' : ''}{c.status === 'ON_LEAVE' ? ' · on leave' : ''}
                               </option>
                             ))}
                           </optgroup>
                           <optgroup label={overview.subjectPolicy === 'STRICT' ? "Not on their subjects (add it first)" : 'Not on their subjects (needs a reason)'}>
                             {choices.filter((c) => !c.subjectIds.includes(s.subjectId)).map((c) => (
-                              <option key={c.staffId} value={c.staffId}>
-                                {c.name} · {c.role ?? 'staff'}{c.status === 'ON_LEAVE' ? ' · on leave' : ''}
+                              <option key={c.staffId} value={c.staffId} disabled={full(c, s)}>
+                                {c.name} · {c.role ?? 'staff'} · {c.periods}/{c.limit}{full(c, s) ? ' · full' : ''}{c.status === 'ON_LEAVE' ? ' · on leave' : ''}
                               </option>
                             ))}
                           </optgroup>
@@ -306,8 +326,8 @@ function ArmPanel({ arm, overview, outsideOnly }: { arm: ArmPlan; overview: Teac
                         {busy === s.subjectId && <p className="mt-1 text-xs text-slate-500">Saving…</p>}
                         {left && <p className="mt-1 text-xs text-red-700">{s.staffName} is no longer active here ({statusLabel(s.staffStatus)}). Choose another teacher.</p>}
                         {t?.status === 'ON_LEAVE' && <p className="mt-1 text-xs text-amber-700">{t.name} is on leave.</p>}
-                        {t && t.assignable && t.periods > overview.maxTeacherPeriods && (
-                          <p className="mt-1 text-xs text-amber-700">{t.name} teaches {t.periods} periods a week (more than {overview.maxTeacherPeriods}).</p>
+                        {t && t.assignable && t.periods > t.limit && (
+                          <p className="mt-1 text-xs text-amber-700">{t.name} teaches {t.periods} periods a week, over their limit of {t.limit}. Take a class off them.</p>
                         )}
                       </td>
                     </tr>
@@ -327,7 +347,65 @@ function ArmPanel({ arm, overview, outsideOnly }: { arm: ArmPlan; overview: Teac
   )
 }
 
-function TeacherTable({ overview }: { overview: TeachingOverview }) {
+/** Would this subject take the teacher past their limit? (The subject they already teach here doesn't count twice.) */
+function full(t: TeacherLoad, s: Slot) {
+  if (s.staffId === t.staffId) return false
+  return t.periods + s.periodsPerWeek > t.limit
+}
+
+function LimitDialog({ overview, who, onClose }: { overview: TeachingOverview; who: TeacherLoad | 'school'; onClose: () => void }) {
+  const school = who === 'school'
+  const setSchool = useSetSchoolLimit()
+  const setTeacher = useSetTeacherLimit()
+  const [own, setOwn] = useState(school ? true : who.ownLimit != null)
+  const [value, setValue] = useState(String(school ? overview.maxTeacherPeriods : (who.ownLimit ?? who.limit)))
+  const n = Number(value)
+  const min = school ? 5 : Math.max(1, who.periods)
+  const bad = own && (!Number.isInteger(n) || n < min || n > 60)
+  const busy = setSchool.isPending || setTeacher.isPending
+  const done = () => { toast.success('Limit saved'); onClose() }
+  const save = () => {
+    if (school) setSchool.mutate({ termId: overview.term.id, maxPeriods: n }, { onSuccess: done })
+    else setTeacher.mutate({ termId: overview.term.id, staffId: who.staffId, maxPeriods: own ? n : null }, { onSuccess: done })
+  }
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="limit-title">
+      <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6 flex flex-col gap-4">
+        <div>
+          <h2 id="limit-title" className="text-lg font-bold text-slate-900">{school ? "The school's teaching limit" : `${who.name}'s teaching limit`}</h2>
+          <p className="text-sm text-slate-600 mt-1">
+            {school
+              ? 'The most periods a week any teacher may be given, unless they have their own limit. Teachers already above a lower limit keep their classes but get no more.'
+              : `${who.name} teaches ${who.periods} periods a week in ${overview.term.name}. The school's limit is ${overview.maxTeacherPeriods}.`}
+          </p>
+        </div>
+        {!school && (
+          <div className="flex flex-col gap-2 text-sm">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="radio" name="limit-kind" checked={!own} onChange={() => setOwn(false)} /> The school's limit ({overview.maxTeacherPeriods})
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="radio" name="limit-kind" checked={own} onChange={() => setOwn(true)} /> Their own limit
+            </label>
+          </div>
+        )}
+        {own && (
+          <div>
+            <label htmlFor="limit-n" className="block text-sm font-semibold text-slate-700 mb-1">Periods a week</label>
+            <input id="limit-n" type="number" min={min} max={60} className={inputCls} value={value} onChange={(e) => setValue(e.target.value)} />
+            {bad && <p className="mt-1 text-xs text-red-700">Between {min} and 60{!school && who.periods > 1 ? ` (they already teach ${who.periods})` : ''}.</p>}
+          </div>
+        )}
+        <div className="flex justify-end gap-2">
+          <button type="button" className={btn.secondary} onClick={onClose} disabled={busy}>Cancel</button>
+          <button type="button" className={btn.primary} onClick={save} disabled={busy || bad}>{busy ? 'Saving…' : 'Save'}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function TeacherTable({ overview, onLimit }: { overview: TeachingOverview; onLimit: (t: TeacherLoad) => void }) {
   const [search, setSearch] = useState('')
   const [teachingOnly, setTeachingOnly] = useState(false)
   const rows = useMemo(() => {
@@ -362,7 +440,7 @@ function TeacherTable({ overview }: { overview: TeachingOverview }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {pager.pageRows.map((t) => <TeacherRow key={t.staffId} t={t} max={overview.maxTeacherPeriods} />)}
+            {pager.pageRows.map((t) => <TeacherRow key={t.staffId} t={t} onLimit={() => onLimit(t)} />)}
           </tbody>
         </table>
         {rows.length === 0 && <p className="px-5 py-8 text-center text-sm text-slate-500">No staff match.</p>}
@@ -372,8 +450,9 @@ function TeacherTable({ overview }: { overview: TeachingOverview }) {
   )
 }
 
-function TeacherRow({ t, max }: { t: TeacherLoad; max: number }) {
-  const over = t.periods > max
+function TeacherRow({ t, onLimit }: { t: TeacherLoad; onLimit: () => void }) {
+  const over = t.periods > t.limit
+  const pct = Math.min(100, Math.round((t.periods * 100) / Math.max(1, t.limit)))
   return (
     <tr className="align-top">
       <td className="px-5 py-3">
@@ -402,9 +481,15 @@ function TeacherRow({ t, max }: { t: TeacherLoad; max: number }) {
       <td className="px-5 py-3 text-right whitespace-nowrap">
         <span className={`font-semibold ${over ? 'text-amber-800' : 'text-slate-900'}`}>
           {over && <Icon name="warning" className="text-[14px] align-[-2px] mr-1" />}
-          {t.periods}
+          {t.periods} <span className="font-normal text-slate-500">/ {t.limit}</span>
         </span>
-        {over && <p className="text-xs text-amber-700">more than {max}</p>}
+        <div className="mt-1 ml-auto w-28 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+          <div className={`h-full ${over ? 'bg-amber-500' : pct >= 90 ? 'bg-blue-700' : 'bg-teal-500'}`} style={{ width: `${pct}%` }} />
+        </div>
+        {over && <p className="text-xs text-amber-700">over their limit</p>}
+        <button type="button" onClick={onLimit} className="mt-1 text-xs font-semibold text-blue-700 hover:underline">
+          {t.ownLimit != null ? 'Own limit · change' : 'Set their limit'}
+        </button>
       </td>
     </tr>
   )

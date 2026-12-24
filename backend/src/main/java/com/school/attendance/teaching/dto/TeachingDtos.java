@@ -27,8 +27,10 @@ public final class TeachingDtos {
 
     /** status: the staff record's employment status (ACTIVE, ON_LEAVE, or another when they have left). */
     /** subjectIds: the teacher's "subjects I can teach" (approved). */
+    /** limit: their most periods a week (their own, else the school's); ownLimit: set for them alone. */
     public record TeacherLoad(UUID staffId, String name, String staffNumber, String role, String section, String status,
-                              boolean assignable, int periods, List<TeacherLine> lines, List<UUID> subjectIds) {}
+                              boolean assignable, int periods, List<TeacherLine> lines, List<UUID> subjectIds,
+                              int limit, Integer ownLimit) {}
 
     /** outside: assignments to a teacher without the subject on their list. */
     public record Totals(int slots, int assigned, int open, int teachers, int overloaded, int needsAttention, int outside) {}
@@ -50,6 +52,9 @@ public final class TeachingDtos {
     public record AssignRequest(UUID staffId, String reason, String note) {}
 
     public record CopyResult(int copied, int skipped, Overview overview) {}
+
+    /** maxPeriods: most periods a week; for a teacher, null = back to the school's limit. */
+    public record LimitRequest(Integer maxPeriods) {}
 
     public record MyLine(UUID armId, String armName, String levelLabel, UUID subjectId, String subjectName, String code,
                          String icon, boolean compulsory, int periodsPerWeek, int learners) {}

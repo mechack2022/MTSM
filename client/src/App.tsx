@@ -49,6 +49,8 @@ import SchoolAdminStaffDirectoryPage from '@/pages/school-admin-staff-directory'
 import AddStaffPage from '@/pages/add-staff'
 import EditStaffPage from '@/pages/edit-staff'
 import TeachingAssignmentsPage from '@/pages/teaching-assignments'
+import TimetablePage from '@/pages/timetable'
+import TeacherTimetablePage from '@/pages/teacher-timetable'
 import TenantConfigAssessmentPage from '@/pages/tenant-config-assessment'
 import SchoolAssessmentPage from '@/pages/school-assessment'
 import ScoreSheetPage from '@/pages/score-sheet'
@@ -637,6 +639,22 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <TeachingAssignmentsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/timetable"
+        element={
+          <ProtectedRoute>
+            <TimetablePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/teacher/timetable"
+        element={
+          <ProtectedRoute>
+            <TeacherTimetablePage />
           </ProtectedRoute>
         }
       />

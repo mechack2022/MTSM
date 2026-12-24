@@ -27,14 +27,20 @@ public final class ClassSubjectDtos {
      */
     public record SubjectLine(UUID subjectId, String code, String name, String icon, String type, String typeLabel,
                               String track, String trackLabel, int periodsPerWeek, boolean offered,
-                              boolean retired, Map<String, String> cells) {}
+                              boolean retired, Map<String, String> cells, Integer levelPeriods,
+                              int schoolPeriods) {}
 
     public record Option(String code, String label) {}
 
     public record Level(SessionRef session, String className, String label, String section, String sectionLabel,
                         List<Option> streams, List<Arm> arms, List<SubjectLine> subjects, int maxPeriods) {}
 
-    public record Entry(UUID subjectId, String stream, boolean compulsory) {}
+    /** periodsPerWeek: this level's own periods for the subject (1–20); null = the school's subject periods. */
+    public record Entry(UUID subjectId, String stream, boolean compulsory, Integer periodsPerWeek) {
+        public Entry(UUID subjectId, String stream, boolean compulsory) {
+            this(subjectId, stream, compulsory, null);
+        }
+    }
 
     public record SaveRequest(List<Entry> entries) {}
 

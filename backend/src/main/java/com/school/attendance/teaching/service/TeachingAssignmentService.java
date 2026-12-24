@@ -43,7 +43,7 @@ import java.util.stream.Stream;
 @RequiredArgsConstructor
 public class TeachingAssignmentService {
 
-    /** About a full timetable for one teacher; more is flagged, not refused. */
+    /** A teacher's most periods a week when the school hasn't set its own limit. More is refused. */
     public static final int MAX_TEACHER_PERIODS = 30;
 
     static final Set<String> ASSIGNABLE = Set.of("ACTIVE", "ON_LEAVE");
@@ -56,6 +56,8 @@ public class TeachingAssignmentService {
     private final StudentMarkRepository marks;
     private final TenantContext tenantContext;
     private final TeacherSubjectService teacherSubjects;
+    private final com.school.attendance.school.repository.SchoolRepository schools;
+    private final org.springframework.beans.factory.ObjectProvider<TeachingChangeListener> listeners;
 
     /** Why a subject went to a teacher without it on their list. */
     public static final Map<String, String> OUTSIDE_REASONS = Map.of(
@@ -88,7 +90,7 @@ public class TeachingAssignmentService {
     public MyTeaching mine(UUID userId) {
         UUID school = schoolId();
         Optional<Staff> self = staffRepository.findByUserIdAndDeletedAtIsNull(userId).filter(p -> school.equals(p.getSchoolId()));
-        if (self.isEmpty()) return new MyTeaching(false, null, List.of(), 0, MAX_TEACHER_PERIODS);
+        if (self.isEmpty()) return new MyTeaching(false, null, List.of(), 0, schoolLimit(school));
         Plan plan = plan(null);
         UUID me = self.get().getId();
         List<MyLine> lines = new ArrayList<>();
@@ -99,7 +101,7 @@ public class TeachingAssignmentService {
                         s.compulsory(), s.periodsPerWeek(), marks.activeStudentsOfArm(a.armId()).size()));
             }
         }
-        return new MyTeaching(true, plan.term, lines, lines.stream().mapToInt(MyLine::periodsPerWeek).sum(), MAX_TEACHER_PERIODS);
+        return new MyTeaching(true, plan.term, lines, lines.stream().mapToInt(MyLine::periodsPerWeek).sum(), plan.limitOf(self.get()));
     }
 
     /** One subject of one arm in a term, with its teacher: for score entry. */
@@ -201,6 +203,14 @@ public class TeachingAssignmentService {
                 }
                 if ("OTHER".equals(why) && whyNote == null) throw new BusinessException("Add a short note saying why.");
             }
+            // The teacher's most periods a week: never more
+            int load = plan.periodsOf(staffId, armId, subjectId);
+            int limit = plan.limitOf(teacher);
+            if (load + slot.periodsPerWeek() > limit) {
+                throw new BusinessException(name(teacher) + " already teaches " + load + " of their " + limit + " periods a week; "
+                        + arm.name() + " " + slot.name() + " adds " + slot.periodsPerWeek() + " (" + (load + slot.periodsPerWeek()) + "). "
+                        + "Give it to another teacher, take something off them, or raise their limit.");
+            }
             TeachingAssignment t = existing.orElseGet(() -> TeachingAssignment.builder()
                     .tenantId(plan.tenant).schoolId(plan.school).sessionId(plan.lists.session().getId())
                     .termId(plan.term.id()).classArmId(armId).subjectId(subjectId).createdBy(user()).build());
@@ -211,6 +221,8 @@ public class TeachingAssignmentService {
             assignments.save(t);
         }
         assignments.flush();
+        UUID newTeacher = staffId;
+        listeners.orderedStream().forEach(l -> l.teacherChanged(plan.school, plan.term.id(), armId, subjectId, newTeacher));
         return plan(plan.term.id()).overview();
     }
 
@@ -230,14 +242,20 @@ public class TeachingAssignmentService {
         int copied = 0;
         int skipped = 0;
         List<TeachingAssignment> add = new ArrayList<>();
+        Map<UUID, Integer> load = new HashMap<>();
+        for (Staff p : plan.staff.values()) load.put(p.getId(), plan.periodsOf(p.getId(), null, null));
         for (TeachingAssignment old : before) {
             Staff teacher = plan.staff.get(old.getStaffId());
             boolean listed = plan.approved.getOrDefault(old.getStaffId(), Set.of()).contains(old.getSubjectId());
-            if (open.remove(old.getClassArmId() + "|" + old.getSubjectId()) == null || teacher == null || !assignable(teacher)
-                    || (!listed && TeacherSubjectService.STRICT.equals(plan.policy))) {
+            Slot target = open.get(old.getClassArmId() + "|" + old.getSubjectId());
+            if (target == null || teacher == null || !assignable(teacher)
+                    || (!listed && TeacherSubjectService.STRICT.equals(plan.policy))
+                    || load.getOrDefault(teacher.getId(), 0) + target.periodsPerWeek() > plan.limitOf(teacher)) {
                 skipped++;
                 continue;
             }
+            open.remove(old.getClassArmId() + "|" + old.getSubjectId());
+            load.merge(teacher.getId(), target.periodsPerWeek(), Integer::sum);
             add.add(TeachingAssignment.builder().tenantId(plan.tenant).schoolId(plan.school)
                     .sessionId(plan.lists.session().getId()).termId(plan.term.id()).classArmId(old.getClassArmId())
                     .subjectId(old.getSubjectId()).staffId(old.getStaffId())
@@ -248,6 +266,9 @@ public class TeachingAssignmentService {
         }
         assignments.saveAll(add);
         assignments.flush();
+        for (TeachingAssignment t : add) {
+            listeners.orderedStream().forEach(l -> l.teacherChanged(plan.school, plan.term.id(), t.getClassArmId(), t.getSubjectId(), t.getStaffId()));
+        }
         log.info("Copied {} assignments from {} to {} ({} skipped)", copied, plan.previous.name(), plan.term.name(), skipped);
         return new CopyResult(copied, skipped, plan(plan.term.id()).overview());
     }
@@ -287,7 +308,7 @@ public class TeachingAssignmentService {
         TermRef previous = previousTerm(tenant, school, session, sessionTerms, term, today);
         long previousCount = previous == null ? 0 : assignments.countBySchoolIdAndTermId(school, previous.id());
         return new Plan(tenant, school, lists, refs, term, arms, staff, previous, previousCount, approved,
-                teacherSubjects.policy(school), teacherSubjects.pendingCount(school));
+                teacherSubjects.policy(school), teacherSubjects.pendingCount(school), schoolLimit(school));
     }
 
     private ArmPlan armPlan(ClassArm arm, SessionLists lists, Map<String, TeachingAssignment> taken, Map<UUID, Staff> staff,
@@ -299,7 +320,7 @@ public class TeachingAssignmentService {
             TeachingAssignment ta = taken.get(arm.getId() + "|" + s.id());
             Staff p = ta == null ? null : staff.get(ta.getStaffId());
             boolean outside = p != null && !approved.getOrDefault(p.getId(), Set.of()).contains(s.id());
-            slots.add(new Slot(s.id(), s.code(), s.name(), s.icon(), r.getCompulsory(), s.periodsPerWeek(),
+            slots.add(new Slot(s.id(), s.code(), s.name(), s.icon(), r.getCompulsory(), lists.periods(r),
                     p == null ? null : p.getId(), p == null ? null : name(p), p == null ? null : status(p),
                     outside, outside ? OUTSIDE_REASONS.getOrDefault(ta.getOutsideReason() == null ? "SHORTAGE" : ta.getOutsideReason(), "Other") : null,
                     outside ? ta.getOutsideNote() : null));
@@ -387,10 +408,12 @@ public class TeachingAssignmentService {
         final Map<UUID, Set<UUID>> approved;
         final String policy;
         final long pendingProposals;
+        final int schoolLimit;
 
         Plan(UUID tenant, UUID school, SessionLists lists, List<TermRef> terms, TermRef term, List<ArmPlan> arms,
              Map<UUID, Staff> staff, TermRef previous, long previousCount, Map<UUID, Set<UUID>> approved, String policy,
-             long pendingProposals) {
+             long pendingProposals, int schoolLimit) {
+            this.schoolLimit = schoolLimit;
             this.approved = approved;
             this.policy = policy;
             this.pendingProposals = pendingProposals;
@@ -403,6 +426,23 @@ public class TeachingAssignmentService {
             this.staff = staff;
             this.previous = previous;
             this.previousCount = previousCount;
+        }
+
+        int limitOf(Staff p) {
+            return p.getMaxPeriodsPerWeek() != null ? p.getMaxPeriodsPerWeek() : schoolLimit;
+        }
+
+        /** A teacher's periods a week this term, leaving out one arm's subject (the one being changed). */
+        int periodsOf(UUID staffId, UUID exceptArm, UUID exceptSubject) {
+            int n = 0;
+            for (ArmPlan a : arms) {
+                for (Slot s : a.slots()) {
+                    if (!staffId.equals(s.staffId())) continue;
+                    if (a.armId().equals(exceptArm) && s.subjectId().equals(exceptSubject)) continue;
+                    n += s.periodsPerWeek();
+                }
+            }
+            return n;
         }
 
         String readOnlyReason() {
@@ -439,16 +479,57 @@ public class TeachingAssignmentService {
                         p.getPrimaryRole() == null ? null : p.getPrimaryRole().getDisplayName(),
                         p.getSchoolSection() == null ? null : p.getSchoolSection().name(), status(p), assignable(p),
                         lines.stream().mapToInt(TeacherLine::periodsPerWeek).sum(), lines,
-                        List.copyOf(approved.getOrDefault(p.getId(), Set.of()))));
+                        List.copyOf(approved.getOrDefault(p.getId(), Set.of())), limitOf(p), p.getMaxPeriodsPerWeek()));
             }
             teachers.sort(Comparator.comparing(TeacherLoad::name, String.CASE_INSENSITIVE_ORDER));
             int teaching = (int) teachers.stream().filter(t -> t.periods() > 0).count();
-            int over = (int) teachers.stream().filter(t -> t.periods() > MAX_TEACHER_PERIODS).count();
+            int over = (int) teachers.stream().filter(t -> t.periods() > t.limit()).count();
             attention += (int) arms.stream().filter(ArmPlan::needsStream).count();
             return new Overview(lists.session().getName(), terms, term, readOnlyReason() == null, readOnlyReason(), arms,
                     teachers, new Totals(slots, assigned, slots - assigned, teaching, over, attention, outside),
-                    MAX_TEACHER_PERIODS, previous, previousCount, policy, tenantContext.isSchoolAdmin(), pendingProposals);
+                    schoolLimit, previous, previousCount, policy, tenantContext.isSchoolAdmin(), pendingProposals);
         }
+    }
+
+    // ------------------------------------------------------------------ limits
+
+    /** The school's most periods a week for a teacher. */
+    public int schoolLimit(UUID school) {
+        return schools.findById(school).map(x -> x.getMaxTeacherPeriods()).filter(Objects::nonNull).orElse(MAX_TEACHER_PERIODS);
+    }
+
+    /**
+     * School Admin: the school's most periods a week for a teacher (5–60). Teachers already above a
+     * lower limit keep their classes but are flagged, and can't be given more.
+     */
+    @Transactional
+    public Overview setSchoolLimit(Integer max, UUID termId) {
+        if (!tenantContext.isSchoolAdmin()) throw new BusinessException("Only the School Admin sets the school's teaching limit.");
+        if (max == null || max < 5 || max > 60) throw new BusinessException("The limit must be between 5 and 60 periods a week.");
+        var school = schools.findById(schoolId()).orElseThrow(() -> new ResourceNotFoundException("School not found"));
+        school.setMaxTeacherPeriods(max);
+        schools.save(school);
+        log.info("School {} teacher limit {} periods", school.getId(), max);
+        return plan(termId).overview();
+    }
+
+    /** A teacher's own most periods a week (null: the school's). Not below what they already teach this term. */
+    @Transactional
+    public Overview setTeacherLimit(UUID staffId, Integer max, UUID termId) {
+        Plan plan = plan(termId);
+        Staff p = plan.staff.get(staffId);
+        if (p == null) throw new ResourceNotFoundException("Staff member not found");
+        if (max != null && (max < 1 || max > 60)) throw new BusinessException("The limit must be between 1 and 60 periods a week.");
+        int now = plan.periodsOf(staffId, null, null);
+        int effective = max != null ? max : plan.schoolLimit;
+        if (effective < now) {
+            throw new BusinessException(name(p) + " already teaches " + now + " periods a week in " + plan.term.name()
+                    + ". Take some classes off them first, or set at least " + now + ".");
+        }
+        p.setMaxPeriodsPerWeek(max);
+        staffRepository.save(p);
+        log.info("Staff {} teaching limit {}", p.getStaffNumber(), max == null ? "school's" : max);
+        return plan(plan.term.id()).overview();
     }
 
     // ------------------------------------------------------------------ helpers

@@ -67,6 +67,10 @@ export interface TeacherLoad {
   lines: TeacherLine[]
   /** Their "subjects I can teach" */
   subjectIds: string[]
+  /** Their most periods a week: their own, else the school's. More is refused. */
+  limit: number
+  /** Set for them alone (null: the school's limit) */
+  ownLimit: number | null
 }
 
 export interface Totals {

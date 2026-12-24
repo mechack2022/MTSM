@@ -130,6 +130,7 @@ export const SIDEBAR_MENU: MenuItem[] = [
   { id: 'leader-overview', label: 'School Overview', icon: 'dashboard', path: '/school-overview', accessScopes: ['LEADERSHIP'] },
   { id: TEACHER_CLASS_MENU, label: 'My Class', icon: 'classes', collapsible: true, accessScopes: ['TEACHING', 'LEADERSHIP'], children: [] },
   { id: 'teacher-teaching', label: 'My Teaching', icon: 'book', path: '/teacher/teaching', accessScopes: ['TEACHING', 'LEADERSHIP'] },
+  { id: 'teacher-timetable', label: 'My Timetable', icon: 'calendar', path: '/teacher/timetable', accessScopes: ['TEACHING', 'LEADERSHIP'] },
   { id: 'teacher-lesson-notes', label: 'My Lesson Notes', icon: 'document', path: '/lesson-notes', accessScopes: ['TEACHING'] },
   { id: 'teacher-scheme', label: 'Scheme of Work', icon: 'clipboard', path: '/scheme-of-work', accessScopes: ['TEACHING'] },
   { id: 'teacher-attendance', label: 'My Attendance', icon: 'attendance', path: '/staff-attendance', accessScopes: ['TEACHING', 'REGISTRY', 'OWN'] },
@@ -203,6 +204,12 @@ export const SIDEBAR_MENU: MenuItem[] = [
         label: 'Teaching Assignments',
         icon: 'userGroup',
         path: '/teaching-assignments',
+      },
+      {
+        id: 'timetable',
+        label: 'Timetable',
+        icon: 'calendar',
+        path: '/timetable',
       },
       {
         id: 'staff-attendance',

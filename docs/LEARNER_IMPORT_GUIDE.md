@@ -27,6 +27,7 @@ No current session = the import is refused with who must start one.
 | Class | Yes | The arm's name as on Configure Streams, e.g. *JSS 1 Gold* (spaces and case don't matter). Must be active and have room, counting earlier rows of the file |
 | Admission number | Yes for an existing learner | The number the school already gave them; unique in the school and the file |
 | Joining route | | Empty = **Existing learner** (MIGRATED). Or Transfer, Government placement, Returning, Special placement (needs a *Joining note*). Other routes may leave the number empty: one is generated. Applicants come from Admissions, never an import |
+| Start date | | **Existing learners only**: the day they started in the class, earlier this term (from the term's first day to today). Their registers and figures start then, so earlier days can be filled in. Empty = the import day. Any other route with a start date is refused |
 | Admission type, Nationality, Residential address | Yes | Code list values by label or code (*Fresh Intake*, *Nigerian*) |
 | State of origin, LGA | Nigerian learners | By name, e.g. *Lagos*, *Ikeja* |
 | Residency, Transport | Not Early Years | *Day* learners need a transport mode |

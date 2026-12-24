@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useSessionOptions } from '@/hooks/use-academic-calendar'
 import { SessionStartBanner } from '@/components/academic-calendar/SessionStartBanner'
 import { JOINING_ROUTES, type JoiningRoute } from '@/lib/students/joining'
 import { usePossibleMatches } from '@/hooks/use-students'
@@ -95,6 +96,9 @@ export default function EnrollStudentPage() {
   const [joiningRoute, setJoiningRoute] = useState<JoiningRoute | ''>('')
   const [joiningNote, setJoiningNote] = useState('')
   const [existingAdmissionNumber, setExistingAdmissionNumber] = useState('')
+  // Existing learner only: started in the class earlier this term (empty = today)
+  const [classStartDate, setClassStartDate] = useState('')
+  const { sessions: sessionOptions } = useSessionOptions()
   const [confirmDifferent, setConfirmDifferent] = useState(false)
   const [stateOfOrigin, setStateOfOrigin] = useState('')
   const [lga, setLga] = useState('')
@@ -191,6 +195,13 @@ export default function EnrollStudentPage() {
   const keepsNumber = !application && (joiningRoute === 'MIGRATED' || joiningRoute === 'RETURNING')
   const typedNumber = keepsNumber ? existingAdmissionNumber.trim() : ''
   if (keepsNumber && joiningRoute === 'MIGRATED' && !typedNumber) errors.existingAdmissionNumber = "Enter the learner's current admission number"
+  // The term they join bounds an existing learner's start date: its first day to today
+  const joinTerm = sessionOptions.find((x) => x.id === placement.academicSessionId)?.terms?.find((t) => t.id === placement.academicTermId)
+  const todayIso = new Date().toLocaleDateString('en-CA')
+  const sinceMax = joinTerm && joinTerm.endDate < todayIso ? joinTerm.endDate : todayIso
+  const sendsSince = !application && joiningRoute === 'MIGRATED' && !!classStartDate && classStartDate < todayIso
+  if (sendsSince && joinTerm && classStartDate < joinTerm.startDate) errors.classStartDate = `Not before the term began (${joinTerm.startDate})`
+  if (sendsSince && classStartDate > sinceMax) errors.classStartDate = `Not after ${sinceMax}`
   // The same child already in the school?
   const { matches, checking: checkingMatches } = usePossibleMatches({ firstName, lastName, dateOfBirth, admissionNumber: typedNumber })
   const numberTakenBy = matches.find((m) => m.reason === 'Same admission number')
@@ -318,6 +329,7 @@ export default function EnrollStudentPage() {
         joiningRoute: application ? undefined : joiningRoute || undefined,
         joiningNote: application ? undefined : joiningNote.trim() || undefined,
         existingAdmissionNumber: typedNumber || undefined,
+        classStartDate: sendsSince ? classStartDate : undefined,
         confirmNotDuplicate: confirmDifferent,
         // An existing parent account supplies the name and phone (the server fills them)
         guardian: {
@@ -648,6 +660,26 @@ export default function EnrollStudentPage() {
                       {joiningRoute === 'MIGRATED'
                         ? 'Kept as it is on their file and report cards. No new number is made.'
                         : 'Leave blank to give them a new number. A learner archived in the system is brought back with Restore instead (see below).'}
+                    </p>
+                  </div>
+                )}
+                {!application && joiningRoute === 'MIGRATED' && (
+                  <div data-field="classStartDate" className="mt-4 max-w-md">
+                    <label className="block text-sm font-semibold text-gray-900 mb-2">
+                      In this class since <span className="font-normal text-gray-500">(optional)</span>
+                    </label>
+                    <input
+                      type="date"
+                      value={classStartDate}
+                      min={joinTerm?.startDate}
+                      max={sinceMax}
+                      onChange={(e) => setClassStartDate(e.target.value)}
+                      className={'w-full px-4 py-3 rounded-xl bg-gray-50 text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-600' + bad('classStartDate')}
+                    />
+                    <FieldError k="classStartDate" />
+                    <p className="text-xs text-gray-500 mt-1">
+                      If they were already in this class earlier this term{joinTerm ? ` (from ${joinTerm.startDate})` : ''}, their registers start
+                      then, so the school can fill in those days. Empty: from today. Earlier terms stay in the school's old records.
                     </p>
                   </div>
                 )}

@@ -14,7 +14,7 @@ import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
 import { CodeSetLabel } from '@/components/code-sets/CodeSetField'
 import { ArchiveModal, ChangeClassModal, DeleteStudentModal, RestoreModal } from '@/components/students/StudentModals'
 import { AddGuardianModal, EditGuardianModal, RemoveGuardianModal, ReplaceGuardianModal } from '@/components/students/GuardianModals'
-import { useDismissLeavingNotice, useLeavingNotices, useMakePrimaryGuardian, useSendGuardianLogins, useStudent, useStudentGuardians, useStudentHistory } from '@/hooks/use-students'
+import { useDismissLeavingNotice, useLeavingNotices, useMakePrimaryGuardian, useSendGuardianLogins, useChangeClassStart, useStudent, useStudentGuardians, useStudentHistory } from '@/hooks/use-students'
 import { useReferenceData } from '@/hooks/use-locations'
 import { useSessionOptions } from '@/hooks/use-academic-calendar'
 import { useAuth } from '@/store'
@@ -84,6 +84,82 @@ function Card({ title, action, children }: { title: string; action?: ReactNode; 
       </div>
       {children}
     </section>
+  )
+}
+
+/**
+ * An existing learner's first day in class: registers and figures count from it. The school may
+ * move it within the term they joined, up to the day they were enrolled.
+ */
+function InClassSince({ student: s, canEdit }: { student: Student; canEdit: boolean }) {
+  const [open, setOpen] = useState(false)
+  const [date, setDate] = useState(s.inClassSince ?? '')
+  const [reason, setReason] = useState('')
+  const change = useChangeClassStart(s.id)
+  const editable = canEdit && !!s.inClassSinceEarliest && !!s.inClassSinceLatest
+  if (!open) {
+    return (
+      <span className="flex items-center gap-2 flex-wrap">
+        {fmtDate(s.inClassSince)}
+        {editable && (
+          <button
+            onClick={() => {
+              setDate(s.inClassSince ?? '')
+              setOpen(true)
+            }}
+            className="text-xs font-semibold text-blue-600 hover:underline"
+          >
+            Change
+          </button>
+        )}
+      </span>
+    )
+  }
+  const bad = !date || date < (s.inClassSinceEarliest ?? '') || date > (s.inClassSinceLatest ?? '')
+  return (
+    <span className="flex flex-col gap-2 mt-1">
+      <input
+        type="date"
+        value={date}
+        min={s.inClassSinceEarliest ?? undefined}
+        max={s.inClassSinceLatest ?? undefined}
+        onChange={(e) => setDate(e.target.value)}
+        className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm"
+      />
+      <input
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        maxLength={300}
+        placeholder="Why (optional), e.g. in the class since resumption"
+        className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm font-normal"
+      />
+      <span className="text-[11px] text-gray-500 font-normal">
+        Between {fmtDate(s.inClassSinceEarliest)} (the term began) and {fmtDate(s.inClassSinceLatest)}. Their registers from that day can then be filled in.
+      </span>
+      <span className="flex gap-2">
+        <button
+          disabled={bad || change.isPending}
+          onClick={() =>
+            change.mutate(
+              { date, reason: reason.trim() || undefined },
+              {
+                onSuccess: () => {
+                  toast.success('Start date saved')
+                  setOpen(false)
+                },
+                onError: (err: any) => toast.error(err?.message || 'Could not change the start date'),
+              }
+            )
+          }
+          className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold disabled:opacity-50"
+        >
+          {change.isPending ? 'Saving…' : 'Save'}
+        </button>
+        <button onClick={() => setOpen(false)} className="px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold">
+          Cancel
+        </button>
+      </span>
+    </span>
   )
 }
 
@@ -392,6 +468,11 @@ export default function StudentProfilePage() {
                     <Field label="Enrolled on" locked={lockedAtAdmission}>
                       {fmtDate(s.createdAt)}
                     </Field>
+                    {s.inClassSince && (
+                      <Field label="In class since (attendance counts from)">
+                        <InClassSince student={s} canEdit={perms.canManage} />
+                      </Field>
+                    )}
                     <Field label="Residency">
                       <CodeSetLabel codeSet="RESIDENCY_STATUS" value={s.residencyStatus} />
                     </Field>

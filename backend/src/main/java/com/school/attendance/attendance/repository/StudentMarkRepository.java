@@ -14,23 +14,39 @@ public interface StudentMarkRepository extends JpaRepository<StudentMark, UUID> 
 
     List<StudentMark> findByRegisterId(UUID registerId);
 
-    List<StudentMark> findByStudentIdAndDateBetweenOrderByDateDesc(UUID studentId, LocalDate from, LocalDate to);
+    @Query("SELECT m FROM StudentMark m WHERE m.studentId = :studentId AND m.date BETWEEN :from AND :to"
+            + " AND (NOT EXISTS (SELECT 1 FROM LearnerPlacement p0 WHERE p0.studentId = m.studentId) OR EXISTS (SELECT 1 FROM LearnerPlacement p1 WHERE p1.studentId = m.studentId AND p1.startDate <= m.date)) ORDER BY m.date DESC")
+    List<StudentMark> findByStudentIdAndDateBetweenOrderByDateDesc(@Param("studentId") UUID studentId, @Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    /**
+     * A register's marks, without any dated before the learner joined. All the counting queries
+     * here do the same: a mark counts only from the learner's first day in a class (their earliest
+     * placement), so marks dated before they were enrolled are never shown or counted. Learners
+     * with no placement at all (from before placements) count every mark.
+     */
+    @Query("SELECT m FROM StudentMark m WHERE m.registerId = :registerId"
+            + " AND (NOT EXISTS (SELECT 1 FROM LearnerPlacement p0 WHERE p0.studentId = m.studentId) OR EXISTS (SELECT 1 FROM LearnerPlacement p1 WHERE p1.studentId = m.studentId AND p1.startDate <= m.date))")
+    List<StudentMark> findCountedByRegisterId(@Param("registerId") UUID registerId);
 
     /** Rows of [date, status, count] for the school's figures by day. */
-    @Query("SELECT m.date, m.status, COUNT(m) FROM StudentMark m WHERE m.schoolId = :schoolId AND m.classArmId IN :armIds AND m.date BETWEEN :from AND :to GROUP BY m.date, m.status")
+    @Query("SELECT m.date, m.status, COUNT(m) FROM StudentMark m WHERE m.schoolId = :schoolId AND m.classArmId IN :armIds AND m.date BETWEEN :from AND :to"
+            + " AND (NOT EXISTS (SELECT 1 FROM LearnerPlacement p0 WHERE p0.studentId = m.studentId) OR EXISTS (SELECT 1 FROM LearnerPlacement p1 WHERE p1.studentId = m.studentId AND p1.startDate <= m.date)) GROUP BY m.date, m.status")
     List<Object[]> countByDay(@Param("schoolId") UUID schoolId, @Param("armIds") List<UUID> armIds, @Param("from") LocalDate from, @Param("to") LocalDate to);
 
     /** Rows of [classArmId, status, count]. */
-    @Query("SELECT m.classArmId, m.status, COUNT(m) FROM StudentMark m WHERE m.schoolId = :schoolId AND m.classArmId IN :armIds AND m.date BETWEEN :from AND :to GROUP BY m.classArmId, m.status")
+    @Query("SELECT m.classArmId, m.status, COUNT(m) FROM StudentMark m WHERE m.schoolId = :schoolId AND m.classArmId IN :armIds AND m.date BETWEEN :from AND :to"
+            + " AND (NOT EXISTS (SELECT 1 FROM LearnerPlacement p0 WHERE p0.studentId = m.studentId) OR EXISTS (SELECT 1 FROM LearnerPlacement p1 WHERE p1.studentId = m.studentId AND p1.startDate <= m.date)) GROUP BY m.classArmId, m.status")
     List<Object[]> countByArm(@Param("schoolId") UUID schoolId, @Param("armIds") List<UUID> armIds, @Param("from") LocalDate from, @Param("to") LocalDate to);
 
     /** Rows of [studentId, status, count] for one arm's students (marks in any arm, e.g. after a move). */
-    @Query("SELECT m.studentId, m.status, COUNT(m) FROM StudentMark m WHERE m.schoolId = :schoolId AND m.studentId IN :ids AND m.date BETWEEN :from AND :to GROUP BY m.studentId, m.status")
+    @Query("SELECT m.studentId, m.status, COUNT(m) FROM StudentMark m WHERE m.schoolId = :schoolId AND m.studentId IN :ids AND m.date BETWEEN :from AND :to"
+            + " AND (NOT EXISTS (SELECT 1 FROM LearnerPlacement p0 WHERE p0.studentId = m.studentId) OR EXISTS (SELECT 1 FROM LearnerPlacement p1 WHERE p1.studentId = m.studentId AND p1.startDate <= m.date)) GROUP BY m.studentId, m.status")
     List<Object[]> countByStudent(@Param("schoolId") UUID schoolId, @Param("ids") List<UUID> studentIds,
                                   @Param("from") LocalDate from, @Param("to") LocalDate to);
 
     /** Rows of [studentId, status, count] for marks taken in these arms, for the "most absent" list. */
-    @Query("SELECT m.studentId, m.status, COUNT(m) FROM StudentMark m WHERE m.schoolId = :schoolId AND m.classArmId IN :armIds AND m.date BETWEEN :from AND :to GROUP BY m.studentId, m.status")
+    @Query("SELECT m.studentId, m.status, COUNT(m) FROM StudentMark m WHERE m.schoolId = :schoolId AND m.classArmId IN :armIds AND m.date BETWEEN :from AND :to"
+            + " AND (NOT EXISTS (SELECT 1 FROM LearnerPlacement p0 WHERE p0.studentId = m.studentId) OR EXISTS (SELECT 1 FROM LearnerPlacement p1 WHERE p1.studentId = m.studentId AND p1.startDate <= m.date)) GROUP BY m.studentId, m.status")
     List<Object[]> countByStudentInArms(@Param("schoolId") UUID schoolId, @Param("armIds") List<UUID> armIds, @Param("from") LocalDate from, @Param("to") LocalDate to);
 
     /** Students currently in the arm: the register's rows. */

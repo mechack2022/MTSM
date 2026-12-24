@@ -161,7 +161,7 @@ public class StudentAttendanceService {
         String readOnly = readOnlyReason(v, arm, day, today, settings);
 
         Optional<StudentRegister> reg = registers.findByClassArmIdAndDate(arm.getId(), date);
-        Map<UUID, StudentMark> saved = reg.map(r -> marks.findByRegisterId(r.getId()).stream()
+        Map<UUID, StudentMark> saved = reg.map(r -> marks.findCountedByRegisterId(r.getId()).stream()
                 .collect(Collectors.toMap(StudentMark::getStudentId, Function.identity()))).orElse(Map.of());
 
         // The class as it was on the day, plus anyone marked on that day who has since left the arm
@@ -200,7 +200,7 @@ public class StudentAttendanceService {
 
         Map<UUID, Student> current = roster(v.schoolId(), arm.getId(), date).stream().collect(Collectors.toMap(Student::getId, Function.identity()));
         Optional<StudentRegister> existing = registers.findByClassArmIdAndDate(arm.getId(), date);
-        Map<UUID, StudentMark> saved = existing.map(r -> marks.findByRegisterId(r.getId()).stream()
+        Map<UUID, StudentMark> saved = existing.map(r -> marks.findCountedByRegisterId(r.getId()).stream()
                 .collect(Collectors.toMap(StudentMark::getStudentId, Function.identity()))).orElse(new HashMap<>());
 
         Map<UUID, Entry> entries = new LinkedHashMap<>();

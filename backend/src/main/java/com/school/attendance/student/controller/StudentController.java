@@ -120,6 +120,15 @@ public class StudentController {
         return studentService.changeClassArm(id, school(jwt), request, actor(jwt));
     }
 
+    public record ClassStart(java.time.LocalDate date, String reason) {}
+
+    /** An existing learner's "in class since": registers and figures count from that day (this term only). */
+    @PutMapping("/{id}/class-start")
+    @PreAuthorize(MANAGE)
+    public StudentResponse changeClassStart(@PathVariable UUID id, @RequestBody ClassStart body, @AuthenticationPrincipal Jwt jwt) {
+        return studentService.changeClassStart(id, school(jwt), body == null ? null : body.date(), body == null ? null : body.reason(), actor(jwt));
+    }
+
     @PostMapping("/{id}/archive")
     @PreAuthorize(MANAGE)
     public StudentResponse archive(@PathVariable UUID id, @Valid @RequestBody StudentActionRequests.Archive request,

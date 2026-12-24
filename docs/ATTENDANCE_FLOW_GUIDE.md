@@ -126,6 +126,23 @@ the learners who were in the class then, from their class history (enrolment, cl
 archiving): a learner who joined today is not on last week's register, and a learner who moved
 to another class stays on their old class's registers for the days they were there.
 (Learners enrolled before class history was kept are on every register of their current class.)
+
+**A learner's attendance starts on the day they are enrolled**, never earlier in the term (or on
+the term's first day, if they are enrolled before it starts). This holds for every way of joining:
+admissions, Enrol New Learner and the learner import. So they are not on registers before that day
+and can't be marked there, and every figure counts them only from then: the class and school rates,
+"most absent", the learner's record and its "not recorded" days, missed registers, results and
+report cards, the teacher's class list and the family pages. Marks dated before a learner was
+enrolled (possible before this rule) stay in the database but are not shown or counted.
+
+**Existing learners can start earlier, within the term.** A school joining the system mid-term may
+say an *existing learner* (joining route "Existing learner") was in the class since an earlier day
+of the term they join: the **Start date** column of the learner import, *In this class since* on
+Enrol New Learner, or **Change** beside *In class since* on the learner's profile (only while they
+are still in the class they joined; up to the day they were enrolled). From the term's first day,
+never earlier: past terms stay in the school's old records. Their registers then start that day, so
+the earlier days can be filled in (and show in Missed registers until they are), and every figure
+counts from it. Other routes (transfer, placements, returning) always start on the enrolment day.
 The class card now shows the class's rate and "Taken by …".
 
 **What a class teacher cannot do** (the page says why):

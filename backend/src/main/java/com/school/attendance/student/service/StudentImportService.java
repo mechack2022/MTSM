@@ -216,6 +216,22 @@ public class StudentImportService {
             }
             req.setExistingAdmissionNumber(keepsNumber ? number : null);
 
+            // ---- In class since (existing learners, within this term)
+            String sinceText = cell(r, col, "startdate");
+            if (sinceText != null) {
+                LocalDate since = date(sinceText);
+                if (since == null) problems.add("Start date '" + sinceText + "' isn't a date. Use 2026-09-14 or 14/09/2026.");
+                else if (route != JoiningRoute.MIGRATED) problems.add("Only an existing learner can have a start date: others start on the day they are enrolled. Clear it, or use the Existing learner route.");
+                else if (since.isBefore(LocalDate.now())) {
+                    try {
+                        LearnerPlacements.requireSince(since, term.getStartDate(), term.getEndDate(), LocalDate.now());
+                        req.setClassStartDate(since);
+                    } catch (BusinessException e) {
+                        problems.add(e.getMessage());
+                    }
+                }
+            }
+
             // ---- The same child twice?
             req.setConfirmNotDuplicate(yes(cell(r, col, "differentchild")));
             if (req.getFirstName() != null && req.getLastName() != null && dob != null) {
@@ -461,6 +477,7 @@ public class StudentImportService {
         a.add("admissionnumber", "admissionnumber", "admissionno", "admno", "existingadmissionnumber", "regno");
         a.add("joiningroute", "joiningroute", "route", "howjoining");
         a.add("joiningnote", "joiningnote", "note", "previousschool");
+        a.add("startdate", "startdate", "inclasssince", "classstartdate", "startedon", "attendancefrom");
         a.add("differentchild", "differentchild", "notaduplicate", "confirmnotduplicate");
         a.add("admissiontype", "admissiontype");
         a.add("nationality", "nationality");

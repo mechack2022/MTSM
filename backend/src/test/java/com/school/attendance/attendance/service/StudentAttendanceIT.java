@@ -91,6 +91,7 @@ class StudentAttendanceIT {
     @Autowired UserRepository users;
     @Autowired StudentGuardianRepository guardians;
     @Autowired StudentMarkRepository marks;
+    @Autowired com.school.attendance.attendance.repository.StudentRegisterRepository registers;
     @Autowired AuditLogRepository auditLogs;
     @Autowired com.school.attendance.student.repository.LearnerPlacementRepository placements;
 
@@ -300,6 +301,32 @@ class StudentAttendanceIT {
 
         int notRecorded = attendance.student(admin, ada.getId()).notRecordedDays();
         assertThat(notRecorded).isEqualTo((int) mine.missed().stream().count());
+    }
+
+    @Test
+    void aLearnerCountsOnlyFromTheDayTheyWereEnrolled() {
+        // Ese was enrolled on 'recent'; an old mark dated before that (from the old backdating) is ignored
+        Student ese = students.save(student("Ese", "Ibe", gold, ada.getAcademicSessionId(), ada.getAcademicTermId()));
+        place(ese, gold, recent, null);
+
+        Register before = attendance.register(admin, gold.getId(), old);
+        assertThat(before.rows()).extracting(RegisterRow::firstName).contains("Ada").doesNotContain("Ese");
+        assertThatThrownBy(() -> attendance.save(admin, gold.getId(), old, new SaveRegister(List.of(entry(ada, AttendanceStatus.PRESENT, null),
+                entry(bayo, AttendanceStatus.PRESENT, null), entry(chi, AttendanceStatus.PRESENT, null), entry(ese, AttendanceStatus.ABSENT, null)))))
+                .hasMessageContaining("not in JSS 1 Sunshine");
+
+        attendance.save(admin, gold.getId(), old, all(AttendanceStatus.PRESENT));
+        var reg = registers.findByClassArmIdAndDate(gold.getId(), old).orElseThrow();
+        marks.save(com.school.attendance.attendance.entity.StudentMark.builder().registerId(reg.getId()).tenantId(tenantId).schoolId(schoolId)
+                .classArmId(gold.getId()).studentId(ese.getId()).date(old).status(AttendanceStatus.ABSENT).build());
+
+        assertThat(attendance.register(admin, gold.getId(), old).rows()).extracting(RegisterRow::firstName).doesNotContain("Ese");
+        StudentRecord rec = attendance.student(admin, ese.getId());
+        assertThat(rec.marks()).isEmpty();
+        assertThat(rec.termToDate().marked()).isZero();
+        assertThat(attendance.overview(admin, old).termToDate().absent()).isZero();
+        // From the day they joined they are on the register as usual
+        assertThat(attendance.register(admin, gold.getId(), recent).rows()).extracting(RegisterRow::firstName).contains("Ese");
     }
 
     private void place(Student st, ClassArm arm, LocalDate from, LocalDate to) {

@@ -47,6 +47,8 @@ export interface EnrollStudentRequest {
   joiningNote?: string
   /** Existing or returning learner: the number the school already gave them. */
   existingAdmissionNumber?: string
+  /** Existing learner only: the day they started in the class, earlier this term (yyyy-mm-dd). Empty = today. */
+  classStartDate?: string
   /** The school confirmed this is a different child from a learner with the same name and date of birth. */
   confirmNotDuplicate?: boolean
 
@@ -116,6 +118,11 @@ export interface Student {
   admissionType: string | null
   joiningRoute: string | null
   joiningRouteLabel: string | null
+  /** First day in their class here: registers and figures count from it (single-learner responses) */
+  inClassSince?: string | null
+  /** Set when an existing learner's start may still be moved: the dates allowed */
+  inClassSinceEarliest?: string | null
+  inClassSinceLatest?: string | null
   joiningNote: string | null
   /** Primary guardian */
   guardian: StudentGuardianSummary | null

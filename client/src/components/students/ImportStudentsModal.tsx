@@ -21,6 +21,7 @@ const COLUMNS: { name: string; required?: boolean; note: string }[] = [
   { name: 'Admission number', required: true, note: "The number the school already gave them. Empty only with another joining route (one is generated)" },
   { name: 'Joining route', note: 'Empty = Existing learner. Or Transfer, Government placement, Returning, Special placement' },
   { name: 'Joining note', note: 'Previous school, placement letter; required for a special placement' },
+  { name: 'Start date', note: "Existing learners only: the day they started in the class, earlier this term (from the term's first day). Their registers start then. Empty = the import day" },
   { name: 'Admission type', required: true, note: 'e.g. Fresh Intake, Lateral Transfer' },
   { name: 'Nationality', required: true, note: 'e.g. Nigerian, Ghanaian' },
   { name: 'State of origin', note: 'Required for Nigerian learners, e.g. Lagos' },
@@ -43,7 +44,7 @@ const COLUMNS: { name: string; required?: boolean; note: string }[] = [
 ]
 
 const HEADER = [
-  'First name', 'Surname', 'Gender', 'Date of birth', 'Class', 'Admission number', 'Joining route', 'Joining note',
+  'First name', 'Surname', 'Gender', 'Date of birth', 'Class', 'Admission number', 'Joining route', 'Joining note', 'Start date',
   'Admission type', 'Nationality', 'State of origin', 'LGA', 'Residential address', 'Residency', 'Transport', 'Department',
   'Attendance schedule', 'Guardian first name', 'Guardian surname', 'Guardian email', 'Guardian phone', 'Guardian relationship',
   'Guardian 2 first name', 'Guardian 2 surname', 'Guardian 2 email', 'Guardian 2 phone', 'Guardian 2 relationship',
@@ -79,7 +80,7 @@ function sampleCsv(arms: { fullName: string; schoolSection: SchoolSection }[]): 
     const row = (childFirst: string, childGender: string, n: number, sibling: boolean) =>
       [
         childFirst, surname, childGender, `${year - age - (sibling ? 1 : 0)}-0${(n % 9) + 1}-1${n % 9}`, arm.fullName,
-        `SAMPLE-${tag}/${String(n).padStart(3, '0')}`, '', '', 'Fresh Intake', 'Nigerian', 'Lagos', lga,
+        `SAMPLE-${tag}/${String(n).padStart(3, '0')}`, '', '', '', 'Fresh Intake', 'Nigerian', 'Lagos', lga,
         `${10 + n} Allen Avenue, ${lga}, Lagos`, early ? '' : 'Day', early ? '' : 'Parent Drop-off',
         arm.schoolSection === 'SENIOR_SECONDARY' ? 'Science' : '', early ? 'Full Day' : '',
         parent, surname, `${parent}.${surname}.${tag}@example.com`.toLowerCase(), phone('0803', i), i % 2 ? 'Mother' : 'Father',

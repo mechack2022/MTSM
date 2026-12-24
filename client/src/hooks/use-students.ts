@@ -270,3 +270,7 @@ export function useSendGuardianLogins() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: studentKeys.all }),
   })
 }
+
+/** An existing learner's "in class since": registers and figures count from that day. */
+export const useChangeClassStart = (id: string) =>
+  useStudentMutation(async (input: { date: string; reason?: string }) => (await api.put<Student>(`/students/${id}/class-start`, input)).data)

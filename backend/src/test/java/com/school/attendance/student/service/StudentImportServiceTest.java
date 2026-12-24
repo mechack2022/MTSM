@@ -172,6 +172,30 @@ class StudentImportServiceTest {
     }
 
     @Test
+    void anExistingLearnerMayStartEarlierInTheTerm_othersMayNot() {
+        String header = "First name,Surname,Gender,Date of birth,Class,Admission number,Joining route,Joining note,Start date,Admission type,Nationality,"
+                + "Residency,Transport,Residential address,Guardian first name,Guardian surname,Guardian email,Guardian phone,Guardian relationship\n";
+        String tail = ",Fresh Intake,Ghanaian,Day,Parent Drop-off,Lekki,Kofi,Mensah,";
+        LocalDate inTerm = first.getStartDate().plusDays(3);
+        String csv = header
+                + "Ama,Mensah,Female," + dob + ",JSS 1 Gold,ADM/101,,," + inTerm + tail + "kofi1@example.com,08031110001,Father\n"
+                + "Efua,Mensah,Female," + dob + ",JSS 1 Gold,,Transfer,From Accra," + inTerm + tail + "kofi2@example.com,08031110002,Father\n"
+                + "Esi,Mensah,Female," + dob + ",JSS 1 Gold,ADM/103,,," + first.getStartDate().minusDays(1) + tail + "kofi3@example.com,08031110003,Father\n";
+
+        var result = run(csv, false);
+
+        assertThat(result.rows()).extracting(StudentImportService.Row::status).containsExactly("READY", "ERROR", "ERROR");
+        assertThat(result.rows().get(1).problems()).anyMatch(p -> p.startsWith("Only an existing learner can have a start date"));
+        assertThat(result.rows().get(2).problems()).anyMatch(p -> p.contains("can't be before the term began"));
+
+        when(students.enroll(any(), any(), any(), any(), anyBoolean())).thenReturn(StudentResponse.builder().id(UUID.randomUUID()).admissionNumber("ADM/101").build());
+        run(csv, true);
+        ArgumentCaptor<EnrollStudentRequest> req = ArgumentCaptor.forClass(EnrollStudentRequest.class);
+        verify(students).enroll(any(), any(), any(), req.capture(), anyBoolean());
+        assertThat(req.getValue().getClassStartDate()).isEqualTo(inTerm);
+    }
+
+    @Test
     void newLearnersJoinTheTermRunningToday() {
         LocalDate today = LocalDate.of(2027, 1, 20);
         AcademicTerm t1 = AcademicTerm.builder().name("First").startDate(LocalDate.of(2026, 9, 7)).endDate(LocalDate.of(2026, 12, 18)).build();

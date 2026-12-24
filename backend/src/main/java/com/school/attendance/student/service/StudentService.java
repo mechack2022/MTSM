@@ -43,7 +43,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import com.school.attendance.attendance.service.SchoolDays;
 import java.time.Year;
 import java.util.*;
 import java.util.function.Function;
@@ -239,6 +241,18 @@ public class StudentService {
             }
         }
 
+        // ---- In class since: an existing learner may have started before today, within this term
+        LocalDate since = request.getClassStartDate();
+        if (since != null) {
+            if (route != JoiningRoute.MIGRATED) {
+                throw new com.school.attendance.common.exception.FieldValidationException(Map.of("classStartDate",
+                        "Only an existing learner (already in the school before it joined the system) can start before today. "
+                                + "Other learners start on the day they are enrolled."));
+            }
+            if (since.isBefore(SchoolDays.today())) LearnerPlacements.requireSince(since, term.getStartDate(), term.getEndDate(), SchoolDays.today());
+            else since = null; // today (or later): the usual start
+        }
+
         // ---- The same child twice? (Twins and namesakes happen, so the school may confirm.)
         if (!request.isConfirmNotDuplicate()) {
             List<Student> same = studentRepository.findPossibleMatches(schoolId, request.getFirstName().trim(),
@@ -314,11 +328,12 @@ public class StudentService {
         school.setCurrentStudents((school.getCurrentStudents() == null ? 0 : school.getCurrentStudents()) + 1);
         schoolRepository.save(school);
 
-        placements.enrolled(student, term.getStartDate(), actor.userId());
+        placements.enrolled(student, term.getStartDate(), since, actor.userId());
         guardianService.linkOnEnroll(student, guardian.user(), request.getGuardian().getRelationship(), actor);
         history.record(student, StudentHistory.Action.ENROLLED,
                 "Enrolled into " + arm.getFullName() + " (" + session.getName() + ", " + term.getName() + ") · " + route.label()
-                        + (application == null && joiningNote != null ? ": " + joiningNote : ""),
+                        + (application == null && joiningNote != null ? ": " + joiningNote : "")
+                        + (since != null ? " · in class since " + since.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)) : ""),
                 List.of(), null, actor);
         if (application != null) {
             admissionApplications.markEnrolled(application, student.getId(), student.getAdmissionNumber(), actor);
@@ -722,7 +737,63 @@ public class StudentService {
     private StudentResponse toResponse(Student s) {
         List<GuardianSummary> guardians = guardianService.list(s.getId(), s.getSchoolId()).stream()
                 .filter(g -> g.getUnlinkedAt() == null).toList();
-        return toResponse(s, classArmRepository.findById(s.getClassArmId()).orElse(null), guardians);
+        StudentResponse r = toResponse(s, classArmRepository.findById(s.getClassArmId()).orElse(null), guardians);
+        var mine = placements.of(s.getSchoolId(), s.getId());
+        if (!mine.isEmpty()) r.setInClassSince(mine.get(0).getStartDate());
+        sinceWindow(s, mine).ifPresent(w -> {
+            r.setInClassSinceEarliest(w[0]);
+            r.setInClassSinceLatest(w[1]);
+        });
+        return r;
+    }
+
+    /**
+     * When an existing learner's start may still be moved, the [earliest, latest] dates: they are
+     * active, never changed class (one placement) and their term has begun. Earliest: the term's
+     * first day; latest: the day they were enrolled (or the term's last day / today, if earlier).
+     */
+    private Optional<LocalDate[]> sinceWindow(Student s, List<com.school.attendance.student.entity.LearnerPlacement> mine) {
+        if (s.getJoiningRoute() != JoiningRoute.MIGRATED || !Student.STATUS_ACTIVE.equals(s.getStatus()) || mine.size() != 1
+                || mine.get(0).getEndDate() != null || s.getAcademicTermId() == null) return Optional.empty();
+        AcademicTerm term = termRepository.findById(s.getAcademicTermId()).orElse(null);
+        if (term == null || term.getStartDate() == null) return Optional.empty();
+        LocalDate today = SchoolDays.today();
+        LocalDate latest = s.getCreatedAt() == null ? today : s.getCreatedAt().toLocalDate();
+        if (latest.isAfter(today)) latest = today;
+        if (term.getEndDate() != null && latest.isAfter(term.getEndDate())) latest = term.getEndDate();
+        if (latest.isBefore(term.getStartDate())) return Optional.empty();
+        return Optional.of(new LocalDate[]{term.getStartDate(), latest});
+    }
+
+    /**
+     * Corrects an existing learner's "in class since": the day their registers and figures count
+     * from, within the term they joined and no later than the day they were enrolled. Only while
+     * they are still in the class they joined.
+     */
+    @Transactional
+    public StudentResponse changeClassStart(UUID id, UUID schoolId, LocalDate since, String reason, Actor actor) {
+        if (since == null) throw new BusinessException("Pick the date they started in the class.");
+        Student s = lockStudent(id, schoolId);
+        if (s.getJoiningRoute() != JoiningRoute.MIGRATED) {
+            throw new BusinessException("Only an existing learner (in the school before it joined the system) can start before the day they were enrolled.");
+        }
+        requireActive(s, "change their start date");
+        var mine = placements.of(schoolId, s.getId());
+        LocalDate[] w = sinceWindow(s, mine).orElseThrow(() -> new BusinessException(
+                mine.size() != 1 ? s.getFirstName() + " has changed class since joining, so their start date can't be moved."
+                        : "The start date can only be set within the term " + s.getFirstName() + " joined."));
+        AcademicTerm term = termRepository.findById(s.getAcademicTermId()).orElseThrow();
+        LearnerPlacements.requireSince(since, w[0], term.getEndDate(), w[1]);
+        var p = mine.get(0);
+        LocalDate was = p.getStartDate();
+        if (!was.equals(since)) {
+            placements.moveStart(p, since);
+            java.time.format.DateTimeFormatter d = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH);
+            history.record(s, StudentHistory.Action.PROFILE_UPDATED,
+                    "In class since changed from " + was.format(d) + " to " + since.format(d) + " (attendance counts from then)",
+                    List.of(), blankToNull(reason), actor);
+        }
+        return toResponse(s);
     }
 
     private StudentResponse toResponse(Student s, ClassArm arm, List<GuardianSummary> guardians) {

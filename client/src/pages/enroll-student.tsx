@@ -231,9 +231,14 @@ export default function EnrollStudentPage() {
   const offeredTiers = schoolTiers.length ? TIERS.filter((t) => schoolTiers.includes(TIER_SECTION[t])) : TIERS
   const firstOffered = offeredTiers[0]
   const selectedOffered = offeredTiers.includes(selectedTier)
+  // Check the tier as it is now, not as this render saw it: an applicant's tier set in the same
+  // moment (Enrol from an application) must not be replaced by the first offered tier
+  const offeredKey = offeredTiers.join(',')
   useEffect(() => {
-    if (!selectedOffered && firstOffered) setSelectedTier(firstOffered)
-  }, [selectedOffered, firstOffered])
+    if (!selectedOffered && firstOffered) {
+      setSelectedTier((current) => (offeredKey.split(',').includes(current) ? current : firstOffered))
+    }
+  }, [selectedOffered, firstOffered, offeredKey])
 
   const selectTier = (tier: AcademicTier) => {
     if (locked || !offeredTiers.includes(tier) || tier === selectedTier) return

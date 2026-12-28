@@ -60,20 +60,26 @@ function Frame({ q, mode }: { q: { data?: Note; isLoading?: boolean; isError: bo
 }
 
 function Editor({ note: n }: { note: Note }) {
-  const [topic, setTopic] = useState(n.topic ?? '')
+  // A note without a topic starts with the scheme's, as real text the teacher may change
+  const startTopic = n.topic ?? (n.canEdit ? n.schemeTopic : null) ?? ''
+  const [topic, setTopic] = useState(startTopic)
   const [subTopic, setSubTopic] = useState(n.subTopic ?? '')
   const [content, setContent] = useState<Record<string, string>>(n.content ?? {})
   const [picking, setPicking] = useState(false)
   const [reviewing, setReviewing] = useState<'approve' | 'return' | null>(null)
   const action = useNoteAction()
   const editable = n.canEdit
+  // The scheme may be written while this page is already open or cached: fill a topic still empty
+  useEffect(() => {
+    if (startTopic) setTopic((t) => (t.trim() ? t : startTopic))
+  }, [startTopic])
 
   const body: NoteRequest = { topic: topic.trim() || null, subTopic: subTopic.trim() || null, content }
   const dirty = useMemo(() => {
-    if ((n.topic ?? '') !== topic || (n.subTopic ?? '') !== subTopic) return true
+    if (startTopic !== topic || (n.subTopic ?? '') !== subTopic) return true
     const keys = new Set([...Object.keys(n.content ?? {}), ...Object.keys(content)])
     return [...keys].some((k) => (n.content?.[k] ?? '').trim() !== (content[k] ?? '').trim())
-  }, [n, topic, subTopic, content])
+  }, [n, startTopic, topic, subTopic, content])
 
   useEffect(() => {
     if (!dirty || !editable) return
@@ -146,7 +152,7 @@ function Editor({ note: n }: { note: Note }) {
             <div className="grid md:grid-cols-2 gap-4">
               <div id="sec-topic">
                 <label className={labelCls} htmlFor="ln-topic">Topic <Req /></label>
-                {editable ? <input id="ln-topic" className={inputCls} value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={300} placeholder={n.schemeTopic ?? 'What this week is about'} />
+                {editable ? <input id="ln-topic" className={inputCls} value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={300} placeholder="What this week is about" />
                   : <p className="text-sm font-semibold text-slate-900 py-1">{topic || '—'}</p>}
               </div>
               <div>

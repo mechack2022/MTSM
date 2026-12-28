@@ -8,16 +8,14 @@
 // ============================================================================
 
 import { useMemo } from 'react'
-import { useQueries } from '@tanstack/react-query'
-import api from '@/lib/api-client'
 import { useAttendanceOverview } from '@/hooks/use-attendance'
 import { useStaffDay } from '@/hooks/use-staff-attendance'
 import { useStudents, useLeavingNotices } from '@/hooks/use-students'
 import { useClassArms } from '@/hooks/use-class-arms'
 import { useStaff } from '@/hooks/use-staff'
 import { useScoreProgress } from '@/hooks/use-scores'
-import { useResultsOverview } from '@/hooks/use-results'
-import type { ClassResult, ClassSummary } from '@/lib/result/types'
+import { useClassResults, useResultsOverview } from '@/hooks/use-results'
+import type { ClassSummary } from '@/lib/result/types'
 import { useReviewWeek } from '@/hooks/use-lesson-notes'
 import { useTimetable } from '@/hooks/use-timetable'
 import { useCalendarSummary } from '@/hooks/use-academic-calendar'
@@ -296,15 +294,7 @@ export interface SupportRow {
  */
 export function useLearnersToSupport(d: SchoolDashboard, section: SchoolSection | null) {
   const arms = d.factsFor(section).classes.filter((c) => c.learners > 0).map((c) => c.arm)
-  const queries = useQueries({
-    queries: arms.map((arm) => ({
-      queryKey: ['results', 'class', arm.id, 'default'],
-      queryFn: async () => (await api.get<ClassResult>(`/results/arms/${arm.id}`, { params: {} })).data!,
-      enabled: d.resultsLoaded,
-      staleTime: 5 * 60 * 1000,
-      retry: false,
-    })),
-  })
+  const queries = useClassResults(arms.map((a) => a.id), null, d.resultsLoaded)
   const found = new Map<string, SupportRow>()
   for (const q of queries) {
     if (!q.data) continue

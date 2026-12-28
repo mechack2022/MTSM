@@ -133,6 +133,9 @@ export interface SubjectLine {
   /** true: retired (by your group, or the school's own); saving removes it */
   retired: boolean
   cells: Partial<Record<StreamCode, CellValue>>
+  /** This class level's own periods a week (null: the school's, schoolPeriods) */
+  levelPeriods: number | null
+  schoolPeriods: number
 }
 
 export interface ClassLevel {

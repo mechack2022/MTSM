@@ -91,7 +91,9 @@ class StudentAttendanceIT {
     @Autowired UserRepository users;
     @Autowired StudentGuardianRepository guardians;
     @Autowired StudentMarkRepository marks;
+    @Autowired com.school.attendance.attendance.repository.StudentRegisterRepository registers;
     @Autowired AuditLogRepository auditLogs;
+    @Autowired com.school.attendance.student.repository.LearnerPlacementRepository placements;
 
     final UUID tenantId = UUID.randomUUID();
     final UUID schoolId = UUID.randomUUID();
@@ -260,6 +262,78 @@ class StudentAttendanceIT {
     }
 
     // ---- helpers
+
+    @Test
+    void aPastRegisterListsTheClassAsItWasThatDay() {
+        // Ese joined Sunshine today; Femi moved from Rainbow to Sunshine the day after 'recent'
+        Student ese = students.save(student("Ese", "Ibe", gold, ada.getAcademicSessionId(), ada.getAcademicTermId()));
+        place(ese, gold, today, null);
+        Student femi = students.save(student("Femi", "Ola", gold, ada.getAcademicSessionId(), ada.getAcademicTermId()));
+        place(femi, blue, today.minusDays(30), recent.plusDays(1));
+        place(femi, gold, recent.plusDays(1), null);
+
+        Register past = attendance.register(admin, gold.getId(), recent);
+        assertThat(past.rows()).extracting(RegisterRow::firstName).contains("Ada", "Bayo", "Chi").doesNotContain("Ese", "Femi");
+        assertThat(attendance.register(admin, blue.getId(), recent).rows()).extracting(RegisterRow::firstName).contains("Femi", "Dele");
+        assertThat(attendance.register(admin, gold.getId(), today.getDayOfWeek().getValue() >= 6 ? recent.plusDays(1) : today).rows())
+                .extracting(RegisterRow::firstName).contains("Femi");
+
+        // The old register can be saved without the newcomers
+        attendance.save(admin, gold.getId(), recent, all(AttendanceStatus.PRESENT));
+        assertThat(attendance.overview(admin, recent).arms()).filteredOn(a -> a.name().equals("JSS 1 Sunshine")).singleElement()
+                .satisfies(a -> assertThat(a.students()).isEqualTo(3));
+    }
+
+    @Test
+    void registersNobodyTookAreListedAndShowOnTheLearnersRecord() {
+        attendance.save(teacher, gold.getId(), recent, all(AttendanceStatus.PRESENT));
+        MissedRegisters m = attendance.missed(admin);
+        assertThat(m.missed()).isNotEmpty();
+        assertThat(m.missed()).noneMatch(x -> x.armId().equals(gold.getId()) && x.date().equals(recent)); // taken
+        assertThat(m.missed()).anyMatch(x -> x.armId().equals(blue.getId()) && x.date().equals(recent) && x.learners() == 1 && x.canFill());
+        assertThat(m.missed()).noneMatch(x -> x.date().equals(holiday) || x.date().getDayOfWeek().getValue() >= 6 || !x.date().isBefore(today));
+        assertThat(m.missed()).allMatch(x -> !x.armId().equals(gold.getId()) || x.classTeacher().equals("Grace Udo"));
+
+        // The class teacher sees only their class, and can fill only days inside the window
+        MissedRegisters mine = attendance.missed(teacher);
+        assertThat(mine.missed()).allMatch(x -> x.armId().equals(gold.getId()));
+        assertThat(mine.missed()).anyMatch(x -> x.date().equals(old) && !x.canFill());
+
+        int notRecorded = attendance.student(admin, ada.getId()).notRecordedDays();
+        assertThat(notRecorded).isEqualTo((int) mine.missed().stream().count());
+    }
+
+    @Test
+    void aLearnerCountsOnlyFromTheDayTheyWereEnrolled() {
+        // Ese was enrolled on 'recent'; an old mark dated before that (from the old backdating) is ignored
+        Student ese = students.save(student("Ese", "Ibe", gold, ada.getAcademicSessionId(), ada.getAcademicTermId()));
+        place(ese, gold, recent, null);
+
+        Register before = attendance.register(admin, gold.getId(), old);
+        assertThat(before.rows()).extracting(RegisterRow::firstName).contains("Ada").doesNotContain("Ese");
+        assertThatThrownBy(() -> attendance.save(admin, gold.getId(), old, new SaveRegister(List.of(entry(ada, AttendanceStatus.PRESENT, null),
+                entry(bayo, AttendanceStatus.PRESENT, null), entry(chi, AttendanceStatus.PRESENT, null), entry(ese, AttendanceStatus.ABSENT, null)))))
+                .hasMessageContaining("not in JSS 1 Sunshine");
+
+        attendance.save(admin, gold.getId(), old, all(AttendanceStatus.PRESENT));
+        var reg = registers.findByClassArmIdAndDate(gold.getId(), old).orElseThrow();
+        marks.save(com.school.attendance.attendance.entity.StudentMark.builder().registerId(reg.getId()).tenantId(tenantId).schoolId(schoolId)
+                .classArmId(gold.getId()).studentId(ese.getId()).date(old).status(AttendanceStatus.ABSENT).build());
+
+        assertThat(attendance.register(admin, gold.getId(), old).rows()).extracting(RegisterRow::firstName).doesNotContain("Ese");
+        StudentRecord rec = attendance.student(admin, ese.getId());
+        assertThat(rec.marks()).isEmpty();
+        assertThat(rec.termToDate().marked()).isZero();
+        assertThat(attendance.overview(admin, old).termToDate().absent()).isZero();
+        // From the day they joined they are on the register as usual
+        assertThat(attendance.register(admin, gold.getId(), recent).rows()).extracting(RegisterRow::firstName).contains("Ese");
+    }
+
+    private void place(Student st, ClassArm arm, LocalDate from, LocalDate to) {
+        placements.save(com.school.attendance.student.entity.LearnerPlacement.builder().tenantId(tenantId).schoolId(schoolId).studentId(st.getId())
+                .classArmId(arm.getId()).startDate(from).endDate(to)
+                .reason(com.school.attendance.student.entity.LearnerPlacement.Reason.ENROLLED).build());
+    }
 
     private SaveRegister all(AttendanceStatus s) {
         return new SaveRegister(List.of(entry(ada, s, null), entry(bayo, s, null), entry(chi, s, null)));

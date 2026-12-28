@@ -188,8 +188,7 @@ public class TenantService {
                 "tenantId", savedTenant.getId().toString(),
                 "userId", savedUser.getId().toString(),
                 "keycloakUserId", keycloakUserId,
-                "recipientName", request.contactName(),
-                "tempPassword", tempPassword
+                "recipientName", request.contactName()
         );
 
         emailVerificationService.createVerificationAndSendEmail(

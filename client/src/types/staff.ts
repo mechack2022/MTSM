@@ -115,6 +115,8 @@ export interface Staff {
 }
 
 export interface CreateStaffRequest {
+  /** The day they started at the school (staff attendance counts from then). Empty: the day they are added. */
+  dateOfEmployment?: string
   email: string
   firstName: string
   lastName: string

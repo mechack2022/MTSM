@@ -56,6 +56,14 @@ public class StaffAttendance {
     @Column(name = "self_signed_in", nullable = false)
     private boolean selfSignedIn;
 
+    /** Made when the day was closed: the staff member hadn't signed in and nobody had marked them. */
+    @Column(name = "auto_closed")
+    private Boolean autoClosed;
+
+    public boolean closedBySystem() {
+        return Boolean.TRUE.equals(autoClosed);
+    }
+
     /** How the record was made (null on rows from before this column: see {@link #entry()}). */
     @Enumerated(EnumType.STRING)
     @Column(name = "entry", length = 10)

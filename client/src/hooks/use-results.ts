@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import api from '@/lib/api-client'
 import type { ClassResult, RemarkRow, ResultsOverview } from '@/lib/result/types'
@@ -19,6 +19,19 @@ export function useClassResult(armId: string, termId: string | null) {
     queryKey: ['results', 'class', armId, termId ?? 'default'],
     queryFn: async () => (await api.get<ClassResult>(`/results/arms/${armId}`, { params: termId ? { termId } : {} })).data!,
     retry: false,
+  })
+}
+
+/** Several classes' results at once, one request each, in the same cache as useClassResult. */
+export function useClassResults(armIds: string[], termId: string | null, enabled = true) {
+  return useQueries({
+    queries: armIds.map((armId) => ({
+      queryKey: ['results', 'class', armId, termId ?? 'default'],
+      queryFn: async () => (await api.get<ClassResult>(`/results/arms/${armId}`, { params: termId ? { termId } : {} })).data!,
+      enabled,
+      staleTime: 5 * 60 * 1000,
+      retry: false,
+    })),
   })
 }
 

@@ -31,6 +31,7 @@ public class AcademicCalendarController {
     private static final String MANAGERS = "hasAnyRole('TENANT_ADMIN', 'SCHOOL_ADMIN')";
 
     private final AcademicCalendarService service;
+    private final com.school.attendance.academiccalendar.service.TenantCalendarOverview tenantOverview;
 
     // ---------------------------------------------------------------- reads
 
@@ -84,6 +85,24 @@ public class AcademicCalendarController {
     }
 
     // -------------------------------------------------------------- sessions
+
+    /** Tenant Admin: the group calendar across its schools (who follows it, learners per session). */
+    @GetMapping("/tenant-overview")
+    @PreAuthorize(TENANT_ADMIN)
+    public com.school.attendance.academiccalendar.service.TenantCalendarOverview.Overview tenantOverview() {
+        return tenantOverview.overview();
+    }
+
+    public record PolicyRequest(String policy) {}
+    public record PolicyResult(String policy, int schoolsMoved) {}
+
+    /** Tenant Admin: ALLOW schools their own calendar, or ENFORCE the group calendar (moves them back). */
+    @PutMapping("/policy")
+    @PreAuthorize(TENANT_ADMIN)
+    public PolicyResult setPolicy(@RequestBody PolicyRequest body) {
+        int moved = service.setCalendarPolicy(body == null ? null : body.policy());
+        return new PolicyResult(body.policy().trim().toUpperCase(java.util.Locale.ROOT), moved);
+    }
 
     @PostMapping("/sessions")
     @PreAuthorize(TENANT_ADMIN)

@@ -3,67 +3,84 @@
 // ============================================================================
 
 import { useState, type ReactNode } from 'react'
+import { useQueries } from '@tanstack/react-query'
+import api from '@/lib/api-client'
 import { Link } from 'react-router-dom'
 import { AttendanceShell, Card, EmptyState, Icon, RateRing, Rise } from '@/components/attendance/ui'
-import { ChildAvatar, FamilyShell, SampleNotice, TONE, Tag, fmt, setChild } from '@/components/family/ui'
-import { useChildProfile, useChosenChild } from '@/hooks/use-family'
+import { FamilyShell, TONE, Tag, fmt } from '@/components/family/ui'
+import { familyKeys, useChildProfile, useChosenChild } from '@/hooks/use-family'
 import { MovingSchoolCard, SameChildNotice } from '@/components/family/MovingSchool'
 import type { ChildProfile, FamilyChild } from '@/lib/family/types'
 import type { Tone } from '@/lib/family/dummy'
-import { CHILDREN, HOMEWORK, ageOf, feeTotals, naira } from '@/lib/family/dummy'
+import { ageOf } from '@/lib/family/dummy'
 
 // ---------------------------------------------------------------- My Children
 
 export function FamilyChildrenPage() {
+  const { children, list, choose } = useChosenChild()
+  // Each child's profile carries the facts a card needs (teacher, health, transport, this term)
+  const profiles = useQueries({
+    queries: list.map((c) => ({ queryKey: familyKeys.profile(c.id), queryFn: async () => (await api.get<ChildProfile>(`/family/children/${c.id}`)).data! })),
+  })
   return (
-    <FamilyShell title="My Children" subtitle="Every child linked to your account. Choose one to see their profile and progress." actions={<SampleNotice />}>
+    <FamilyShell title="My Children" subtitle="Every child linked to your account. Choose one to see their profile and progress.">
+      {children.isLoading ? (
+        <Card className="p-10 flex items-center justify-center text-sm text-slate-500 gap-2"><Icon name="progress_activity" className="animate-spin text-[20px]" />Loading your children…</Card>
+      ) : children.isError ? (
+        <Card><EmptyState icon="error" title="We couldn’t load your children" body="Check your connection and try again. If it keeps happening, contact the school." action={<button onClick={() => children.refetch()} className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-semibold">Try again</button>} /></Card>
+      ) : list.length === 0 ? (
+        <Card><EmptyState icon="family_restroom" title="No children linked to your account yet" body="The school links children to your account using the email and phone number on their records. Ask the school office." /></Card>
+      ) : (
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
-        {CHILDREN.map((c, i) => {
-          const t = TONE[c.tone]
-          const fee = feeTotals(c.id)
-          const work = HOMEWORK.filter((h) => h.child === c.id && h.status !== 'GRADED' && h.status !== 'SUBMITTED').length
+        {list.map((c, i) => {
+          const t = TONE[TONES[i % TONES.length]]
+          const p = profiles[i]?.data
+          const rate = p?.term.attendance.rate ?? null
+          const transport = p?.school.transport ?? null
           return (
             <Rise key={c.id} i={i}>
               <Card className="overflow-hidden h-full flex flex-col">
                 <div className={`h-24 bg-gradient-to-br ${t.grad} relative`}>
                   <div className="absolute inset-0 opacity-20" style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, white 1px, transparent 0)', backgroundSize: '16px 16px' }} />
-                  <span className="absolute right-4 top-4 px-2.5 py-1 rounded-full bg-white/20 text-white text-[11px] font-bold backdrop-blur">{c.section}</span>
+                  {c.section && <span className="absolute right-4 top-4 px-2.5 py-1 rounded-full bg-white/20 text-white text-[11px] font-bold backdrop-blur">{c.section}</span>}
                 </div>
                 <div className="relative px-5 -mt-10 flex items-start gap-3">
-                  <ChildAvatar child={c} size="xl" ring />
+                  <Photo child={c} tone={t} size="xl" />
                   <div className="pt-11 min-w-0">
                     <p className="text-lg font-bold text-slate-900 leading-tight truncate">{c.firstName} {c.lastName}</p>
-                    <p className="text-sm text-slate-500">{ageOf(c.dob)} years · {c.gender}</p>
+                    <p className="text-sm text-slate-500">{ageOf(c.dateOfBirth, today())} years{c.gender ? ` · ${c.gender}` : ''}</p>
                   </div>
                 </div>
                 <div className="p-5 flex-1 flex flex-col gap-4">
                   <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                    <Fact k="Class" v={c.arm} />
+                    <Fact k="Class" v={c.classArm ?? '—'} />
                     <Fact k="Admission no." v={c.admissionNumber} />
-                    <Fact k="School" v={c.school} />
-                    <Fact k="Class teacher" v={c.classTeacher} />
+                    <Fact k="School" v={c.schoolName ?? '—'} />
+                    <Fact k="Class teacher" v={p ? p.school.classTeacher?.name ?? 'Not assigned yet' : '…'} />
                   </dl>
                   <div className="flex items-center gap-4 rounded-xl bg-slate-50 p-3">
-                    <RateRing rate={c.attendanceRate} size={56} stroke={6} />
+                    <RateRing rate={rate} size={56} stroke={6} />
                     <div className="flex-1 grid grid-cols-3 gap-2 text-center">
-                      <div><p className="text-[10px] font-semibold uppercase text-slate-500">Average</p><p className="font-bold text-slate-900">{c.average === null ? '—' : `${c.average}%`}</p></div>
-                      <div><p className="text-[10px] font-semibold uppercase text-slate-500">Homework</p><p className="font-bold text-slate-900">{work}</p></div>
-                      <div><p className="text-[10px] font-semibold uppercase text-slate-500">Fees due</p><p className={`font-bold ${fee.balance ? 'text-amber-700' : 'text-teal-700'}`}>{fee.balance ? naira(fee.balance) : 'Paid'}</p></div>
+                      <div><p className="text-[10px] font-semibold uppercase text-slate-500">Attendance</p><p className="font-bold text-slate-900">{rate == null ? '—' : `${rate}%`}</p></div>
+                      <div><p className="text-[10px] font-semibold uppercase text-slate-500">Days marked</p><p className="font-bold text-slate-900">{p ? p.term.attendance.marked : '—'}</p></div>
+                      <div><p className="text-[10px] font-semibold uppercase text-slate-500">Absent</p><p className={`font-bold ${p && p.term.attendance.absent ? 'text-amber-700' : 'text-slate-900'}`}>{p ? p.term.attendance.absent : '—'}</p></div>
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    {c.allergies.map((a) => <Tag key={a} cls="bg-red-50 text-red-700"><Icon name="warning" className="text-[13px]" />{a} allergy</Tag>)}
-                    {c.conditions.map((a) => <Tag key={a} cls="bg-amber-50 text-amber-800"><Icon name="medical_information" className="text-[13px]" />{a.split(' (')[0]}</Tag>)}
-                    {c.transport && <Tag cls="bg-sky-50 text-sky-700"><Icon name="directions_bus" className="text-[13px]" />Bus</Tag>}
-                    {c.clubs.map((a) => <Tag key={a}>{a}</Tag>)}
+                    {c.relationship && <Tag cls={`${t.soft} ${t.text}`}><Icon name="family_restroom" className="text-[13px]" />{c.relationship}{c.primaryContact ? ' · main contact' : ''}</Tag>}
+                    {p?.health.allergies.map((a) => <Tag key={a} cls="bg-red-50 text-red-700"><Icon name="warning" className="text-[13px]" />{a} allergy</Tag>)}
+                    {p?.health.conditions.map((a) => <Tag key={a} cls="bg-amber-50 text-amber-800"><Icon name="medical_information" className="text-[13px]" />{a.split(' (')[0]}</Tag>)}
+                    {transport && <Tag cls="bg-sky-50 text-sky-700"><Icon name={/bus/i.test(transport) ? 'directions_bus' : 'commute'} className="text-[13px]" />{transport}</Tag>}
+                    {c.possiblySameAs?.length > 0 && <Tag cls="bg-amber-50 text-amber-800"><Icon name="person_search" className="text-[13px]" />Same child at another school? See Profile</Tag>}
+                    {c.leavingReportedAt && <Tag cls="bg-slate-100 text-slate-600"><Icon name="logout" className="text-[13px]" />Leaving reported</Tag>}
                   </div>
                   <div className="mt-auto grid grid-cols-3 gap-2">
                     {[
                       { to: '/family/profile', icon: 'badge', label: 'Profile' },
-                      { to: '/family/results', icon: 'workspace_premium', label: 'Results' },
+                      { to: '/family/timetable', icon: 'calendar_month', label: 'Timetable' },
                       { to: '/family/attendance', icon: 'event_available', label: 'Attendance' },
                     ].map((l) => (
-                      <Link key={l.to} to={l.to} onClick={() => setChild(c.id)} className="flex flex-col items-center gap-1 py-2.5 rounded-lg ring-1 ring-slate-200 text-slate-700 hover:bg-slate-50 hover:ring-blue-300 text-xs font-semibold">
+                      <Link key={l.to} to={l.to} onClick={() => choose(c.id)} className="flex flex-col items-center gap-1 py-2.5 rounded-lg ring-1 ring-slate-200 text-slate-700 hover:bg-slate-50 hover:ring-blue-300 text-xs font-semibold">
                         <Icon name={l.icon} className={`text-[20px] ${t.text}`} />{l.label}
                       </Link>
                     ))}
@@ -74,6 +91,7 @@ export function FamilyChildrenPage() {
           )
         })}
       </div>
+      )}
       <Rise i={4}>
         <Card className="p-5 flex flex-wrap items-center gap-4 border-dashed">
           <span className="w-11 h-11 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center"><Icon name="person_add" className="text-[22px]" /></span>

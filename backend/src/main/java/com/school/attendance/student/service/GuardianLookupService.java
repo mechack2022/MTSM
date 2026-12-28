@@ -125,6 +125,7 @@ public class GuardianLookupService {
         try {
             auditLogService.createAuditLog(CreateAuditLogRequest.builder()
                     .tenantId(tenantId).schoolId(schoolId).userId(actor.userId()).userName(actor.name())
+                    .userRole(actor.schoolAdmin() ? "SCHOOL_ADMIN" : "SCHOOL_STAFF")
                     .category(AuditLogCategory.AUDIT_TRAIL)
                     .eventTitle("Guardian email checked")
                     .eventDescription(email + " → " + status.name().toLowerCase(Locale.ROOT))

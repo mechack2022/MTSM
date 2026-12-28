@@ -9,12 +9,17 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
 import { formatPersonName } from '@/lib/format-name'
 import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
+import { EditArmDialog } from '@/components/classes/EditArmDialog'
 interface ClassArm {
   id: string
   name: string
   streamType: string
   roomNumber: string
   formTutor: string
+  /** The lead teacher hasn't used their login yet / is on leave / none assigned. */
+  tutorNote?: string | null
+  isActive?: boolean
+  hasLead?: boolean
   currentCapacity: number
   maxCapacity: number
 }
@@ -502,6 +507,8 @@ export default function ClassStreamConfigurationPage() {
   const [editingArmId, setEditingArmId] = useState<string | null>(null)
   const [openDropdownId, setOpenDropdownId] = useState<string | null>(null)
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null)
+  /** The arm open in the Edit dialog; focusTeacher when opened from "Assign class teacher". */
+  const [editing, setEditing] = useState<{ arm: ClassArmType; focusTeacher: boolean } | null>(null)
 
   const classLevel = classId ? classLevelsData[classId] : null
 
@@ -551,8 +558,17 @@ export default function ClassStreamConfigurationPage() {
         id: arm.id,
         name: arm.fullName,
         streamType: arm.schoolSectionDisplay,
-        roomNumber: 'TBD', // Backend doesn't have room info yet
+        roomNumber: arm.room ?? '',
         formTutor: arm.leadCaregiverName || 'Pending Allocation',
+        isActive: arm.isActive !== false,
+        hasLead: !!arm.leadCaregiverId,
+        tutorNote: !arm.leadCaregiverName
+          ? 'Needs a teacher: only school leaders can take its register'
+          : arm.leadCaregiverOnLeave
+          ? 'On leave: only school leaders can take the register meanwhile'
+          : arm.leadCaregiverSignedIn === false
+          ? "Hasn't signed in yet: can take the register once they do"
+          : null,
         currentCapacity: arm.currentEnrollment,
         maxCapacity: arm.capacity,
       }))
@@ -605,18 +621,13 @@ export default function ClassStreamConfigurationPage() {
     return enumFormat as ArmName
   }
 
-  // Handle edit button click
-  const handleEditArm = (arm: ClassArmType) => {
-    // Populate form with arm data
-    setNewArmName(arm.fullName)
-    setNewArmCapacity(arm.capacity)
-    setNewArmRoom('') // Backend doesn't have room info yet
-    setSelectedStaffId(arm.leadCaregiverId || '')
-    setEditingArmId(arm.id)
-
-    // Scroll to form
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+  // Edit opens the dialog (works on any screen size; the side form only adds arms)
+  const handleEditArm = (arm: ClassArmType, focusTeacher = false) => setEditing({ arm, focusTeacher })
+  const openArm = (id: string, focusTeacher = false) => {
+    const full = classArmsData?.find((a) => a.id === id)
+    if (full) handleEditArm(full, focusTeacher)
   }
+  const setActive = (id: string, active: boolean) => updateClassArmMutation.mutate({ id, data: { isActive: active } })
 
   // Handle cancel edit
   const handleCancelEdit = () => {
@@ -666,7 +677,8 @@ export default function ClassStreamConfigurationPage() {
 
     try {
       if (isEditMode && editingArmId) {
-        // UPDATE existing class arm
+        // UPDATE existing class arm. "Assign later" on a class that had a teacher takes them off
+        const hadLead = !!classArmsData?.find((a) => a.id === editingArmId)?.leadCaregiverId
         await updateClassArmMutation.mutateAsync({
           id: editingArmId,
           data: {
@@ -674,6 +686,8 @@ export default function ClassStreamConfigurationPage() {
             armName: armNameEnum,
             capacity: newArmCapacity,
             leadCaregiverId: selectedStaffId || null,
+            removeLeadCaregiver: !selectedStaffId && hadLead,
+            room: newArmRoom.trim(),
             isActive: true,
           },
         })
@@ -685,7 +699,8 @@ export default function ClassStreamConfigurationPage() {
           armName: armNameEnum,
           capacity: newArmCapacity,
           leadCaregiverId: selectedStaffId || null,
-          academicYearId: null, // TODO: Get current academic year
+          room: newArmRoom.trim() || null,
+          academicYearId: null, // Classes stay from year to year; each learner's class history carries the session
           isActive: true,
         })
       }
@@ -784,20 +799,7 @@ export default function ClassStreamConfigurationPage() {
                 </h1>
                 <p className="text-sm text-gray-600 mt-1">{classLevel.description}</p>
               </div>
-              <div className="flex items-center gap-3">
-                <button className="px-4 py-2 rounded-lg bg-gray-100 text-gray-700 text-sm font-semibold hover:bg-gray-200 transition-all flex items-center gap-2">
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                  <span>Audit Log</span>
-                </button>
-                <button className="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-all flex items-center gap-2">
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
-                  </svg>
-                  <span>Save Changes</span>
-                </button>
-              </div>
+              <p className="text-xs text-gray-500 max-w-xs sm:text-right">Every change saves when you confirm it, and class teacher changes go in the audit log.</p>
             </div>
 
             <div className="p-6 rounded-xl bg-gray-50 border border-gray-200">
@@ -870,33 +872,34 @@ export default function ClassStreamConfigurationPage() {
                                 >
                                   {arm.streamType}
                                 </span>
+                                {!arm.isActive && (
+                                  <span className="px-2 py-0.5 rounded-full text-xs font-bold uppercase bg-gray-200 text-gray-600" title="Takes no new learners and has no register">
+                                    Inactive
+                                  </span>
+                                )}
                               </div>
                               <p className="text-xs text-gray-600">
-                                Room {arm.roomNumber} • {arm.currentCapacity}/{arm.maxCapacity} Enrolled
+                                {arm.roomNumber || 'No room set'} • {arm.currentCapacity}/{arm.maxCapacity} Enrolled
                                 {arm.currentCapacity === arm.maxCapacity && ' (Full)'}
                               </p>
                             </div>
                           </div>
                           <div className="flex items-center gap-2">
                             <button
-                              onClick={() => {
-                                // Find the full backend data for this arm
-                                const fullArmData = classArmsData?.find(a => a.id === arm.id)
-                                if (fullArmData) {
-                                  handleEditArm(fullArmData)
-                                }
-                              }}
-                              className="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-700 text-xs font-medium hover:bg-gray-200 transition-all"
+                              onClick={() => openArm(arm.id)}
+                              className="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-700 text-xs font-semibold hover:bg-gray-200 transition-all inline-flex items-center gap-1"
                             >
+                              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                              </svg>
                               Edit
-                            </button>
-                            <button className="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-700 text-xs font-medium hover:bg-gray-200 transition-all">
-                              Reassign Tutor
                             </button>
                             <div className="relative">
                               <button
                                 onClick={() => setOpenDropdownId(openDropdownId === arm.id ? null : arm.id)}
                                 className="p-2 rounded-lg hover:bg-gray-100 transition-all"
+                                title="More: learners, register, subjects, deactivate, delete"
+                                aria-label={`More actions for ${arm.name}`}
                               >
                                 <svg className="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
@@ -907,41 +910,43 @@ export default function ClassStreamConfigurationPage() {
                               {openDropdownId === arm.id && (
                                 <div className="absolute right-0 mt-2 w-56 rounded-lg bg-white shadow-lg border border-gray-200 z-10">
                                   <div className="py-1">
+                                    {(
+                                      [
+                                        ['View learners', 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z', () => navigate(`/student-directory?arm=${arm.id}`)],
+                                        ["Open today's register", 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4', () => navigate(`/student-attendance/register/${arm.id}`)],
+                                        ['Subjects & teachers', 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253', () => navigate('/teaching-assignments')],
+                                      ] as [string, string, () => void][]
+                                    ).map(([text, d, go]) => (
+                                      <button
+                                        key={text}
+                                        onClick={() => {
+                                          setOpenDropdownId(null)
+                                          go()
+                                        }}
+                                        className="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-3"
+                                      >
+                                        <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={d} />
+                                        </svg>
+                                        {text}
+                                      </button>
+                                    ))}
                                     <button
                                       onClick={() => {
-                                        toast.info('View Learners - Coming Soon')
                                         setOpenDropdownId(null)
+                                        if (arm.isActive && arm.currentCapacity > 0) {
+                                          toast.error(`${arm.name} has ${arm.currentCapacity} learner(s). Move them to another class before deactivating it.`)
+                                          return
+                                        }
+                                        setActive(arm.id, !arm.isActive)
                                       }}
+                                      title={arm.isActive ? 'An inactive class takes no new learners and has no register' : 'Open the class again'}
                                       className="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-3"
                                     >
                                       <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
                                       </svg>
-                                      View Learners
-                                    </button>
-                                    <button
-                                      onClick={() => {
-                                        toast.info('Activity Log - Coming Soon')
-                                        setOpenDropdownId(null)
-                                      }}
-                                      className="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-3"
-                                    >
-                                      <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                                      </svg>
-                                      View Activity Log
-                                    </button>
-                                    <button
-                                      onClick={() => {
-                                        toast.info('Activate/Deactivate - Coming Soon')
-                                        setOpenDropdownId(null)
-                                      }}
-                                      className="w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-3"
-                                    >
-                                      <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-                                      </svg>
-                                      Deactivate
+                                      {arm.isActive ? 'Deactivate' : 'Reactivate'}
                                     </button>
                                     <div className="border-t border-gray-200 my-1"></div>
                                     <button
@@ -970,7 +975,19 @@ export default function ClassStreamConfigurationPage() {
                             </svg>
                             <div className="flex flex-col">
                               <span className="text-xs text-gray-500 uppercase font-semibold">{staffLabel}</span>
-                              <span className="text-sm text-gray-900 font-medium">{arm.formTutor}</span>
+                              <span className={`text-sm font-medium ${arm.formTutor === 'Pending Allocation' ? 'text-amber-700' : 'text-gray-900'}`}>
+                                {arm.formTutor === 'Pending Allocation' ? arm.formTutor : formatPersonName(arm.formTutor)}
+                              </span>
+                              {arm.tutorNote && <span className="text-[11px] text-amber-700">{arm.tutorNote}</span>}
+                              {!arm.hasLead && (
+                                <button
+                                  type="button"
+                                  onClick={() => openArm(arm.id, true)}
+                                  className="mt-1 self-start text-xs font-semibold text-blue-700 hover:underline"
+                                >
+                                  Assign {staffLabel.toLowerCase()} →
+                                </button>
+                              )}
                             </div>
                           </div>
                           <div className="flex items-center gap-3">
@@ -979,7 +996,7 @@ export default function ClassStreamConfigurationPage() {
                             </svg>
                             <div className="flex flex-col">
                               <span className="text-xs text-gray-500 uppercase font-semibold">Room</span>
-                              <span className="text-sm text-gray-900 font-medium">Room {arm.roomNumber}</span>
+                              <span className={`text-sm font-medium ${arm.roomNumber ? 'text-gray-900' : 'text-gray-400'}`}>{arm.roomNumber || 'Not set'}</span>
                             </div>
                           </div>
                           <div className="flex items-center gap-3">
@@ -1127,18 +1144,47 @@ export default function ClassStreamConfigurationPage() {
                         {loadingStaff ? (
                           <option value="" disabled>Loading eligible staff...</option>
                         ) : eligibleStaff && eligibleStaff.length > 0 ? (
-                          eligibleStaff.map((staff) => (
-                            <option key={staff.id} value={staff.id}>
-                              {formatPersonName(staff.fullName)} ({staff.primaryRoleDisplay})
-                            </option>
-                          ))
+                          <>
+                            {(() => {
+                              const free = eligibleStaff.filter((st) => !st.leadsArmId || st.leadsArmId === editingArmId)
+                              const busy = eligibleStaff.filter((st) => st.leadsArmId && st.leadsArmId !== editingArmId)
+                              const label = (st: (typeof eligibleStaff)[number]) =>
+                                `${formatPersonName(st.fullName)}${st.primaryRoleDisplay ? ` (${st.primaryRoleDisplay})` : ''}${st.onLeave ? ' · on leave' : ''}${
+                                  st.signedIn ? '' : " · hasn't signed in yet"
+                                }`
+                              return (
+                                <>
+                                  <optgroup label={`Available (${free.length})`}>
+                                    {free.map((st) => (
+                                      <option key={st.id} value={st.id}>
+                                        {label(st)}
+                                      </option>
+                                    ))}
+                                  </optgroup>
+                                  {busy.length > 0 && (
+                                    <optgroup label="Already lead a class (one class each)">
+                                      {busy.map((st) => (
+                                        <option key={st.id} value={st.id} disabled>
+                                          {label(st)} · leads {st.leadsArm}
+                                        </option>
+                                      ))}
+                                    </optgroup>
+                                  )}
+                                </>
+                              )
+                            })()}
+                          </>
                         ) : (
-                          <option value="" disabled>No eligible staff found for this section</option>
+                          <option value="" disabled>No active staff in this section yet</option>
                         )}
                       </select>
                       <p className="text-xs text-gray-600">
-                        The {isEarlyYears ? 'caregiver' : 'form tutor'} receives daily attendance notifications & behavioral logs.
+                        The {isEarlyYears ? 'caregiver' : 'form tutor'} takes the class's daily register. A teacher leads one class; to move one, first
+                        take them off their current class. Staff who haven't signed in yet can be chosen and take the register once they do.
                       </p>
+                      {isEditMode && !selectedStaffId && classArmsData?.find((a) => a.id === editingArmId)?.leadCaregiverId && (
+                        <p className="text-xs text-amber-700">Saving takes the current {staffLabel.toLowerCase()} off this class.</p>
+                      )}
                       {isPrimary && (
                         <div className="flex items-center gap-2 mt-1">
                           <svg className="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1219,6 +1265,18 @@ export default function ClassStreamConfigurationPage() {
         </main>
         <PageFooter />
       </div>
+
+      {editing && (
+        <EditArmDialog
+          arm={editing.arm}
+          armNames={availableArmNames ?? []}
+          staff={eligibleStaff ?? []}
+          staffLabel={staffLabel}
+          standardCapacity={isEarlyYears ? 15 : isJSS ? 35 : 30}
+          focusTeacher={editing.focusTeacher}
+          onClose={() => setEditing(null)}
+        />
+      )}
 
       {/* Delete Confirmation Modal */}
       {deleteConfirmId && (

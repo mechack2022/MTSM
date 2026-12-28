@@ -13,6 +13,9 @@ import java.util.UUID;
 @Repository
 public interface EmailVerificationRepository extends JpaRepository<EmailVerification, UUID> {
 
+    /** Rows whose metadata contains a text (used to clear passwords stored by older versions). */
+    java.util.List<EmailVerification> findByMetadataContaining(String text);
+
     /**
      * Find verification by token
      */

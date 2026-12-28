@@ -283,6 +283,72 @@ class StaffAttendanceIT {
         return d.rows().stream().filter(r -> r.staffId().equals(p.getId())).findFirst().orElseThrow();
     }
 
+    @Test
+    void closingTheDayMarksThoseNotSignedInAbsentAndThoseOnLeaveExcused() {
+        Staff newcomer = staff("New", "Comer", "ACTIVE");
+        newcomer.setDateOfEmployment(day.plusDays(1));
+        staff.save(newcomer);
+
+        at(day, 7, 20);
+        attendance.signIn(graceV);
+        StaffDay before = attendance.day(admin, day);
+        assertThat(before.rows()).extracting(StaffRow::name).doesNotContain("New Comer"); // not started yet
+        assertThat(before.notMarked()).isEqualTo(2);
+        assertThat(before.onLeave()).isEqualTo(1);
+        assertThat(before.canClose()).isTrue();
+        assertThat(before.noSignOut()).isZero(); // the day isn't over yet
+
+        // Before the close time nothing happens; at 16:00 the day closes by itself
+        assertThat(attendance.closeIfDue(tenantId, schoolId, day.atTime(15, 59))).isZero();
+        at(day, 16, 0);
+        assertThat(attendance.closeIfDue(tenantId, schoolId, day.atTime(16, 0))).isEqualTo(1);
+        assertThat(attendance.closeIfDue(tenantId, schoolId, day.atTime(16, 10))).isZero(); // once
+
+        StaffDay after = attendance.day(admin, day);
+        assertThat(after.closure()).isNotNull();
+        assertThat(after.closure().automatic()).isTrue();
+        assertThat(after.closure().absent()).isEqualTo(1);
+        assertThat(after.closure().excused()).isEqualTo(1);
+        assertThat(after.notMarked()).isZero();
+        StaffRow m = after.rows().stream().filter(r -> r.staffId().equals(musa.getId())).findFirst().orElseThrow();
+        assertThat(m.status()).isEqualTo(AttendanceStatus.ABSENT);
+        assertThat(m.closedBySystem()).isTrue();
+        StaffRow t = after.rows().stream().filter(r -> r.staffId().equals(tolu.getId())).findFirst().orElseThrow();
+        assertThat(t.status()).isEqualTo(AttendanceStatus.EXCUSED);
+        assertThat(t.reason()).isEqualTo("On leave");
+        StaffRow g = after.rows().stream().filter(r -> r.staffId().equals(grace.getId())).findFirst().orElseThrow();
+        assertThat(g.status()).isEqualTo(AttendanceStatus.PRESENT);
+        assertThat(g.noSignOut()).isTrue();
+        assertThat(after.noSignOut()).isEqualTo(1);
+
+        // Musa can't sign in after the close, but is told how to put it right
+        assertThat(attendance.me(musaV).cannotReason()).contains("The day closed at 16:00 before you signed in");
+        // The office can still correct a system mark, saying why
+        attendance.save(admin, day, register(entry(musa, AttendanceStatus.PRESENT, "07:50", null, null, "Signed the gate book")));
+        assertThat(attendance.day(admin, day).rows().stream().filter(r -> r.staffId().equals(musa.getId())).findFirst().orElseThrow().closedBySystem()).isFalse();
+    }
+
+    @Test
+    void aSupervisorClosesAPastDayAndDaysNobodyMarkedShowOnTheRecord() {
+        LocalDate earlier = weekdayOnOrBefore(day.minusDays(1));
+        at(day, 9, 0);
+        assertThat(attendance.record(admin, musa.getId()).notMarkedDays()).isGreaterThan(0);
+        int before = attendance.record(admin, musa.getId()).notMarkedDays();
+
+        var result = attendance.closeDay(admin, earlier);
+        assertThat(result.absent()).isEqualTo(2);
+        assertThat(result.excused()).isEqualTo(1);
+        assertThat(result.day().closure().closedBy()).isEqualTo("Mrs. Admin");
+        assertThat(attendance.record(admin, musa.getId()).notMarkedDays()).isEqualTo(before - 1);
+        at(saturday, 9, 0);
+        assertThatThrownBy(() -> attendance.closeDay(admin, saturday)).hasMessage("Weekend: no school.");
+
+        TestTransaction.flagForCommit();
+        TestTransaction.end();
+        assertThat(auditLogs.findAll()).anyMatch(l -> schoolId.equals(l.getSchoolId()) && "Staff day closed".equals(l.getEventTitle())
+                && l.getEventDescription().contains("2 not signed in marked absent, 1 on leave marked excused"));
+    }
+
     private void at(LocalDate d, int hour, int minute) {
         attendance.useClock(Clock.fixed(d.atTime(hour, minute).atZone(CalendarMath.ZONE).toInstant(), CalendarMath.ZONE));
     }
@@ -290,7 +356,7 @@ class StaffAttendanceIT {
     private Staff staff(String first, String last, String status) {
         return Staff.builder().schoolId(schoolId).tenantId(tenantId).userId(UUID.randomUUID()).email(first.toLowerCase() + "@school.ng")
                 .firstName(first).lastName(last).schoolSection(SchoolSection.JUNIOR_SECONDARY).primaryRole(StaffRole.FORM_TUTOR)
-                .employmentStatus(status).trcnVerified(false).accountProvisioned(true).build();
+                .employmentStatus(status).dateOfEmployment(realToday.minusYears(2)).trcnVerified(false).accountProvisioned(true).build();
     }
 
     private static LocalDate weekdayOnOrBefore(LocalDate d) {

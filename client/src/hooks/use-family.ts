@@ -7,11 +7,13 @@
 import { useSyncExternalStore } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import api from '@/lib/api-client'
-import type { ChildProfile, FamilyChild, TransferPack } from '@/lib/family/types'
+import type { ChildAttendance, ChildProfile, ChildTimetable, FamilyChild, TransferPack } from '@/lib/family/types'
 
 export const familyKeys = {
   children: ['family', 'children'] as const,
   profile: (id: string) => ['family', 'child', id] as const,
+  attendance: (id: string) => ['family', 'child', id, 'attendance'] as const,
+  timetable: (id: string) => ['family', 'child', id, 'timetable'] as const,
 }
 
 const get = async <T,>(url: string) => (await api.get<T>(url)).data as T
@@ -21,6 +23,12 @@ export const useFamilyChildren = () =>
 
 export const useChildProfile = (id: string | null | undefined) =>
   useQuery({ queryKey: familyKeys.profile(id ?? ''), queryFn: () => get<ChildProfile>(`/family/children/${id}`), enabled: !!id })
+
+export const useChildAttendance = (id: string | null | undefined) =>
+  useQuery({ queryKey: familyKeys.attendance(id ?? ''), queryFn: () => get<ChildAttendance>(`/family/children/${id}/attendance`), enabled: !!id })
+
+export const useChildTimetable = (id: string | null | undefined) =>
+  useQuery({ queryKey: familyKeys.timetable(id ?? ''), queryFn: () => get<ChildTimetable>(`/family/children/${id}/timetable`), enabled: !!id })
 
 // ---- the chosen (real) child, remembered between visits ------------------------------------
 

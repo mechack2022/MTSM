@@ -121,6 +121,20 @@ class ClassSubjectServiceIT {
     }
 
     @Test
+    void aClassLevelCanHaveItsOwnPeriodsForASubject() {
+        UUID maths = subjectId("JSS_MATH");
+        Level saved = service.save("JSS_3", new SaveRequest(List.of(new Entry(maths, "ALL", true, 7))));
+        SubjectLine m = saved.subjects().stream().filter(x -> x.subjectId().equals(maths)).findFirst().orElseThrow();
+        assertThat(m.periodsPerWeek()).isEqualTo(7);
+        assertThat(m.levelPeriods()).isEqualTo(7);
+        // JSS 2 keeps the school's periods
+        SubjectLine other = service.level("JSS_2").subjects().stream().filter(x -> x.subjectId().equals(maths)).findFirst().orElseThrow();
+        assertThat(other.levelPeriods()).isNull();
+        assertThatThrownBy(() -> service.save("JSS_3", new SaveRequest(List.of(new Entry(maths, "ALL", true, 25)))))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("between 1 and 20");
+    }
+
+    @Test
     void savingReplacesTheListAndOnlyOfferedSubjectsOfTheSectionAreAllowed() {
         UUID maths = subjectId("JSS_MATH");
         UUID french = subjectId("JSS_FRN");

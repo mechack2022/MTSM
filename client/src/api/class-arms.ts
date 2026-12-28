@@ -5,9 +5,7 @@ import type {
   UpdateClassArmRequest,
   ClassName,
   ArmName,
-  SchoolSection,
-} from '@/types/class-arm'
-import type { Staff } from '@/types/staff'
+  SchoolSection, EligibleLead } from '@/types/class-arm'
 
 export const classArmsApi = {
   // ============================================================================
@@ -74,7 +72,7 @@ export const classArmsApi = {
 
   // Get eligible staff for a school section (for lead caregiver assignment)
   getEligibleStaffForSection: async (section: SchoolSection) => {
-    return api.get<Staff[]>(`/class-arms/eligible-staff?section=${section}`)
+    return api.get<EligibleLead[]>(`/class-arms/eligible-staff?section=${section}`)
   },
 
   // Get available class names for a school section

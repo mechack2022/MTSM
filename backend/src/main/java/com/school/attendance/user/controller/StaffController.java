@@ -29,6 +29,7 @@ import java.util.UUID;
 public class StaffController {
 
     private final StaffService staffService;
+    private final com.school.attendance.user.service.StaffImportService staffImportService;
 
     @PostMapping
     @PreAuthorize("hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER')")
@@ -68,6 +69,34 @@ public class StaffController {
                 auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_SCHOOL_ADMIN"))
         );
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    /**
+     * Staff Directory › Import staff: a CSV file with one staff member per row. With
+     * {@code check=true} nothing is saved: every row is checked and its problems listed. Without it,
+     * the good rows are added (each with its login), and the others are reported.
+     */
+    @PostMapping(value = "/import", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER')")
+    public com.school.attendance.user.service.StaffImportService.Result importStaff(
+            @RequestParam("file") org.springframework.web.multipart.MultipartFile file,
+            @RequestParam(defaultValue = "true") boolean check,
+            @RequestParam(defaultValue = "false") boolean sendInvitations,
+            @org.springframework.security.core.annotation.AuthenticationPrincipal Jwt jwt,
+            org.springframework.security.core.Authentication auth) throws java.io.IOException {
+        String schoolId = jwt.getClaimAsString("school_id");
+        String tenantId = jwt.getClaimAsString("tenant_id");
+        if (schoolId == null || tenantId == null) {
+            throw new com.school.attendance.common.exception.BusinessException("Your login is not linked to a school. Sign in with a school account.");
+        }
+        if (file == null || file.isEmpty()) throw new com.school.attendance.common.exception.BusinessException("Choose a CSV file.");
+        if (file.getSize() > 2 * 1024 * 1024) throw new com.school.attendance.common.exception.BusinessException("The file is larger than 2 MB.");
+        String userId = jwt.getClaimAsString("user_id") != null ? jwt.getClaimAsString("user_id") : jwt.getSubject();
+        boolean byAdmin = auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_SCHOOL_ADMIN"));
+        String role = byAdmin ? "SCHOOL_ADMIN"
+                : auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_PRINCIPAL")) ? "PRINCIPAL" : "HEAD_TEACHER";
+        return staffImportService.run(UUID.fromString(schoolId), UUID.fromString(tenantId), UUID.fromString(userId),
+                jwt.getClaimAsString("name"), role, file.getBytes(), !check, sendInvitations, byAdmin);
     }
 
     @GetMapping

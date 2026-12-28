@@ -1,0 +1,31 @@
+﻿First name,Last name,Email,Section,Job title,Phone,App access,Department,Qualification,TRCN number,Date of birth,Gender,Employment type,Employment status
+Adaeze,Okafor,adaeze.okafor@example.com,Early Years,Nursery Teacher,+2348151000001,,EYFS & Crèche,NCE,TRCN/2001/10001,1977-02-04,Female,Full Time,Active
+Funmilayo,Adebayo,funmilayo.adebayo@example.com,Early Years,Early Childhood Educator,+2348151000002,,EYFS & Crèche,B.Ed,TRCN/2006/10002,1982-03-07,Female,Full Time,Active
+Halima,Musa,halima.musa@example.com,Early Years,Montessori Lead,+2348151000003,,EYFS & Crèche,B.Ed,TRCN/2011/10003,1987-04-10,Female,Full Time,Active
+Grace,Etim,grace.etim@example.com,Early Years,Early Years Caregiver,+2348151000004,,EYFS & Crèche,OND / HND,TRCN/2016/10004,1992-05-13,Female,Part Time,Active
+Rukayat,Salami,rukayat.salami@example.com,Early Years,Form Tutor,+2348151000005,,EYFS & Crèche,NCE,TRCN/1997/10005,1973-06-16,Female,Full Time,Active
+Chinedu,Eze,chinedu.eze@example.com,Primary,Primary Educator,+2348151000006,,Primary Homeroom,B.Ed,TRCN/2002/10006,1978-07-19,Male,Full Time,Active
+Bisola,Ogunleye,bisola.ogunleye@example.com,Primary,UBE Certified Teacher,+2348151000007,,Primary Homeroom,NCE,TRCN/2007/10007,1983-08-22,Female,Full Time,Active
+Ifeoma,Nwosu,ifeoma.nwosu@example.com,Primary,Primary Literacy Specialist,+2348151000008,,Languages & Literature,B.Ed,TRCN/2012/10008,1988-09-25,Female,Full Time,Active
+Tunde,Bakare,tunde.bakare@example.com,Primary,Primary STEM Instructor,+2348151000009,,Sciences & STEM,B.Sc + PGDE,TRCN/2017/10009,1993-10-01,Male,Full Time,Active
+Esther,Ogbonna,esther.ogbonna@example.com,Primary,Primary Core Specialist,+2348151000010,,Mathematics,B.Ed,TRCN/1998/10010,1974-11-04,Female,Full Time,On leave
+Musa,Garba,musa.garba@example.com,Primary,English Teacher,+2348151000011,,Languages & Literature,B.Ed,TRCN/2003/10011,1979-12-07,Male,Contract,Active
+Patience,Ude,patience.ude@example.com,Primary,Subject Coordinator,+2348151000012,,Primary Homeroom,M.Ed / M.Sc,TRCN/2008/10012,1984-01-10,Female,Full Time,Active
+Emeka,Obi,emeka.obi@example.com,Junior Secondary,Basic Science Teacher,+2348151000013,,Sciences & STEM,B.Sc + PGDE,TRCN/2013/10013,1989-02-13,Male,Full Time,Active
+Aisha,Bello,aisha.bello@example.com,Junior Secondary,Junior Secondary Educator,+2348151000014,,Languages & Literature,B.Ed,TRCN/2018/10014,1994-03-16,Female,Full Time,Active
+Yetunde,Afolabi,yetunde.afolabi@example.com,Junior Secondary,Business Studies Teacher,+2348151000015,,Commercial Studies,B.Sc + PGDE,TRCN/1999/10015,1975-04-19,Female,Full Time,Active
+Kelechi,Umeh,kelechi.umeh@example.com,Junior Secondary,French Teacher,+2348151000016,,Languages & Literature,B.Ed,TRCN/2004/10016,1980-05-22,Male,Full Time,Active
+Segun,Alade,segun.alade@example.com,Junior Secondary,Mathematics Teacher,+2348151000017,,Mathematics,B.Ed,TRCN/2009/10017,1985-06-25,Male,Full Time,Active
+Nkechi,Anyanwu,nkechi.anyanwu@example.com,Junior Secondary,Creative Arts Instructor,+2348151000018,,Vocational & Creative Arts,B.Ed,TRCN/2014/10018,1990-07-01,Female,Part Time,Active
+Usman,Danjuma,usman.danjuma@example.com,Junior Secondary,Pre-Vocational Tech Lead,+2348151000019,,Vocational & Creative Arts,OND / HND,TRCN/2019/10019,1995-08-04,Male,Full Time,Active
+Blessing,Okon,blessing.okon@example.com,Junior Secondary,BECE Coordinator,+2348151000020,,Administration & Operations,M.Ed / M.Sc,TRCN/2000/10020,1976-09-07,Female,Full Time,Active
+Femi,Oladipo,femi.oladipo@example.com,Junior Secondary,CRS Teacher,+2348151000021,,Humanities & Social Studies,B.Ed,TRCN/2005/10021,1981-10-10,Male,Full Time,Active
+Olumide,Adeyemi,olumide.adeyemi@example.com,Senior Secondary,Mathematics Teacher,+2348151000022,,Mathematics,M.Ed / M.Sc,TRCN/2010/10022,1986-11-13,Male,Full Time,Active
+Ngozi,Chukwu,ngozi.chukwu@example.com,Senior Secondary,English Teacher,+2348151000023,,Languages & Literature,B.Ed,TRCN/2015/10023,1991-12-16,Female,Full Time,Active
+Babatunde,Lawal,babatunde.lawal@example.com,Senior Secondary,Physics Teacher,+2348151000024,,Sciences & STEM,B.Sc + PGDE,TRCN/1996/10024,1972-01-19,Male,Full Time,Active
+Zainab,Abdullahi,zainab.abdullahi@example.com,Senior Secondary,Chemistry Teacher,+2348151000025,,Sciences & STEM,B.Sc + PGDE,TRCN/2001/10025,1977-02-22,Female,Full Time,Active
+Chiamaka,Okonkwo,chiamaka.okonkwo@example.com,Senior Secondary,Biology Teacher,+2348151000026,,Sciences & STEM,B.Sc + PGDE,TRCN/2006/10026,1982-03-25,Female,Full Time,Active
+Ibrahim,Sani,ibrahim.sani@example.com,Senior Secondary,Economics Teacher,+2348151000027,,Commercial Studies,B.Sc + PGDE,TRCN/2011/10027,1987-04-01,Male,Full Time,Active
+Folake,Ajayi,folake.ajayi@example.com,Senior Secondary,Literature Teacher,+2348151000028,,Languages & Literature,B.Ed,TRCN/2016/10028,1992-05-04,Female,Contract,Active
+Abdullahi,Yusuf,abdullahi.yusuf@example.com,Senior Secondary,Computer Science Teacher,+2348151000029,,Sciences & STEM,B.Sc + PGDE,TRCN/1997/10029,1973-06-07,Male,Full Time,Active
+Chukwuma,Nnaji,chukwuma.nnaji@example.com,Senior Secondary,Head of Department,+2348151000030,,Sciences & STEM,PhD,TRCN/2002/10030,1978-07-10,Male,Full Time,Active

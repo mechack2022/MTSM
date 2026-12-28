@@ -83,7 +83,7 @@ export function useClassLevel(className: string | null) {
 export function useSaveClassLevel() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (a: { className: string; entries: { subjectId: string; stream: StreamCode; compulsory: boolean }[] }) =>
+    mutationFn: async (a: { className: string; entries: { subjectId: string; stream: StreamCode; compulsory: boolean; periodsPerWeek?: number | null }[] }) =>
       (await api.put<ClassLevel>(`/class-subjects/${a.className}`, { entries: a.entries })).data!,
     onSuccess: (data) => {
       qc.setQueryData(['class-subjects', data.className], data)

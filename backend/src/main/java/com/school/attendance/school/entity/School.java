@@ -64,6 +64,21 @@ public class School {
     private String physicalAddress;
 
     /**
+     * Teaching assignments: may a subject go to a teacher who doesn't have it on their "subjects I
+     * can teach" list? null or "GUIDE": yes, with a reason, and it is flagged. "STRICT": no.
+     */
+    @Column(name = "teaching_subject_policy", length = 20)
+    private String teachingSubjectPolicy;
+
+    /** Most periods a week a teacher may be given (teaching assignments refuse more). Null: 30. A staff member may have their own. */
+    @Column(name = "max_teacher_periods")
+    private Integer maxTeacherPeriods;
+
+    /** Timetable: the school days of the week, e.g. "1,2,3,4,5" (ISO, Monday = 1). Null: Monday to Friday. */
+    @Column(name = "timetable_days", length = 20)
+    private String timetableDays;
+
+    /**
      * Reference to the school head/administrator.
      * This user will have SCHOOL_ADMIN role assigned in the user_roles table.
      */

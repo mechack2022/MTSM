@@ -93,6 +93,14 @@ public class StaffAttendanceController {
         return service.save(AttendanceViewers.of(jwt), date, request);
     }
 
+    /** Close a day: everyone not signed in or marked becomes absent (on leave: excused). */
+    @PostMapping("/register/close")
+    @PreAuthorize(SUPERVISORS)
+    public CloseResult close(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                             @AuthenticationPrincipal Jwt jwt) {
+        return service.closeDay(AttendanceViewers.of(jwt), date);
+    }
+
     /** The date picker's month: {@code month=2026-12}. */
     @GetMapping("/calendar")
     @PreAuthorize(SUPERVISORS)

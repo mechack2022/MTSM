@@ -14,6 +14,11 @@ import com.school.attendance.codeset.service.CodeSetLookupService;
 import com.school.attendance.common.exception.ResourceNotFoundException;
 import com.school.attendance.family.dto.FamilyDtos.ChildProfile;
 import com.school.attendance.family.dto.FamilyDtos.ChildSummary;
+import com.school.attendance.family.dto.FamilyDtos.ChildAttendance;
+import com.school.attendance.family.dto.FamilyDtos.ChildTimetable;
+import com.school.attendance.family.dto.FamilyDtos.CalendarEvent;
+import com.school.attendance.family.dto.FamilyDtos.DayMark;
+import com.school.attendance.family.dto.FamilyDtos.SiblingRate;
 import com.school.attendance.school.entity.School;
 import com.school.attendance.school.repository.SchoolRepository;
 import com.school.attendance.security.TenantContext;
@@ -92,6 +97,13 @@ class FamilyServiceIT {
     @Autowired UserRepository users;
     @Autowired StudentGuardianRepository links;
     @Autowired com.school.attendance.student.service.LeavingNoticeService leavingNotices;
+    @Autowired com.school.attendance.attendance.repository.StudentRegisterRepository registers;
+    @Autowired com.school.attendance.attendance.repository.StudentMarkRepository marks;
+    @Autowired SchoolDays schoolDays;
+    @Autowired com.school.attendance.timetable.repository.TimetablePeriodRepository ttPeriods;
+    @Autowired com.school.attendance.timetable.repository.TimetableLessonRepository ttLessons;
+    @Autowired com.school.attendance.timetable.repository.TimetableRunRepository ttRuns;
+    @Autowired com.school.attendance.academiccalendar.repository.CalendarHolidayRepository holidays;
 
     final UUID tenantId = UUID.randomUUID();
     final UUID college = UUID.randomUUID();
@@ -209,6 +221,78 @@ class FamilyServiceIT {
         assertThat(p.term().term()).isEqualTo("First Term");
         assertThat(p.term().session()).isEqualTo("2026/2027");
         assertThat(p.term().attendance().rate()).isNull(); // no register marked yet
+    }
+
+    @Test
+    void attendanceShowsTheTermDayByDay_andOnlyForMyChildren() {
+        var cal = schoolDays.calendar(tenantId, college);
+        List<LocalDate> days = cal.schoolDays(today.minusDays(40), today.minusDays(1));
+        LocalDate absent = days.get(days.size() - 1), present = days.get(days.size() - 2);
+        for (var e : Map.of(absent, com.school.attendance.attendance.entity.AttendanceStatus.ABSENT,
+                present, com.school.attendance.attendance.entity.AttendanceStatus.PRESENT).entrySet()) {
+            var reg = registers.save(com.school.attendance.attendance.entity.StudentRegister.builder().tenantId(tenantId).schoolId(college)
+                    .classArmId(tolu.getClassArmId()).date(e.getKey()).takenAt(LocalDateTime.now()).build());
+            marks.save(com.school.attendance.attendance.entity.StudentMark.builder().registerId(reg.getId()).tenantId(tenantId).schoolId(college)
+                    .classArmId(tolu.getClassArmId()).studentId(tolu.getId()).date(e.getKey()).status(e.getValue())
+                    .reason(e.getValue() == com.school.attendance.attendance.entity.AttendanceStatus.ABSENT ? "Malaria" : null).build());
+        }
+
+        ChildAttendance a = family.attendance(tolu.getId());
+
+        assertThat(a.term()).isEqualTo("First Term");
+        assertThat(a.counts().present()).isEqualTo(1);
+        assertThat(a.counts().absent()).isEqualTo(1);
+        assertThat(a.counts().rate()).isEqualTo(50);
+        assertThat(a.marks()).extracting(DayMark::date).containsExactly(present, absent);
+        assertThat(a.marks().get(1).reason()).isEqualTo("Malaria");
+        // Every other school day so far had no register: not recorded, never assumed absent
+        assertThat(a.notRecorded()).hasSize(days.size() - 2).doesNotContain(present, absent);
+        assertThat(a.family()).extracting(SiblingRate::firstName).contains("Tolulope", "Ifeoluwa");
+
+        assertThatThrownBy(() -> family.attendance(neighbour.getId())).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void timetableShowsTheClassWeekOnlyOncePublished_andTheSchoolsDates() {
+        var term = terms.findAll().stream().filter(t -> tenantId.equals(t.getTenantId())).findFirst().orElseThrow();
+        holidays.save(com.school.attendance.academiccalendar.entity.CalendarHoliday.builder().sessionId(term.getSessionId()).tenantId(tenantId)
+                .name("Inter-house sports").startDate(today.plusDays(3)).endDate(today.plusDays(3))
+                .type(com.school.attendance.academiccalendar.entity.HolidayType.SCHOOL_EVENT).statutory(false).build());
+        var p1 = ttPeriods.save(com.school.attendance.timetable.entity.TimetablePeriod.builder().tenantId(tenantId).schoolId(college)
+                .schoolSection(SchoolSection.JUNIOR_SECONDARY).sequence(1).label("Period 1").startTime(java.time.LocalTime.of(8, 0))
+                .endTime(java.time.LocalTime.of(8, 40)).kind("LESSON").build());
+        ttLessons.save(com.school.attendance.timetable.entity.TimetableLesson.builder().tenantId(tenantId).schoolId(college).termId(term.getId())
+                .classArmId(tolu.getClassArmId()).dayOfWeek(1).periodId(p1.getId()).subjectId(UUID.randomUUID()).locked(false).build());
+
+        ChildTimetable t = family.timetable(tolu.getId());
+        assertThat(t.term()).isEqualTo("First Term");
+        assertThat(t.published()).isFalse();
+        assertThat(t.lessons()).isEmpty();
+        assertThat(t.periods()).hasSize(1);
+        assertThat(t.days()).containsExactly(1, 2, 3, 4, 5);
+        assertThat(t.events()).extracting(CalendarEvent::title).contains("First Term begins", "First Term ends", "Inter-house sports");
+        assertThat(t.events()).filteredOn(e -> e.title().equals("Inter-house sports")).singleElement()
+                .satisfies(e -> assertThat(e.kind()).isEqualTo("EVENT"));
+
+        ttRuns.save(com.school.attendance.timetable.entity.TimetableRun.builder().tenantId(tenantId).schoolId(college).termId(term.getId())
+                .publishedAt(LocalDateTime.now()).build());
+        t = family.timetable(tolu.getId());
+        assertThat(t.published()).isTrue();
+        assertThat(t.lessons()).singleElement().satisfies(l -> assertThat(l.day()).isEqualTo(1));
+        assertThat(t.ownDays()).isEmpty();
+
+        // A short Friday comes apart from the usual day
+        ttPeriods.save(com.school.attendance.timetable.entity.TimetablePeriod.builder().tenantId(tenantId).schoolId(college)
+                .schoolSection(SchoolSection.JUNIOR_SECONDARY).dayOfWeek(5).sequence(1).label("Period 1").startTime(java.time.LocalTime.of(8, 0))
+                .endTime(java.time.LocalTime.of(8, 30)).kind("LESSON").build());
+        t = family.timetable(tolu.getId());
+        assertThat(t.periods()).singleElement().satisfies(p -> assertThat(p.id()).isEqualTo(p1.getId()));
+        assertThat(t.ownDays()).singleElement().satisfies(d -> {
+            assertThat(d.day()).isEqualTo(5);
+            assertThat(d.periods()).hasSize(1);
+        });
+
+        assertThatThrownBy(() -> family.timetable(neighbour.getId())).isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test

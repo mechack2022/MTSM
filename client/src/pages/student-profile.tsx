@@ -14,7 +14,7 @@ import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
 import { CodeSetLabel } from '@/components/code-sets/CodeSetField'
 import { ArchiveModal, ChangeClassModal, DeleteStudentModal, RestoreModal } from '@/components/students/StudentModals'
 import { AddGuardianModal, EditGuardianModal, RemoveGuardianModal, ReplaceGuardianModal } from '@/components/students/GuardianModals'
-import { useDismissLeavingNotice, useLeavingNotices, useMakePrimaryGuardian, useStudent, useStudentGuardians, useStudentHistory } from '@/hooks/use-students'
+import { useDismissLeavingNotice, useLeavingNotices, useMakePrimaryGuardian, useSendGuardianLogins, useChangeClassStart, useStudent, useStudentGuardians, useStudentHistory } from '@/hooks/use-students'
 import { useReferenceData } from '@/hooks/use-locations'
 import { useSessionOptions } from '@/hooks/use-academic-calendar'
 import { useAuth } from '@/store'
@@ -84,6 +84,82 @@ function Card({ title, action, children }: { title: string; action?: ReactNode; 
       </div>
       {children}
     </section>
+  )
+}
+
+/**
+ * An existing learner's first day in class: registers and figures count from it. The school may
+ * move it within the term they joined, up to the day they were enrolled.
+ */
+function InClassSince({ student: s, canEdit }: { student: Student; canEdit: boolean }) {
+  const [open, setOpen] = useState(false)
+  const [date, setDate] = useState(s.inClassSince ?? '')
+  const [reason, setReason] = useState('')
+  const change = useChangeClassStart(s.id)
+  const editable = canEdit && !!s.inClassSinceEarliest && !!s.inClassSinceLatest
+  if (!open) {
+    return (
+      <span className="flex items-center gap-2 flex-wrap">
+        {fmtDate(s.inClassSince)}
+        {editable && (
+          <button
+            onClick={() => {
+              setDate(s.inClassSince ?? '')
+              setOpen(true)
+            }}
+            className="text-xs font-semibold text-blue-600 hover:underline"
+          >
+            Change
+          </button>
+        )}
+      </span>
+    )
+  }
+  const bad = !date || date < (s.inClassSinceEarliest ?? '') || date > (s.inClassSinceLatest ?? '')
+  return (
+    <span className="flex flex-col gap-2 mt-1">
+      <input
+        type="date"
+        value={date}
+        min={s.inClassSinceEarliest ?? undefined}
+        max={s.inClassSinceLatest ?? undefined}
+        onChange={(e) => setDate(e.target.value)}
+        className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm"
+      />
+      <input
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        maxLength={300}
+        placeholder="Why (optional), e.g. in the class since resumption"
+        className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm font-normal"
+      />
+      <span className="text-[11px] text-gray-500 font-normal">
+        Between {fmtDate(s.inClassSinceEarliest)} (the term began) and {fmtDate(s.inClassSinceLatest)}. Their registers from that day can then be filled in.
+      </span>
+      <span className="flex gap-2">
+        <button
+          disabled={bad || change.isPending}
+          onClick={() =>
+            change.mutate(
+              { date, reason: reason.trim() || undefined },
+              {
+                onSuccess: () => {
+                  toast.success('Start date saved')
+                  setOpen(false)
+                },
+                onError: (err: any) => toast.error(err?.message || 'Could not change the start date'),
+              }
+            )
+          }
+          className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold disabled:opacity-50"
+        >
+          {change.isPending ? 'Saving…' : 'Save'}
+        </button>
+        <button onClick={() => setOpen(false)} className="px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold">
+          Cancel
+        </button>
+      </span>
+    </span>
   )
 }
 
@@ -166,6 +242,16 @@ export default function StudentProfilePage() {
   const { data: reference } = useReferenceData()
   const { sessions } = useSessionOptions()
   const makePrimary = useMakePrimaryGuardian(id ?? '')
+  const sendLogins = useSendGuardianLogins()
+  const onSendLogin = (g: StudentGuardianSummary) =>
+    sendLogins.mutate([id ?? ''], {
+      onSuccess: (r) => {
+        // Sends every held-back login of this learner's guardians
+        if (r.sent) toast.success(r.sent === 1 ? `Login emailed to ${formatPersonName(g.fullName)}` : `${r.sent} guardian logins emailed`)
+        else if (r.failed.length) toast.error(r.failed[0])
+        else toast.success('Their login had already been sent.')
+      },
+    })
   const [modal, setModal] = useState<ModalState>(null)
   const [showPastGuardians, setShowPastGuardians] = useState(false)
   // A parent said the learner has left (family portal)
@@ -382,6 +468,11 @@ export default function StudentProfilePage() {
                     <Field label="Enrolled on" locked={lockedAtAdmission}>
                       {fmtDate(s.createdAt)}
                     </Field>
+                    {s.inClassSince && (
+                      <Field label="In class since (attendance counts from)">
+                        <InClassSince student={s} canEdit={perms.canManage} />
+                      </Field>
+                    )}
                     <Field label="Residency">
                       <CodeSetLabel codeSet="RESIDENCY_STATUS" value={s.residencyStatus} />
                     </Field>
@@ -498,17 +589,35 @@ export default function StudentProfilePage() {
                               {g.primary && ' • Primary'}
                             </p>
                           </div>
-                          <span
-                            className={`px-2 py-0.5 rounded text-[11px] font-bold flex-shrink-0 ${
-                              g.emailVerified ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'
-                            }`}
-                            title={g.emailVerified ? 'Email verified; can sign in' : 'Has not confirmed the verification email yet'}
-                          >
-                            {g.emailVerified ? 'Verified' : 'Pending verification'}
-                          </span>
+                          {g.loginPending ? (
+                            <span
+                              className="px-2 py-0.5 rounded text-[11px] font-bold flex-shrink-0 bg-amber-100 text-amber-800"
+                              title="Their account was made by an import but their login hasn't been emailed yet"
+                            >
+                              Login not sent
+                            </span>
+                          ) : (
+                            <span
+                              className={`px-2 py-0.5 rounded text-[11px] font-bold flex-shrink-0 ${
+                                g.emailVerified ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'
+                              }`}
+                              title={g.emailVerified ? 'Email verified; can sign in' : 'Has not confirmed the verification email yet'}
+                            >
+                              {g.emailVerified ? 'Verified' : 'Pending verification'}
+                            </span>
+                          )}
                         </div>
                         <p className="text-sm text-gray-700 break-all">{g.email}</p>
                         <p className="text-sm text-gray-700">{g.phone ?? '—'}</p>
+                        {g.loginPending && perms.canManage && !archived && (
+                          <button
+                            onClick={() => onSendLogin(g)}
+                            disabled={sendLogins.isPending}
+                            className="w-full mt-1 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold disabled:opacity-50"
+                          >
+                            {sendLogins.isPending ? 'Sending…' : 'Send login email'}
+                          </button>
+                        )}
                         {perms.canManageGuardians && !archived && (
                           <div className="flex flex-wrap gap-x-3 gap-y-1 pt-1 text-xs font-semibold">
                             <button onClick={() => setModal({ kind: 'editGuardian', guardian: g })} className="text-blue-600 hover:underline">

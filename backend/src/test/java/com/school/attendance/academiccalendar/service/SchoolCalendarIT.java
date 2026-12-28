@@ -39,7 +39,7 @@ import static org.mockito.Mockito.when;
 @DataJpaTest
 @ActiveProfiles("test")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({AcademicCalendarService.class, CalendarScope.class, SchoolDays.class})
+@Import({AcademicCalendarService.class, CalendarScope.class, SchoolDays.class, TenantCalendarOverview.class})
 class SchoolCalendarIT {
 
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
@@ -105,6 +105,46 @@ class SchoolCalendarIT {
     SessionResponse ownJanuaryYear() {
         return service.createSchoolSession(request("2026/2027", "2026-11-02", "2027-10-29",
                 term("2026-11-02", "2027-02-26"), term("2027-03-15", "2027-06-25"), term("2027-07-12", "2027-10-29")));
+    }
+
+    @Autowired com.school.attendance.tenant.repository.TenantRepository tenants;
+    @Autowired TenantCalendarOverview overview;
+
+    @Test
+    void enforcingTheGroupCalendarMovesSchoolsBackAndStopsNewOwnSessions() {
+        var t = tenants.save(com.school.attendance.tenant.entity.Tenant.builder().code("T" + System.nanoTime() % 100000).name("Policy group")
+                .contactUserId(UUID.randomUUID()).build());
+        when(ctx.getCurrentTenantId()).thenReturn(Optional.of(t.getId()));
+        SessionResponse groupSession = service.activate(service.createSession(request("2026/2027", "2026-09-07", "2027-07-23",
+                term("2026-09-07", "2026-12-18"), term("2027-01-11", "2027-04-09"), term("2027-04-26", "2027-07-23"))).getId());
+        asSchoolAdmin(schoolA);
+        SessionResponse own = ownJanuaryYear();
+        service.activate(own.getId());
+        assertThat(scope.currentFor(t.getId(), schoolA)).map(AcademicSession::getId).contains(own.getId());
+        assertThat(service.calendarPolicy(t.getId())).isEqualTo("ALLOW");
+
+        // Only the tenant admin sets the policy
+        assertThatThrownBy(() -> service.setCalendarPolicy("ENFORCE")).isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        asTenantAdmin();
+        assertThat(service.setCalendarPolicy("enforce")).isEqualTo(1);
+        assertThat(service.calendarPolicy(t.getId())).isEqualTo("ENFORCE");
+        var o = overview.overview();
+        assertThat(o.policy()).isEqualTo("ENFORCE");
+        assertThat(o.sessions()).extracting(x -> x.sessionId()).containsExactly(groupSession.getId());
+        assertThat(o.sessions().get(0).checksum()).startsWith("SHA-256 ").hasSize(20);
+        assertThat(o.sessions().get(0).learners()).isZero();
+
+        // School A is back on the group calendar; its used session is archived, not deleted
+        assertThat(scope.currentFor(t.getId(), schoolA)).map(AcademicSession::getId).contains(groupSession.getId());
+        assertThat(sessions.findById(own.getId())).get().satisfies(x -> assertThat(x.isReturnedToTenant()).isTrue());
+
+        asSchoolAdmin(schoolA);
+        assertThatThrownBy(this::ownJanuaryYear).isInstanceOf(com.school.attendance.common.exception.BusinessException.class)
+                .hasMessageContaining("group calendar");
+        asTenantAdmin();
+        service.setCalendarPolicy("ALLOW");
+        asSchoolAdmin(schoolA);
+        assertThat(ownJanuaryYear().getSchoolId()).isEqualTo(schoolA);
     }
 
     @Test

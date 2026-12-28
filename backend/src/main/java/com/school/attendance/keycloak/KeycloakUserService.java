@@ -55,7 +55,8 @@ public class KeycloakUserService {
 
             // Try to update password, but don't fail if it doesn't work
             try {
-                setUserPassword(userId, password, false);
+                // Temporary, as for a new login; only the platform admin's configured password is kept as it is
+                setUserPassword(userId, password, !"platform_admin".equals(role));
                 log.info("Updated password for existing user: {}", email);
             } catch (Exception e) {
                 log.warn("Could not update password for existing user {}: {}. User can still login with their existing password.",
@@ -282,9 +283,32 @@ public class KeycloakUserService {
         return Boolean.TRUE.equals(user.isEnabled()) && (pending == null || !pending.contains("UPDATE_PASSWORD"));
     }
 
+    /** True while the login still has a temporary password nobody has replaced (enabled or not). */
+    public boolean isWaitingForFirstPassword(String userId) {
+        List<String> pending = keycloak.realm(config.getRealm()).users().get(userId).toRepresentation().getRequiredActions();
+        return pending != null && pending.contains("UPDATE_PASSWORD");
+    }
+
     public boolean isUserEnabled(String userId) {
         RealmResource realmResource = keycloak.realm(config.getRealm());
         return Boolean.TRUE.equals(realmResource.users().get(userId).toRepresentation().isEnabled());
+    }
+
+    /**
+     * The email address is known to work (the school emailed this login its temporary password,
+     * which is only in that inbox): mark it verified and drop the verify-email step, so the first
+     * sign-in only asks for a new password. Returns true when something changed.
+     */
+    public boolean confirmEmail(String userId) {
+        UserResource userResource = keycloak.realm(config.getRealm()).users().get(userId);
+        UserRepresentation user = userResource.toRepresentation();
+        List<String> pending = user.getRequiredActions() == null ? List.of() : user.getRequiredActions();
+        if (Boolean.TRUE.equals(user.isEmailVerified()) && !pending.contains("VERIFY_EMAIL")) return false;
+        user.setEmailVerified(true);
+        user.setRequiredActions(pending.stream().filter(a -> !"VERIFY_EMAIL".equals(a)).toList());
+        userResource.update(user);
+        log.info("Email confirmed by the school's invitation for user: {}", userId);
+        return true;
     }
 
     public void setEmailVerified(String userId, boolean verified) {

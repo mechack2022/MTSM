@@ -10,8 +10,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Learners enrolled before learner_placements existed get one placement in their current arm,
- * from the start of the term they were enrolled into (else the session, else the day the record
- * was made); an archived learner's ends on the day they were archived. Idempotent.
+ * from the day the record was made (attendance counts a learner only from when they joined); an archived learner's ends on the day they were archived. Idempotent.
  */
 @Slf4j
 @Component
@@ -28,7 +27,7 @@ public class LearnerPlacementBackfill {
                     INSERT INTO learner_placements (id, tenant_id, school_id, student_id, session_id, class_arm_id,
                                                     start_date, end_date, reason, created_at, created_by)
                     SELECT gen_random_uuid(), s.tenant_id, s.school_id, s.id, s.academic_session_id, s.class_arm_id,
-                           LEAST(COALESCE(t.start_date, ss.start_date, s.created_at::date), s.created_at::date),
+                           s.created_at::date,
                            CASE WHEN s.status = 'ARCHIVED' THEN COALESCE(s.archived_at::date, CURRENT_DATE) END,
                            'RECORDED', now(), NULL
                     FROM students s

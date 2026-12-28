@@ -437,6 +437,15 @@ export function StudentRecordDialog({ studentId, onClose }: { studentId: string;
                     {r.termToDate[s.toLowerCase() as 'present']} {STATUS_META[s].label.toLowerCase()}
                   </span>
                 ))}
+                {r.notRecordedDays > 0 && (
+                  <span
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600"
+                    title="School days the class register wasn't taken. They are not in the rate."
+                  >
+                    <Icon name="help" className="text-[13px]" />
+                    {r.notRecordedDays} not recorded
+                  </span>
+                )}
               </div>
             </div>
           </div>

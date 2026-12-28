@@ -29,10 +29,18 @@ public class ClassArmService {
     private final StaffRepository staffRepository;
     private final UserRepository userRepository;
     private final com.school.attendance.school.service.SchoolTiers schoolTiers;
+    private final org.springframework.beans.factory.ObjectProvider<com.school.attendance.audit.service.AuditLogService> audit;
+
+    private static final java.util.Set<String> CAN_LEAD = java.util.Set.of("ACTIVE", "ON_LEAVE");
 
     @Transactional
     public ClassArmResponse createClassArm(UUID schoolId, UUID tenantId, UUID createdBy,
                                            CreateClassArmRequest request) {
+        return createClassArm(schoolId, tenantId, createdBy, request, new com.school.attendance.classmanagement.dto.ArmActor(createdBy, null, null));
+    }
+
+    public ClassArmResponse createClassArm(UUID schoolId, UUID tenantId, UUID createdBy,
+                                           CreateClassArmRequest request, com.school.attendance.classmanagement.dto.ArmActor actor) {
         log.info("Creating class arm: {} {} for school: {}", request.getClassName(), request.getArmName(), schoolId);
         // Only classes of the tiers this school offers
         schoolTiers.require(schoolId, request.getSchoolSection());
@@ -69,6 +77,7 @@ public class ClassArmService {
                 .capacity(request.getCapacity())
                 .currentEnrollment(0)
                 .leadCaregiverId(request.getLeadCaregiverId())
+                .room(blankToNull(request.getRoom()))
                 .academicYearId(request.getAcademicYearId())
                 .isActive(request.getIsActive())
                 .createdBy(createdBy)
@@ -76,6 +85,7 @@ public class ClassArmService {
 
         ClassArm savedClassArm = classArmRepository.save(classArm);
         log.info("Created class arm: {} with ID: {}", savedClassArm.getFullName(), savedClassArm.getId());
+        if (savedClassArm.getLeadCaregiverId() != null) leadChanged(savedClassArm, null, savedClassArm.getLeadCaregiverId(), actor, null);
 
         return toClassArmResponse(savedClassArm);
     }
@@ -116,6 +126,11 @@ public class ClassArmService {
     @Transactional
     public ClassArmResponse updateClassArm(UUID id, UUID schoolId, UUID updatedBy,
                                            UpdateClassArmRequest request) {
+        return updateClassArm(id, schoolId, updatedBy, request, new com.school.attendance.classmanagement.dto.ArmActor(updatedBy, null, null));
+    }
+
+    public ClassArmResponse updateClassArm(UUID id, UUID schoolId, UUID updatedBy,
+                                           UpdateClassArmRequest request, com.school.attendance.classmanagement.dto.ArmActor actor) {
         ClassArm classArm = classArmRepository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Class arm not found with id: " + id));
 
@@ -166,12 +181,25 @@ public class ClassArmService {
             classArm.setCapacity(request.getCapacity());
         }
 
-        if (request.getLeadCaregiverId() != null) {
+        UUID previousLead = classArm.getLeadCaregiverId();
+        if (Boolean.TRUE.equals(request.getRemoveLeadCaregiver())) {
+            classArm.setLeadCaregiverId(null);
+        } else if (request.getLeadCaregiverId() != null && !request.getLeadCaregiverId().equals(previousLead)) {
             validateLeadCaregiver(request.getLeadCaregiverId(), classArm.getSchoolSection(), schoolId, classArm.getId());
             classArm.setLeadCaregiverId(request.getLeadCaregiverId());
         }
 
+        if (request.getRoom() != null) {
+            classArm.setRoom(blankToNull(request.getRoom()));
+        }
+
         if (request.getIsActive() != null) {
+            // An inactive class takes no new learners and has no register: only an empty class can be closed
+            if (!request.getIsActive() && Boolean.TRUE.equals(classArm.getIsActive())
+                    && classArm.getCurrentEnrollment() != null && classArm.getCurrentEnrollment() > 0) {
+                throw new IllegalArgumentException(classArm.getFullName() + " has " + classArm.getCurrentEnrollment()
+                        + " learner(s). Move them to another class before deactivating it.");
+            }
             classArm.setIsActive(request.getIsActive());
         }
 
@@ -179,6 +207,9 @@ public class ClassArmService {
 
         ClassArm updatedClassArm = classArmRepository.save(classArm);
         log.info("Updated class arm: {} - {}", updatedClassArm.getId(), updatedClassArm.getFullName());
+        if (!java.util.Objects.equals(previousLead, updatedClassArm.getLeadCaregiverId())) {
+            leadChanged(updatedClassArm, previousLead, updatedClassArm.getLeadCaregiverId(), actor, null);
+        }
 
         return toClassArmResponse(updatedClassArm);
     }
@@ -229,21 +260,73 @@ public class ClassArmService {
      * - Employment status is ACTIVE or ON_LEAVE
      */
     @Transactional(readOnly = true)
-    public List<Staff> getEligibleStaffForSection(UUID schoolId, SchoolSection section) {
-        List<Staff> sectionStaff = staffRepository.findBySchoolIdAndSchoolSectionAndDeletedAtIsNull(schoolId, section);
-
-        return sectionStaff.stream()
-                .filter(staff -> staff.getAccountActivatedAt() != null) // Must have activated account
-                .filter(staff -> staff.getUserId() != null) // Must have user account
-                .filter(staff -> {
-                    // Check if email is verified via User entity
-                    return userRepository.findByKeycloakId(staff.getUserId().toString())
-                            .map(User::getEmailVerified)
-                            .orElse(false);
+    /**
+     * Every staff member of the section who still works at the school (active or on leave), with
+     * whether they have signed in yet and the class they already lead, if any.
+     */
+    public List<com.school.attendance.classmanagement.dto.EligibleLead> getEligibleStaffForSection(UUID schoolId, SchoolSection section) {
+        java.util.Map<UUID, ClassArm> led = new java.util.HashMap<>();
+        for (ClassArm a : classArmRepository.findBySchoolIdAndDeletedAtIsNull(schoolId)) {
+            if (a.getLeadCaregiverId() != null) led.put(a.getLeadCaregiverId(), a);
+        }
+        return staffRepository.findBySchoolIdAndSchoolSectionAndDeletedAtIsNull(schoolId, section).stream()
+                .filter(st -> st.getEmploymentStatus() == null || CAN_LEAD.contains(st.getEmploymentStatus().toUpperCase()))
+                .sorted(java.util.Comparator.comparing((Staff st) -> st.getLastName().toLowerCase()).thenComparing(st -> st.getFirstName().toLowerCase()))
+                .map(st -> {
+                    ClassArm a = led.get(st.getId());
+                    return new com.school.attendance.classmanagement.dto.EligibleLead(st.getId(), st.getFullName(), st.getStaffNumber(),
+                            st.getPrimaryRole() == null ? null : st.getPrimaryRole().getDisplayName(),
+                            st.getAccountActivatedAt() != null, "ON_LEAVE".equalsIgnoreCase(st.getEmploymentStatus()),
+                            a == null ? null : a.getId(), a == null ? null : a.getFullName());
                 })
-                .filter(staff -> "ACTIVE".equals(staff.getEmploymentStatus()) ||
-                                 "ON_LEAVE".equals(staff.getEmploymentStatus())) // Active or temporarily away
                 .toList();
+    }
+
+    /**
+     * A staff member left (suspended, inactive, terminated or deleted): they stop leading their
+     * class, which then shows "Pending allocation". Audited. Returns the classes released.
+     */
+    @Transactional
+    public List<String> releaseLeader(Staff staff, String why, com.school.attendance.classmanagement.dto.ArmActor actor) {
+        List<String> names = new java.util.ArrayList<>();
+        for (ClassArm a : classArmRepository.findBySchoolIdAndLeadCaregiver(staff.getSchoolId(), staff.getId())) {
+            a.setLeadCaregiverId(null);
+            a.setUpdatedBy(actor.userId());
+            classArmRepository.save(a);
+            names.add(a.getFullName());
+            leadChanged(a, staff.getId(), null, actor, why);
+        }
+        return names;
+    }
+
+    /** One audit entry per change of a class's lead teacher. */
+    private void leadChanged(ClassArm arm, UUID from, UUID to, com.school.attendance.classmanagement.dto.ArmActor actor, String why) {
+        String fromName = from == null ? null : staffRepository.findById(from).map(Staff::getFullName).orElse("a former staff member");
+        String toName = to == null ? null : staffRepository.findById(to).map(Staff::getFullName).orElse("a staff member");
+        String role = arm.getSchoolSection() == SchoolSection.EARLY_YEARS ? "lead caregiver" : "class teacher";
+        String title = to == null ? "Class teacher removed" : from == null ? "Class teacher assigned" : "Class teacher changed";
+        String text = to == null
+                ? fromName + " is no longer " + role + " of " + arm.getFullName() + (why != null ? " (" + why + ")" : "") + ". The class needs a new " + role + "."
+                : from == null ? toName + " is now " + role + " of " + arm.getFullName() + "."
+                : arm.getFullName() + ": " + role + " changed from " + fromName + " to " + toName + ".";
+        try {
+            var service = audit.getIfAvailable();
+            if (service == null) return;
+            service.createAuditLog(com.school.attendance.audit.dto.CreateAuditLogRequest.builder()
+                    .tenantId(arm.getTenantId()).schoolId(arm.getSchoolId())
+                    .userId(actor.userId()).userName(actor.name() == null ? "School staff" : actor.name())
+                    .userRole(actor.role() == null ? "SCHOOL_ADMIN" : actor.role()).severity("INFO")
+                    .category(com.school.attendance.audit.enums.AuditLogCategory.STAFF_APPOINTMENT)
+                    .affectedEntity(arm.getFullName()).affectedEntityType("Class").affectedEntityId(arm.getId())
+                    .eventTitle(title).eventDescription(text).isSystemGenerated(actor.userId() == null)
+                    .build());
+        } catch (RuntimeException e) {
+            log.warn("Could not audit the class teacher change for {}: {}", arm.getFullName(), e.getMessage());
+        }
+    }
+
+    private static String blankToNull(String v) {
+        return v == null || v.isBlank() ? null : v.trim();
     }
 
     /**
@@ -269,28 +352,11 @@ public class ClassArmService {
                             ", but staff is in: " + staff.getSchoolSection());
         }
 
-        // Must have activated account
-        if (staff.getAccountActivatedAt() == null) {
-            throw new IllegalArgumentException("Staff member has not activated their account yet");
-        }
-
-        // Must have verified email
-        if (staff.getUserId() != null) {
-            User user = userRepository.findByKeycloakId(staff.getUserId().toString())
-                    .orElseThrow(() -> new ResourceNotFoundException("User account not found for staff"));
-
-            if (!Boolean.TRUE.equals(user.getEmailVerified())) {
-                throw new IllegalArgumentException("Staff member's email is not verified");
-            }
-        } else {
-            throw new IllegalArgumentException("Staff member does not have a user account");
-        }
-
+        // A teacher who hasn't signed in yet can still be given the class: they take its register once they do
         // Must be active or on leave
-        if (!"ACTIVE".equals(staff.getEmploymentStatus()) && !"ON_LEAVE".equals(staff.getEmploymentStatus())) {
-            throw new IllegalArgumentException(
-                    "Staff member must have ACTIVE or ON_LEAVE employment status. Current status: " +
-                            staff.getEmploymentStatus());
+        if (staff.getEmploymentStatus() != null && !CAN_LEAD.contains(staff.getEmploymentStatus().toUpperCase())) {
+            throw new IllegalArgumentException(staff.getFullName() + " is " + staff.getEmploymentStatus().toLowerCase().replace('_', ' ')
+                    + ", so can't lead a class. Pick someone who is active or on leave.");
         }
 
         // Check if staff is already assigned to another class arm
@@ -331,6 +397,7 @@ public class ClassArmService {
                 .availableCapacity(classArm.getAvailableCapacity())
                 .isFull(classArm.isFull())
                 .academicYearId(classArm.getAcademicYearId())
+                .room(classArm.getRoom())
                 .isActive(classArm.getIsActive())
                 .createdAt(classArm.getCreatedAt())
                 .updatedAt(classArm.getUpdatedAt())
@@ -345,6 +412,8 @@ public class ClassArmService {
                         builder.leadCaregiverId(staff.getId());
                         builder.leadCaregiverName(staff.getFullName());
                         builder.leadCaregiverEmail(staff.getEmail());
+                        builder.leadCaregiverSignedIn(staff.getAccountActivatedAt() != null);
+                        builder.leadCaregiverOnLeave("ON_LEAVE".equalsIgnoreCase(staff.getEmploymentStatus()));
                     });
         }
 

@@ -53,7 +53,7 @@ public class ClassArm {
     private String fullName; // Computed: "Crèche Sunshine"
 
     @Column(name = "capacity", nullable = false)
-    private Integer capacity; // Max 30
+    private Integer capacity; // Max 60
 
     @Column(name = "current_enrollment", nullable = false)
     private Integer currentEnrollment = 0;
@@ -61,6 +61,10 @@ public class ClassArm {
     /** Senior Secondary only: SCIENCE, ARTS or COMMERCIAL ({@link com.school.attendance.subject.entity.ClassStream}); null = not set. */
     @Column(name = "stream", length = 20)
     private String stream;
+
+    /** The room or venue, e.g. "Room J-204 - Technology Lab Wing". */
+    @Column(name = "room", length = 120)
+    private String room;
 
     @Column(name = "lead_caregiver_id")
     private UUID leadCaregiverId; // FK to Staff

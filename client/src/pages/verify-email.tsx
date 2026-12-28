@@ -221,7 +221,7 @@ export default function VerifyEmailPage() {
                         </button>
                       </div>
                       <p className="text-xs text-amber-600 mt-2">
-                        Please change this password after your first login for security.
+                        Copy it now: it is not kept anywhere. You will choose your own password when you first sign in. If you lose it before then, open the link in your email again for a new one (within 7 days); only the newest works.
                       </p>
                     </div>
 
@@ -254,6 +254,12 @@ export default function VerifyEmailPage() {
                       </div>
                     </div>
                   </div>
+                )}
+
+                {!verificationData?.metadata?.tempPassword && (
+                  <p className="text-sm text-gray-600 mb-6">
+                    Sign in with the password you already chose. If you have never signed in, open the link in your email again in a few minutes, or contact your administrator.
+                  </p>
                 )}
 
                 {/* Login Button */}

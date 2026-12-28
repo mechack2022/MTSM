@@ -76,6 +76,13 @@ public class User {
     @Column(name = "first_signed_in_at")
     private LocalDateTime firstSignedInAt;
 
+    /**
+     * A guardian login made without emailing it (learner import with emails held back): true until
+     * the school sends it ({@code GuardianAccountService.sendLogin}). Null or false: it was sent.
+     */
+    @Column(name = "login_email_pending")
+    private Boolean loginEmailPending;
+
     // Audit fields
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

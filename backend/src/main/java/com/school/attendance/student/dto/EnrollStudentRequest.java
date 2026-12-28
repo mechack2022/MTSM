@@ -91,6 +91,13 @@ public class EnrollStudentRequest {
     @jakarta.validation.constraints.Size(max = 40, message = "Keep the admission number under 40 characters")
     private String existingAdmissionNumber;
 
+    /**
+     * Existing learner only: the day they started in this class, when earlier than today (a school
+     * joining the system mid-term). Between the first day of the term they join and today. Empty:
+     * the enrolment day. Their registers and figures count from this day.
+     */
+    private LocalDate classStartDate;
+
     /** The school confirmed this is a different child from a learner with the same name and date of birth. */
     private boolean confirmNotDuplicate;
 

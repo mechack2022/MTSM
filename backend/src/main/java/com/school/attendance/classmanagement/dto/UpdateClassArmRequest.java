@@ -18,10 +18,18 @@ public class UpdateClassArmRequest {
     private ArmName armName;
 
     @Min(value = 1, message = "Capacity must be at least 1")
-    @Max(value = 30, message = "Capacity cannot exceed 30 learners")
+    @Max(value = 60, message = "Capacity cannot exceed 60 learners")
     private Integer capacity;
 
-    private UUID leadCaregiverId; // Can be set to null to unassign
+    /** null keeps the current lead teacher; use {@code removeLeadCaregiver} to take them off. */
+    private UUID leadCaregiverId;
+
+    /** True: the class has no lead teacher any more ("assign later"). */
+    private Boolean removeLeadCaregiver;
+
+    /** The room or venue, e.g. "Room J-204". null keeps it; blank clears it. */
+    @jakarta.validation.constraints.Size(max = 120, message = "Keep the room under 120 characters")
+    private String room;
 
     private Boolean isActive;
 }

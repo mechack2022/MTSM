@@ -1,0 +1,31 @@
+﻿First name,Last name,Email,Section,Job title,Phone,App access,Department,Qualification,TRCN number,Date of birth,Gender,Employment type,Employment status
+Obinna,Agu,obinna.agu@example.com,Junior Secondary,Basic Science Teacher,+2348152000001,,Sciences & STEM,B.Sc + PGDE,TRCN/2001/20001,1977-02-04,Male,Full Time,Active
+Hauwa,Ahmed,hauwa.ahmed@example.com,Junior Secondary,Junior Secondary Educator,+2348152000002,,Languages & Literature,B.Ed,TRCN/2006/20002,1982-03-07,Female,Full Time,Active
+Kunle,Ogundipe,kunle.ogundipe@example.com,Junior Secondary,Mathematics Teacher,+2348152000003,,Mathematics,B.Ed,TRCN/2011/20003,1987-04-10,Male,Full Time,Active
+Amaka,Ibe,amaka.ibe@example.com,Junior Secondary,French Teacher,+2348152000004,,Languages & Literature,B.Ed,TRCN/2016/20004,1992-05-13,Female,Full Time,Active
+Sadiq,Lawan,sadiq.lawan@example.com,Junior Secondary,Agricultural Science Teacher,+2348152000005,,Sciences & STEM,B.Sc + PGDE,TRCN/1997/20005,1973-06-16,Male,Full Time,Active
+Joy,Akpan,joy.akpan@example.com,Junior Secondary,Creative Arts Instructor,+2348152000006,,Vocational & Creative Arts,B.Ed,TRCN/2002/20006,1978-07-19,Female,Part Time,Active
+Bello,Mohammed,bello.mohammed@example.com,Junior Secondary,Pre-Vocational Tech Lead,+2348152000007,,Vocational & Creative Arts,OND / HND,TRCN/2007/20007,1983-08-22,Male,Full Time,Active
+Rita,Eze,rita.eze@example.com,Junior Secondary,Business Studies Teacher,+2348152000008,,Commercial Studies,B.Sc + PGDE,TRCN/2012/20008,1988-09-25,Female,Full Time,Active
+Yakubu,Idris,yakubu.idris@example.com,Junior Secondary,IRS Teacher,+2348152000009,,Humanities & Social Studies,B.Ed,TRCN/2017/20009,1993-10-01,Male,Full Time,Active
+Dorcas,Adeleke,dorcas.adeleke@example.com,Junior Secondary,Government Teacher,+2348152000010,,Humanities & Social Studies,B.Ed,TRCN/1998/20010,1974-11-04,Female,Full Time,Active
+Ahmed,Tijani,ahmed.tijani@example.com,Junior Secondary,BECE Coordinator,+2348152000011,,Administration & Operations,M.Ed / M.Sc,TRCN/2003/20011,1979-12-07,Male,Full Time,Active
+Comfort,Nwachukwu,comfort.nwachukwu@example.com,Junior Secondary,English Teacher,+2348152000012,,Languages & Literature,B.Ed,TRCN/2008/20012,1984-01-10,Female,Full Time,On leave
+Samuel,Oyelaran,samuel.oyelaran@example.com,Junior Secondary,Form Tutor,+2348152000013,,Mathematics,B.Ed,TRCN/2013/20013,1989-02-13,Male,Full Time,Active
+Fatima,Usman,fatima.usman@example.com,Junior Secondary,Subject Coordinator,+2348152000014,,Sciences & STEM,M.Ed / M.Sc,TRCN/2018/20014,1994-03-16,Female,Full Time,Active
+Gbenga,Fashola,gbenga.fashola@example.com,Senior Secondary,Mathematics Teacher,+2348152000015,,Mathematics,M.Ed / M.Sc,TRCN/1999/20015,1975-04-19,Male,Full Time,Active
+Uchenna,Okeke,uchenna.okeke@example.com,Senior Secondary,English Teacher,+2348152000016,,Languages & Literature,B.Ed,TRCN/2004/20016,1980-05-22,Female,Full Time,Active
+Aliyu,Shehu,aliyu.shehu@example.com,Senior Secondary,Physics Teacher,+2348152000017,,Sciences & STEM,B.Sc + PGDE,TRCN/2009/20017,1985-06-25,Male,Full Time,Active
+Temitope,Ojo,temitope.ojo@example.com,Senior Secondary,Chemistry Teacher,+2348152000018,,Sciences & STEM,B.Sc + PGDE,TRCN/2014/20018,1990-07-01,Female,Full Time,Active
+Nnamdi,Igwe,nnamdi.igwe@example.com,Senior Secondary,Biology Teacher,+2348152000019,,Sciences & STEM,B.Sc + PGDE,TRCN/2019/20019,1995-08-04,Male,Full Time,Active
+Kemi,Balogun,kemi.balogun@example.com,Senior Secondary,Economics Teacher,+2348152000020,,Commercial Studies,B.Sc + PGDE,TRCN/2000/20020,1976-09-07,Female,Full Time,Active
+Suleiman,Bala,suleiman.bala@example.com,Senior Secondary,Commerce Teacher,+2348152000021,,Commercial Studies,B.Sc + PGDE,TRCN/2005/20021,1981-10-10,Male,Contract,Active
+Ebere,Onu,ebere.onu@example.com,Senior Secondary,Accounting Teacher,+2348152000022,,Commercial Studies,B.Sc + PGDE,TRCN/2010/20022,1986-11-13,Female,Full Time,Active
+Ayodele,Coker,ayodele.coker@example.com,Senior Secondary,Government Teacher,+2348152000023,,Humanities & Social Studies,B.Ed,TRCN/2015/20023,1991-12-16,Male,Full Time,Active
+Maryam,Aminu,maryam.aminu@example.com,Senior Secondary,Geography Teacher,+2348152000024,,Humanities & Social Studies,B.Ed,TRCN/1996/20024,1972-01-19,Female,Full Time,Active
+Victor,Ekanem,victor.ekanem@example.com,Senior Secondary,History Teacher,+2348152000025,,Humanities & Social Studies,B.Ed,TRCN/2001/20025,1977-02-22,Male,Full Time,Active
+Lola,Adewale,lola.adewale@example.com,Senior Secondary,Literature Teacher,+2348152000026,,Languages & Literature,B.Ed,TRCN/2006/20026,1982-03-25,Female,Full Time,Active
+Hassan,Umar,hassan.umar@example.com,Senior Secondary,Computer Science Teacher,+2348152000027,,Sciences & STEM,B.Sc + PGDE,TRCN/2011/20027,1987-04-01,Male,Full Time,Active
+Chidi,Ogu,chidi.ogu@example.com,Senior Secondary,Technical Drawing Teacher,+2348152000028,,Vocational & Creative Arts,OND / HND,TRCN/2016/20028,1992-05-04,Male,Part Time,Active
+Precious,Bassey,precious.bassey@example.com,Senior Secondary,Head of Department,+2348152000029,,Languages & Literature,PhD,TRCN/1997/20029,1973-06-07,Female,Full Time,Active
+Taiye,Ogunbiyi,taiye.ogunbiyi@example.com,Senior Secondary,Sports Coordinator,+2348152000030,,Administration & Operations,B.Ed,TRCN/2002/20030,1978-07-10,Male,Full Time,Active

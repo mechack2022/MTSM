@@ -78,7 +78,7 @@ public class ClassSubjectService {
                 List<ClassSubject> inStream = list.stream()
                         .filter(r -> r.getStream().equals(st.name()) && offered.containsKey(r.getSubjectId())).toList();
                 int periods = inStream.stream().filter(ClassSubject::getCompulsory)
-                        .mapToInt(r -> offered.get(r.getSubjectId()).periodsPerWeek()).sum();
+                        .mapToInt(r -> periodsOf(r, offered.get(r.getSubjectId()))).sum();
                 int armCount = st == ClassStream.ALL ? e.getValue().size()
                         : (int) e.getValue().stream().filter(a -> st.name().equals(a.getStream())).count();
                 loads.add(new StreamLoad(st.name(), st.label(),
@@ -108,14 +108,16 @@ public class ClassSubjectService {
                             Map<UUID, SchoolSubject> offered, List<ClassArm> levelArms) {
         String section = sectionOf(level).name();
         Map<UUID, Map<String, String>> cells = new LinkedHashMap<>();
+        Map<UUID, Integer> own = new HashMap<>();
         for (ClassSubject r : list) {
             cells.computeIfAbsent(r.getSubjectId(), k -> new LinkedHashMap<>())
                     .put(r.getStream(), r.getCompulsory() ? "COMPULSORY" : "ELECTIVE");
+            if (r.getPeriodsPerWeek() != null) own.putIfAbsent(r.getSubjectId(), r.getPeriodsPerWeek());
         }
         List<SubjectLine> lines = new ArrayList<>();
         for (SchoolSubject s : offered.values()) {
             if (!s.section().equals(section)) continue;
-            lines.add(line(s, true, cells.getOrDefault(s.id(), Map.of())));
+            lines.add(line(s, true, cells.getOrDefault(s.id(), Map.of()), own.get(s.id())));
         }
         // Still on the list but no longer offered: shown so the admin sees what saving will drop
         Map<UUID, SchoolSubject> everything = subjectService.schoolSubjects().stream()
@@ -124,11 +126,11 @@ public class ClassSubjectService {
         for (UUID id : cells.keySet()) {
             if (offered.containsKey(id)) continue;
             SchoolSubject s = everything.get(id);
-            if (s != null) lines.add(line(s, false, cells.get(id)));
+            if (s != null) lines.add(line(s, false, cells.get(id), own.get(id)));
             else missing.add(id);
         }
         // Retired by the tenant: no longer on the school's list at all, but still named here
-        for (SchoolSubject s : subjectService.retiredTenantSubjects(missing)) lines.add(line(s, false, cells.get(s.id())));
+        for (SchoolSubject s : subjectService.retiredTenantSubjects(missing)) lines.add(line(s, false, cells.get(s.id()), own.get(s.id())));
         return new Level(new SessionRef(session.getId(), session.getName()), level.name(), level.getDisplayName(),
                 section, sectionOf(level).getDisplayName(),
                 streamsFor(level).stream().map(st -> new Option(st.name(), st.label())).toList(),
@@ -140,6 +142,10 @@ public class ClassSubjectService {
                                Map<ClassName, List<ClassArm>> arms, Map<ClassName, List<ClassSubject>> lists) {
 
         /** What one arm takes: its level's rows for the arm's stream (none for an SSS arm with no stream). */
+        public int periods(ClassSubject r) {
+            return periodsOf(r, offered.get(r.getSubjectId()));
+        }
+
         public List<ClassSubject> forArm(ClassArm arm) {
             String stream = isSenior(arm.getClassName()) ? arm.getStream() : ClassStream.ALL.name();
             if (stream == null) return List.of();
@@ -183,9 +189,12 @@ public class ClassSubjectService {
             }
             String stream = e.stream() == null ? "" : e.stream();
             if (!allowed.contains(stream)) throw new BusinessException("Unknown stream for " + level.getDisplayName() + ": " + e.stream());
+            Integer own = e.periodsPerWeek();
+            if (own != null && (own < 1 || own > 20)) throw new BusinessException(s.name() + ": periods a week must be between 1 and 20.");
+            if (own != null && own == s.periodsPerWeek()) own = null; // the same as the school's: follow it
             keep.put(s.id() + "|" + stream, ClassSubject.builder().tenantId(tenant).schoolId(school)
                     .sessionId(session.getId()).className(level.name()).subjectId(s.id()).stream(stream)
-                    .compulsory(e.compulsory()).updatedBy(user()).build());
+                    .compulsory(e.compulsory()).periodsPerWeek(own).updatedBy(user()).build());
         }
         if (keep.isEmpty()) throw new BusinessException(level.getDisplayName() + " must take at least one subject.");
         rows.deleteLevel(school, session.getId(), level.name());
@@ -266,7 +275,7 @@ public class ClassSubjectService {
     private ClassSubject copy(ClassSubject r, AcademicSession session) {
         return ClassSubject.builder().tenantId(r.getTenantId()).schoolId(r.getSchoolId()).sessionId(session.getId())
                 .className(r.getClassName()).subjectId(r.getSubjectId()).stream(r.getStream())
-                .compulsory(r.getCompulsory()).updatedBy("system").build();
+                .compulsory(r.getCompulsory()).periodsPerWeek(r.getPeriodsPerWeek()).updatedBy("system").build();
     }
 
     private Map<UUID, SchoolSubject> offeredById() {
@@ -289,9 +298,15 @@ public class ClassSubjectService {
         return new Arm(a.getId(), a.getFullName(), a.getStream(), label);
     }
 
-    private static SubjectLine line(SchoolSubject s, boolean offered, Map<String, String> cells) {
+    private static SubjectLine line(SchoolSubject s, boolean offered, Map<String, String> cells, Integer levelPeriods) {
         return new SubjectLine(s.id(), s.code(), s.name(), s.icon(), s.type(), s.typeLabel(), s.track(), s.trackLabel(),
-                s.periodsPerWeek(), offered, !s.active(), cells);
+                levelPeriods != null ? levelPeriods : s.periodsPerWeek(), offered, !s.active(), cells, levelPeriods,
+                s.periodsPerWeek());
+    }
+
+    /** A class level's periods a week for a subject: its own, else the school's subject periods. */
+    public static int periodsOf(ClassSubject r, SchoolSubject s) {
+        return r.getPeriodsPerWeek() != null ? r.getPeriodsPerWeek() : s.periodsPerWeek();
     }
 
     static boolean isSenior(ClassName level) {

@@ -171,3 +171,49 @@ export const useCreateSchoolSession = () =>
 /** School admin: back to the tenant calendar (unused own sessions deleted, the current one archived). */
 export const useReturnToTenantCalendar = () =>
   useCalendarMutation(async () => (await api.post<SchoolCalendar>(`${BASE}/school/return-to-tenant`)).data)
+
+// ----------------------------------------------------------------------------
+// Tenant Admin: the group calendar across its schools
+// ----------------------------------------------------------------------------
+
+export interface TenantCalendarOverview {
+  /** ALLOW: schools may run their own calendar. ENFORCE: every school uses the group calendar */
+  policy: 'ALLOW' | 'ENFORCE'
+  schools: {
+    id: string
+    name: string
+    tiers: string
+    location: string
+    /** Runs its own calendar (School Settings › Academic Calendar) */
+    ownCalendar: boolean
+    ownCurrent: string | null
+    ownSince: string | null
+    /** Active learners */
+    learners: number
+  }[]
+  /** Per group-calendar session */
+  sessions: {
+    sessionId: string
+    learners: number
+    schools: number
+    archivedBy: string | null
+    archivedAt: string | null
+    createdBy: string | null
+    checksum: string | null
+  }[]
+}
+
+export function useTenantCalendarOverview() {
+  return useQuery({
+    queryKey: [...calendarKeys.all, 'tenant-overview'],
+    queryFn: async () => (await api.get<TenantCalendarOverview>(`${BASE}/tenant-overview`)).data,
+    staleTime: 30 * 1000,
+  })
+}
+
+/** ENFORCE moves every school with its own calendar back onto the group calendar. */
+export const useSetCalendarPolicy = () =>
+  useCalendarMutation(
+    async (policy: 'ALLOW' | 'ENFORCE') =>
+      (await api.put<{ policy: string; schoolsMoved: number }>(`${BASE}/policy`, { policy })).data
+  )

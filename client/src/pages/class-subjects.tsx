@@ -148,6 +148,9 @@ function LevelEditor({ className, canEdit, onDirty }: { className: string; canEd
   const level = q.data
   const [cells, setCells] = useState<Cells>({})
   const [base, setBase] = useState<Cells>({})
+  // This level's own periods a week per subject ('' = the school's)
+  const [own, setOwn] = useState<Record<string, string>>({})
+  const [ownBase, setOwnBase] = useState<Record<string, string>>({})
   const [search, setSearch] = useState('')
   const [takenOnly, setTakenOnly] = useState(false)
 
@@ -158,11 +161,15 @@ function LevelEditor({ className, canEdit, onDirty }: { className: string; canEd
       const c = cellsOf(level)
       setCells(c)
       setBase(c)
+      const p = Object.fromEntries(level.subjects.map((s) => [s.subjectId, s.levelPeriods == null ? '' : String(s.levelPeriods)]))
+      setOwn(p)
+      setOwnBase(p)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [savedKey])
 
-  const dirty = !!level && (!same(cells, base) || level.subjects.some((s) => !s.offered && Object.keys(s.cells).length > 0))
+  const ownDirty = Object.keys(own).some((k) => (own[k] ?? '') !== (ownBase[k] ?? ''))
+  const dirty = !!level && (!same(cells, base) || ownDirty || level.subjects.some((s) => !s.offered && Object.keys(s.cells).length > 0))
   useEffect(() => onDirty(dirty), [dirty, onDirty])
 
   const rows = useMemo(() => {
@@ -193,22 +200,36 @@ function LevelEditor({ className, canEdit, onDirty }: { className: string; canEd
     for (const [id, c] of Object.entries(cells)) {
       const s = byId.get(id)
       if (!s?.offered) continue
-      if (c[st.code] === 'COMPULSORY') { compulsory++; periods += s.periodsPerWeek }
+      if (c[st.code] === 'COMPULSORY') { compulsory++; periods += periodsOf(s) }
       else if (c[st.code] === 'ELECTIVE') elective++
     }
     return { ...st, compulsory, elective, periods }
   })
   const dropping = level.subjects.filter((s) => !s.offered && Object.keys(s.cells).length > 0)
 
+  function periodsOf(s: SubjectLine) {
+    const n = Number(own[s.subjectId])
+    return own[s.subjectId] && Number.isInteger(n) && n >= 1 && n <= 20 ? n : s.schoolPeriods
+  }
+  const badPeriods = level.subjects.filter((s) => {
+    const v = own[s.subjectId]
+    if (!v) return false
+    const n = Number(v)
+    return !Number.isInteger(n) || n < 1 || n > 20
+  })
+
   const onSave = () => {
+    if (badPeriods.length) return toast.error(`${badPeriods[0].name}: periods a week must be 1 to 20.`)
     const entries = Object.entries(cells).flatMap(([subjectId, c]) =>
       byId.get(subjectId)?.offered
-        ? (Object.entries(c) as [StreamCode, CellValue][]).filter(([, v]) => v).map(([stream, v]) => ({ subjectId, stream, compulsory: v === 'COMPULSORY' }))
+        ? (Object.entries(c) as [StreamCode, CellValue][]).filter(([, v]) => v).map(([stream, v]) => ({
+            subjectId, stream, compulsory: v === 'COMPULSORY', periodsPerWeek: own[subjectId] ? Number(own[subjectId]) : null,
+          }))
         : [],
     )
     save.mutate({ className, entries }, { onSuccess: () => toast.success(`${level.label} subjects saved`) })
   }
-  const discard = () => setCells(base)
+  const discard = () => { setCells(base); setOwn(ownBase) }
   const senior = level.streams[0]?.code !== 'ALL'
 
   return (
@@ -289,7 +310,20 @@ function LevelEditor({ className, canEdit, onDirty }: { className: string; canEd
                         <p className="font-semibold text-slate-900 flex items-center gap-2 flex-wrap">{s.name} <CodeChip code={s.code} /></p>
                         <div className="mt-0.5 flex items-center gap-2 flex-wrap">
                           <TypePill type={s.type} label={s.typeLabel} />
-                          <span className="text-xs text-slate-500 whitespace-nowrap">{periodsText(s.periodsPerWeek)}</span>
+                          {canEdit && s.offered && Object.values(cells[s.subjectId] ?? {}).some(Boolean) ? (
+                            <span className="flex items-center gap-1 text-xs text-slate-500 whitespace-nowrap">
+                              <label className="sr-only" htmlFor={`pp-${s.subjectId}`}>{s.name} periods a week in {level.label}</label>
+                              <input id={`pp-${s.subjectId}`} type="number" min={1} max={20} inputMode="numeric"
+                                className={`w-14 px-1.5 py-0.5 rounded border text-xs text-slate-900 ${own[s.subjectId] ? 'border-blue-400 bg-blue-50' : 'border-slate-300'}`}
+                                placeholder={String(s.schoolPeriods)} value={own[s.subjectId] ?? ''}
+                                onChange={(e) => setOwn((p) => ({ ...p, [s.subjectId]: e.target.value }))} />
+                              periods a week{own[s.subjectId] ? ` (school: ${s.schoolPeriods})` : ''}
+                            </span>
+                          ) : (
+                            <span className="text-xs text-slate-500 whitespace-nowrap">
+                              {periodsText(s.periodsPerWeek)}{s.levelPeriods != null ? ` in ${level.label}` : ''}
+                            </span>
+                          )}
                           {!s.offered && <Pill cls="bg-amber-100 text-amber-800">{s.retired ? 'Retired' : 'No longer offered'}</Pill>}
                         </div>
                       </div>

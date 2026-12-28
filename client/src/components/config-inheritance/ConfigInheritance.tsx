@@ -27,6 +27,7 @@ import {
   type ConfigState,
   type ModuleConfig,
   type ModuleKey,
+  type School,
   type OverridePolicy,
   type SyncStatus,
 } from './store'
@@ -377,8 +378,21 @@ export function PublishDialog(props: {
 // Tenant Admin panel: default + policy + school adoption + history
 // ----------------------------------------------------------------------------
 
-export function InheritancePanel(props: { moduleKey: ModuleKey; defaultOpen?: boolean; onPublish?: () => void }) {
-  const m = useModuleConfig(props.moduleKey)
+/**
+ * Real data for a module that has a backend (the academic calendar): the panel shows it and
+ * its policy change calls the server, instead of the sample store.
+ */
+export interface LiveInheritance {
+  module: ModuleConfig
+  schools: School[]
+  /** Resolves with the number of schools moved back to the default when enforcing. */
+  onPolicy: (p: OverridePolicy) => Promise<number>
+}
+
+export function InheritancePanel(props: { moduleKey: ModuleKey; defaultOpen?: boolean; onPublish?: () => void; live?: LiveInheritance }) {
+  const sample = useModuleConfig(props.moduleKey)
+  const m = props.live?.module ?? sample
+  const schoolList = props.live?.schools ?? SCHOOLS
   const stats = moduleStats(m)
   const latest = latestVersion(m)
   const [open, setOpen] = useState(props.defaultOpen ?? false)
@@ -386,20 +400,31 @@ export function InheritancePanel(props: { moduleKey: ModuleKey; defaultOpen?: bo
   const [publishing, setPublishing] = useState(false)
   const [pendingPolicy, setPendingPolicy] = useState<OverridePolicy | null>(null)
 
-  const customSchools = SCHOOLS.filter((s) => m.adoption[s.id]?.state === 'custom')
+  const customSchools = schoolList.filter((s) => m.adoption[s.id]?.state === 'custom')
 
-  const changePolicy = (p: OverridePolicy) => {
+  const applyPolicy = async (p: OverridePolicy) =>
+    props.live ? props.live.onPolicy(p) : inheritanceActions.setPolicy(m.key, p)
+
+  const changePolicy = async (p: OverridePolicy) => {
     if (p === m.policy) return
     // Enforcing affects schools with custom configs: confirm first
     if (p === 'enforce' && customSchools.length) return setPendingPolicy(p)
-    inheritanceActions.setPolicy(m.key, p)
-    toast.success(p === 'enforce' ? `${m.label} is now enforced for all schools` : `Schools may now customize ${m.label}`)
+    try {
+      await applyPolicy(p)
+      toast.success(p === 'enforce' ? `${m.label} is now enforced for all schools` : `Schools may now customize ${m.label}`)
+    } catch {
+      /* the server's reason is shown by the global error toast */
+    }
   }
 
-  const confirmEnforce = () => {
-    const n = inheritanceActions.setPolicy(m.key, 'enforce')
-    setPendingPolicy(null)
-    toast.success(`${m.label} enforced · ${n} custom configuration${n === 1 ? '' : 's'} archived`)
+  const confirmEnforce = async () => {
+    try {
+      const n = await applyPolicy('enforce')
+      setPendingPolicy(null)
+      toast.success(`${m.label} enforced · ${n} custom configuration${n === 1 ? '' : 's'} archived`)
+    } catch {
+      setPendingPolicy(null)
+    }
   }
 
   return (
@@ -464,7 +489,7 @@ export function InheritancePanel(props: { moduleKey: ModuleKey; defaultOpen?: bo
             <div className="inline-flex p-1 rounded-lg bg-slate-100">
               {(
                 [
-                  ['schools', `Schools (${SCHOOLS.length})`],
+                  ['schools', `Schools (${schoolList.length})`],
                   ['history', `Version History (${m.versions.length})`],
                 ] as const
               ).map(([id, label]) => (
@@ -494,7 +519,7 @@ export function InheritancePanel(props: { moduleKey: ModuleKey; defaultOpen?: bo
             )}
           </div>
 
-          {tab === 'schools' ? <AdoptionTable module={m} /> : <VersionHistory module={m} />}
+          {tab === 'schools' ? <AdoptionTable module={m} schools={schoolList} /> : <VersionHistory module={m} />}
         </div>
       )}
 
@@ -548,9 +573,9 @@ function Stat({ value, label, className }: { value: number; label: string; class
   )
 }
 
-function AdoptionTable({ module: m }: { module: ModuleConfig }) {
+function AdoptionTable({ module: m, schools = SCHOOLS }: { module: ModuleConfig; schools?: School[] }) {
   const latest = latestVersion(m)
-  const pager = usePagination(SCHOOLS, { pageSize: 10 })
+  const pager = usePagination(schools, { pageSize: 10 })
   return (
     <div className="overflow-x-auto rounded-xl ring-1 ring-slate-200">
       <table className="w-full text-sm">
@@ -566,6 +591,7 @@ function AdoptionTable({ module: m }: { module: ModuleConfig }) {
         <tbody className="divide-y divide-slate-100">
           {pager.pageRows.map((s) => {
             const a = m.adoption[s.id]
+            if (!a) return null
             const state = schoolState(m, s.id)
             const label = a.state === 'custom' ? a.custom!.snapshot.label : latest.snapshot.label
             return (

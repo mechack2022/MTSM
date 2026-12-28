@@ -17,6 +17,7 @@ import { useCodeSetOptions } from '@/hooks/use-application-code-sets'
 import { useNavigate } from 'react-router-dom'
 import { PageHeader, UnifiedSidebar } from '@/components/layout'
 import { useStaff } from '@/hooks/use-staff'
+import { ImportStaffModal } from '@/components/staff/ImportStaffModal'
 import type { Staff } from '@/types'
 import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 
@@ -49,6 +50,19 @@ const mapStaffToUIFormat = (staff: Staff, departmentLabel: (code: string) => str
   avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(staff.fullName)}&background=1976d2&color=fff&size=128`,
   sections: getSectionFromSchoolSection(staff.schoolSection),
 })
+
+/** Every word typed must be found somewhere in the row; a phone matches as 0803..., 803... or +234 803... */
+const matchesSearch = (staff: ReturnType<typeof mapStaffToUIFormat>, search: string) => {
+  const typed = search.trim().toLowerCase()
+  if (!typed) return true
+  const text = [staff.name, staff.staffNumber, staff.trcn, staff.email, staff.phone, staff.role, staff.department, ...staff.sections.slice(0, 1)]
+    .join(' ')
+    .toLowerCase()
+  if (typed.split(/\s+/).every((word) => text.includes(word))) return true
+  if (!/^[+\d\s()-]+$/.test(typed)) return false
+  const digits = typed.replace(/\D/g, '').replace(/^(234|0)/, '')
+  return digits.length >= 3 && staff.phone.replace(/\D/g, '').includes(digits)
+}
 
 // Fallback mock data
 const MOCK_STAFF = [
@@ -177,8 +191,10 @@ const MOCK_STAFF = [
 export default function SchoolAdminStaffDirectoryPage() {
   const navigate = useNavigate()
   const [selectedScope, setSelectedScope] = useState('Whole School')
+  const [importOpen, setImportOpen] = useState(false)
   const [selectedStatus, setSelectedStatus] = useState('All')
   const [departmentFilter, setDepartmentFilter] = useState('')
+  const [search, setSearch] = useState('')
   // Department labels come from the tenant's STAFF_DEPARTMENT code set (retired values included)
   const { data: departments } = useCodeSetOptions('STAFF_DEPARTMENT', { includeRetired: true })
 
@@ -212,7 +228,9 @@ export default function SchoolAdminStaffDirectoryPage() {
   ).length
   const onLeave = filteredStaff.filter((s) => s.status === 'On Leave').length
 
-  const pager = usePagination(filteredStaff, { pageSize: 10, resetOn: [selectedScope, selectedStatus, departmentFilter] })
+  // The search narrows the table only; the cards above keep the totals
+  const shownStaff = filteredStaff.filter((s) => matchesSearch(s, search))
+  const pager = usePagination(shownStaff, { pageSize: 10, resetOn: [selectedScope, selectedStatus, departmentFilter, search] })
   return (
     <div className="min-h-screen bg-[var(--md-sys-color-surface-container-lowest,#f8f9fa)]">
       <UnifiedSidebar />
@@ -255,6 +273,15 @@ export default function SchoolAdminStaffDirectoryPage() {
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                     </svg>
                     Export Directory
+                  </button>
+                  <button
+                    onClick={() => setImportOpen(true)}
+                    className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 font-semibold text-sm transition-all"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                    </svg>
+                    Import Staff
                   </button>
                   <button
                     onClick={() => navigate('/add-staff')}
@@ -363,7 +390,10 @@ export default function SchoolAdminStaffDirectoryPage() {
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                         </svg>
                         <input
-                          type="text"
+                          type="search"
+                          value={search}
+                          onChange={(e) => setSearch(e.target.value)}
+                          aria-label="Search staff"
                           placeholder="Search by name, ID, TRCN, phone..."
                           className="w-full pl-9 pr-4 py-2 bg-white border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                         />
@@ -444,7 +474,17 @@ export default function SchoolAdminStaffDirectoryPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-200 bg-white">
-                        {filteredStaff.length === 0 ? (
+                        {filteredStaff.length > 0 && shownStaff.length === 0 ? (
+                          <tr>
+                            <td colSpan={6} className="px-4 py-16 text-center">
+                              <h3 className="text-lg font-semibold text-gray-900 mb-1">No staff match “{search.trim()}”</h3>
+                              <p className="text-sm text-gray-600 mb-4">Check the spelling, or try a staff ID, email or phone number.</p>
+                              <button onClick={() => setSearch('')} className="text-sm font-semibold text-blue-600 hover:underline">
+                                Clear search
+                              </button>
+                            </td>
+                          </tr>
+                        ) : filteredStaff.length === 0 ? (
                           <tr>
                             <td colSpan={6} className="px-4 py-16 text-center">
                               <div className="flex flex-col items-center justify-center">
@@ -671,6 +711,16 @@ export default function SchoolAdminStaffDirectoryPage() {
                       <span className="text-sm font-medium text-gray-900">Add New Staff</span>
                     </button>
 
+                    <button
+                      onClick={() => setImportOpen(true)}
+                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg bg-white hover:bg-blue-50 text-left transition-all border border-transparent hover:border-blue-200"
+                    >
+                      <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                      </svg>
+                      <span className="text-sm font-medium text-gray-900">Import Staff from a File</span>
+                    </button>
+
                     <button className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg bg-white hover:bg-blue-50 text-left transition-all border border-transparent hover:border-blue-200">
                       <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -731,6 +781,7 @@ export default function SchoolAdminStaffDirectoryPage() {
         </main>
         <PageFooter />
       </div>
+      {importOpen && <ImportStaffModal onClose={() => setImportOpen(false)} />}
     </div>
   )
 }

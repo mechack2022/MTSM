@@ -60,7 +60,7 @@ export default function TeacherTeachingPage() {
             <Figure icon="meeting_room" label="Classes" value={classes.length} />
             <Figure icon="library_books" label="Subjects" value={subjects} />
             <Figure icon="schedule" label="Periods a week" value={m.periods}
-              note={m.periods > m.maxTeacherPeriods ? `More than ${m.maxTeacherPeriods}: speak to the Head Teacher if this is too much.` : undefined} />
+              note={m.periods > m.maxTeacherPeriods ? `Over your limit of ${m.maxTeacherPeriods}: speak to the Head Teacher.` : `Your limit is ${m.maxTeacherPeriods}`} />
           </div>
 
           <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">

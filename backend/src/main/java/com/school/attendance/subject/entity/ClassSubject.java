@@ -51,6 +51,10 @@ public class ClassSubject {
     @Column(name = "compulsory", nullable = false)
     private Boolean compulsory;
 
+    /** This class level's own periods a week for the subject (e.g. JSS 3 Maths 6). Null: the school's subject periods. */
+    @Column(name = "periods_per_week")
+    private Integer periodsPerWeek;
+
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 

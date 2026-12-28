@@ -50,6 +50,16 @@ public class StudentResponse {
     private String joiningRouteLabel;
     private String joiningNote;
 
+    /** First day in their class here: registers and figures count from it (single-learner responses only). */
+    private java.time.LocalDate inClassSince;
+
+    /**
+     * Set when the school may still move an existing learner's start (they joined this term and
+     * haven't changed class): the earliest and latest dates allowed. Null otherwise.
+     */
+    private java.time.LocalDate inClassSinceEarliest;
+    private java.time.LocalDate inClassSinceLatest;
+
     private GuardianSummary guardian;
     private String emergencyContactPhone;
     private String emergencyContactRelationship;
@@ -90,6 +100,9 @@ public class StudentResponse {
         private Boolean emailVerified;
         /** true when this enrollment created the guardian's account (verification email sent). */
         private Boolean accountCreated;
+
+        /** Their login was made but not emailed yet (learner import); "Send guardian logins" sends it. */
+        private Boolean loginPending;
         /** The guardian has signed in, so only they can change their name, phone and email. */
         private Boolean managesOwnDetails;
     }

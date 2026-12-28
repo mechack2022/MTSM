@@ -31,7 +31,7 @@ public class TeachingAssignmentController {
     @PreAuthorize(LEADERS)
     public Overview assign(@PathVariable UUID termId, @PathVariable UUID armId, @PathVariable UUID subjectId,
                            @RequestBody AssignRequest req) {
-        return service.assign(termId, armId, subjectId, req.staffId());
+        return service.assign(termId, armId, subjectId, req.staffId(), req.reason(), req.note());
     }
 
     @PostMapping("/terms/{termId}/copy-previous")
@@ -40,7 +40,21 @@ public class TeachingAssignmentController {
         return service.copyFromPrevious(termId);
     }
 
-    @GetMapping("/mine")
+    /** School Admin: the school's most periods a week for a teacher. */
+    @PutMapping("/limits/school")
+    @PreAuthorize("hasRole('SCHOOL_ADMIN')")
+    public Overview setSchoolLimit(@RequestBody LimitRequest req, @RequestParam(required = false) UUID termId) {
+        return service.setSchoolLimit(req.maxPeriods(), termId);
+    }
+
+    /** A teacher's own most periods a week; null maxPeriods = the school's. */
+    @PutMapping("/limits/staff/{staffId}")
+    @PreAuthorize(LEADERS)
+    public Overview setTeacherLimit(@PathVariable UUID staffId, @RequestBody LimitRequest req, @RequestParam(required = false) UUID termId) {
+        return service.setTeacherLimit(staffId, req.maxPeriods(), termId);
+    }
+
+        @GetMapping("/mine")
     @PreAuthorize(STAFF)
     public MyTeaching mine(@AuthenticationPrincipal Jwt jwt) {
         return service.mine(UUID.fromString(jwt.getSubject()));

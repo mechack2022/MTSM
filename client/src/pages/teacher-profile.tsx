@@ -7,6 +7,7 @@
 // ============================================================================
 
 import { useNavigate } from 'react-router-dom'
+import { MySubjectsCard } from '@/components/staff/TeacherSubjectsCard'
 import { useTeacherHome } from '@/hooks/use-teacher'
 import { useMyTeaching } from '@/hooks/use-teaching'
 import { useMyAttendance } from '@/hooks/use-staff-attendance'
@@ -102,6 +103,9 @@ export default function TeacherProfilePage() {
                   </div>
                 </div>
               </Card>
+            </Rise>
+            <Rise i={1}>
+              <MySubjectsCard />
             </Rise>
           </div>
           {me?.staffId && (

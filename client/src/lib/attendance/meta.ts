@@ -124,6 +124,29 @@ export interface StudentRecord {
   term: string | null
   termToDate: Counts
   marks: { date: string; status: AttendanceStatus; reason: string | null }[]
+  /** School days this term, while in a class here, with no mark: the register wasn't taken. */
+  notRecordedDays: number
+}
+
+/** A school day a class had learners but nobody took its register. */
+export interface MissedRegister {
+  armId: string
+  arm: string
+  section: string | null
+  classTeacher: string | null
+  date: string
+  learners: number
+  /** The viewer can still take it (inside their window). */
+  canFill: boolean
+}
+
+export interface MissedRegisters {
+  term: string | null
+  from: string | null
+  to: string | null
+  total: number
+  classes: number
+  missed: MissedRegister[]
 }
 
 /** One day of the date picker. */

@@ -97,6 +97,10 @@ public class Staff {
     @Column(name = "employment_status", length = 50)
     private String employmentStatus;
 
+    /** Their own most periods a week (part-time, a head of department). Null: the school's limit. */
+    @Column(name = "max_periods_per_week")
+    private Integer maxPeriodsPerWeek;
+
     @Column(name = "date_of_employment")
     private LocalDate dateOfEmployment;
 

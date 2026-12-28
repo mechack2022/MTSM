@@ -2,123 +2,197 @@
 // PARENT & GUARDIAN - SCHOOL LIFE
 // ============================================================================
 // Attendance, Health & Wellbeing, Meals & Nutrition, Transport, Activities &
-// Events. Sample data for now.
+// Events. Attendance is real (/family/children/{id}/attendance); the others are sample data for now.
 // ============================================================================
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Card, CountUp, Icon, RateRing, Rise } from '@/components/attendance/ui'
+import { Card, CountUp, EmptyState, Icon, RateRing, Rise } from '@/components/attendance/ui'
 import { TablePager, usePagination } from '@/components/table/TablePager'
-import { Bar, ChildAvatar, ChildBanner, FamilyShell, TONE, Tag, daysFrom, fmt, termLabel, useChild } from '@/components/family/ui'
+import { Bar, ChildAvatar, ChildBanner, FamilyShell, LIVE_TONES, LiveChildSwitcher, TONE, Tag, daysFrom, fmt, termLabel, useChild } from '@/components/family/ui'
+import { useChildAttendance, useChosenChild } from '@/hooks/use-family'
+import type { MarkStatus } from '@/lib/family/types'
 import { STATUS_META } from '@/lib/attendance/meta'
 import {
-  ABSENCE_NOTES, CHILDREN, CLINIC_VISITS, CLUBS, GROWTH, IMMUNISATIONS, MEAL_LOG, MENU, PICKUP_PEOPLE, ROUTE, SCHOOL_EVENTS, TERM, TODAY, WELLBEING,
-  attendanceOf, childById, naira, type DayStatus,
+  CHILDREN, CLINIC_VISITS, CLUBS, GROWTH, IMMUNISATIONS, MEAL_LOG, MENU, PICKUP_PEOPLE, ROUTE, SCHOOL_EVENTS, TERM, TODAY, WELLBEING,
+  childById, naira,
 } from '@/lib/family/dummy'
 
-// ================================================================ Attendance
+// ================================================================ Attendance (real data)
+
+type Status = MarkStatus
+const STATUSES: Status[] = ['PRESENT', 'LATE', 'ABSENT', 'EXCUSED']
+const hatch = { backgroundImage: 'repeating-linear-gradient(45deg,#e2e8f0 0 2px,transparent 2px 5px)' }
 
 export function FamilyAttendancePage() {
-  const [child] = useChild()
-  const days = attendanceOf(child.id)
-  const counts = { PRESENT: 0, LATE: 0, ABSENT: 0, EXCUSED: 0 } as Record<DayStatus, number>
-  days.forEach((d) => counts[d.status]++)
-  const rate = Math.round(((counts.PRESENT + counts.LATE) / days.length) * 100)
-  const missed = days.filter((d) => d.status !== 'PRESENT')
-  const pager = usePagination(missed, { pageSize: 10, resetOn: [child.id] })
+  const { children, list, child, choose } = useChosenChild()
+  const q = useChildAttendance(child?.id)
+  const a = q.data
   const [hover, setHover] = useState<string | null>(null)
 
-  // weeks of Mon..Fri
-  const weeks: (typeof days[number] | null)[][] = []
-  const monday = (iso: string) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10) }
-  const byWeek = new Map<string, (typeof days[number] | null)[]>()
-  for (let d = new Date(TERM.start + 'T12:00:00Z'); d <= new Date(TERM.end + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 7)) byWeek.set(d.toISOString().slice(0, 10), [null, null, null, null, null])
-  days.forEach((d) => { const w = byWeek.get(monday(d.date)); if (w) w[(new Date(d.date + 'T12:00:00Z').getUTCDay() + 6) % 7] = d })
-  byWeek.forEach((v) => weeks.push(v))
-  const weekKeys = [...byWeek.keys()]
+  const view = useMemo(() => {
+    if (!a || !a.termStart || !a.termEnd) return null
+    const mark = new Map(a.marks.map((m) => [m.date, m]))
+    const closed = new Map(a.closed.map((c) => [c.date, c.reason]))
+    const notRecorded = new Set(a.notRecorded)
+    const iso = (d: Date) => d.toISOString().slice(0, 10)
+    const monday = (x: string) => { const d = new Date(x + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d }
+    type Cell = { date: string; kind: 'mark' | 'closed' | 'not-recorded' | 'before' | 'later' | 'unmarked'; status?: Status; note?: string | null }
+    const weeks: Cell[][] = []
+    const weekKeys: string[] = []
+    for (let w = monday(a.termStart); iso(w) <= a.termEnd; w.setUTCDate(w.getUTCDate() + 7)) {
+      weekKeys.push(iso(w))
+      const week: Cell[] = []
+      for (let i = 0; i < 5; i++) {
+        const d = new Date(w); d.setUTCDate(d.getUTCDate() + i)
+        const date = iso(d)
+        const m = mark.get(date)
+        if (date < a.termStart || date > a.termEnd) week.push({ date, kind: 'closed', note: 'Not in the term' })
+        else if (m) week.push({ date, kind: 'mark', status: m.status, note: m.reason })
+        else if (closed.has(date)) week.push({ date, kind: 'closed', note: closed.get(date) })
+        else if (a.since && date < a.since) week.push({ date, kind: 'before', note: `Before ${child?.firstName ?? 'your child'} joined the class` })
+        else if (notRecorded.has(date)) week.push({ date, kind: 'not-recorded', note: 'Register not taken' })
+        else if (a.upTo && date > a.upTo) week.push({ date, kind: 'later', note: 'Still to come' })
+        else week.push({ date, kind: 'unmarked', note: 'Not marked yet' })
+      }
+      weeks.push(week)
+    }
+    // "Mid-term break: 26–30 Oct. Independence Day: 1 Oct." from the term's closed days
+    const runs: { reason: string; from: string; to: string }[] = []
+    for (const c of a.closed) {
+      const reason = (c.reason ?? 'No school').replace(/: no school\.?$/, '').replace(/\.$/, '')
+      const last = runs[runs.length - 1]
+      if (last && last.reason === reason) last.to = c.date
+      else runs.push({ reason, from: c.date, to: c.date })
+    }
+    const note = runs.map((r) => `${r.reason}: ${r.from === r.to ? fmt.day(r.from) : `${fmt.day(r.from)}–${fmt.day(r.to)}`}`).join('. ')
+    return { weeks, weekKeys, cells: new Map(weeks.flat().map((c) => [c.date, c])), note }
+  }, [a, child?.firstName])
+
+  const missed = useMemo(() => (a?.marks ?? []).filter((d) => d.status !== 'PRESENT').slice().reverse(), [a])
+  const pager = usePagination(missed, { pageSize: 10, resetOn: [child?.id] })
+
+  const counts = { PRESENT: a?.counts.present ?? 0, LATE: a?.counts.late ?? 0, ABSENT: a?.counts.absent ?? 0, EXCUSED: a?.counts.excused ?? 0 } as Record<Status, number>
+  const marked = a?.counts.marked ?? 0
+  const rate = a?.counts.rate ?? null
+  const termName = a?.term ? `${a.term} ${a.session ?? ''}`.trim() : 'this term'
+  const switcher = child ? <LiveChildSwitcher list={list} value={child.id} onChange={choose} /> : null
 
   return (
-    <FamilyShell title="Attendance" perChild subtitle={`Every school day of ${termLabel}, as marked by the class teacher.`}
+    <FamilyShell title="Attendance" switcher={switcher} subtitle={`Every school day of ${termName}, as marked by the class teacher.`}
       actions={<Link to="/family/requests" className="px-3.5 py-2 rounded-lg bg-slate-900 text-white text-sm font-semibold hover:bg-slate-700 flex items-center gap-1.5"><Icon name="event_busy" className="text-[18px]" />Report an absence</Link>}>
-      <Rise>
-        <Card className="p-6 flex flex-wrap items-center gap-8">
-          <RateRing rate={rate} size={120} stroke={10}>
-            <div className="text-center"><p className="text-3xl font-bold text-slate-900 tabular-nums"><CountUp value={rate} suffix="%" /></p><p className="text-[10px] font-semibold uppercase text-slate-500">attended</p></div>
-          </RateRing>
-          <div className="flex-1 min-w-[260px]">
-            <p className="text-lg font-bold text-slate-900">{child.firstName} was in school {counts.PRESENT + counts.LATE} of {days.length} days</p>
-            <p className="text-sm text-slate-500">{rate >= 95 ? 'Excellent attendance. Well done!' : rate >= 90 ? 'Good attendance. A few days missed.' : 'Below the school’s 90% target. Every day counts.'}</p>
-            <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {(Object.keys(counts) as DayStatus[]).map((s) => (
-                <div key={s} className={`rounded-xl ${STATUS_META[s].soft} px-3 py-2.5 flex items-center gap-2.5`}>
-                  <Icon name={STATUS_META[s].icon} className={`text-[22px] ${STATUS_META[s].text}`} />
-                  <div><p className={`text-xl font-bold tabular-nums leading-none ${STATUS_META[s].text}`}>{counts[s]}</p><p className="text-[11px] text-slate-600 mt-0.5">{STATUS_META[s].label}</p></div>
+      {children.isLoading || (child && q.isLoading) ? (
+        <Card className="p-10 flex items-center justify-center text-sm text-slate-500 gap-2"><Icon name="progress_activity" className="animate-spin text-[20px]" />Loading attendance…</Card>
+      ) : children.isError || q.isError ? (
+        <Card><EmptyState icon="error" title="We couldn’t load the attendance" body="Check your connection and try again. If it keeps happening, contact the school." action={<button onClick={() => { children.refetch(); q.refetch() }} className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-semibold">Try again</button>} /></Card>
+      ) : !child || !a ? (
+        <Card><EmptyState icon="family_restroom" title="No children linked to your account yet" body="The school links children to your account using the email and phone number on their records. Ask the school office." /></Card>
+      ) : !view ? (
+        <Card><EmptyState icon="event_busy" title="No term yet" body={`${child.schoolName ?? 'The school'} hasn’t started a term in its calendar, so there is no attendance to show.`} /></Card>
+      ) : (
+        <>
+          <Rise>
+            <Card className="p-6 flex flex-wrap items-center gap-8">
+              <RateRing rate={rate} size={120} stroke={10}>
+                <div className="text-center"><p className="text-3xl font-bold text-slate-900 tabular-nums">{rate == null ? '–' : <CountUp value={rate} suffix="%" />}</p><p className="text-[10px] font-semibold uppercase text-slate-500">attended</p></div>
+              </RateRing>
+              <div className="flex-1 min-w-[260px]">
+                <p className="text-lg font-bold text-slate-900">
+                  {marked ? `${child.firstName} was in school ${counts.PRESENT + counts.LATE} of ${marked} days` : `No days marked for ${child.firstName} yet this term`}
+                </p>
+                <p className="text-sm text-slate-500">
+                  {rate == null ? 'Days appear here once the class teacher takes the register.' : rate >= 95 ? 'Excellent attendance. Well done!' : rate >= 90 ? 'Good attendance. A few days missed.' : 'Below the school’s 90% target. Every day counts.'}
+                  {a.notRecorded.length > 0 ? ` ${a.notRecorded.length} school day${a.notRecorded.length === 1 ? '' : 's'} had no register taken, so they aren't counted.` : ''}
+                </p>
+                <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {STATUSES.map((st) => (
+                    <div key={st} className={`rounded-xl ${STATUS_META[st].soft} px-3 py-2.5 flex items-center gap-2.5`}>
+                      <Icon name={STATUS_META[st].icon} className={`text-[22px] ${STATUS_META[st].text}`} />
+                      <div><p className={`text-xl font-bold tabular-nums leading-none ${STATUS_META[st].text}`}>{counts[st]}</p><p className="text-[11px] text-slate-600 mt-0.5">{STATUS_META[st].label}</p></div>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          </div>
-          <div className="hidden lg:flex flex-col gap-2 border-l border-slate-100 pl-8">
-            {CHILDREN.map((c) => (
-              <div key={c.id} className={`flex items-center gap-2.5 text-sm ${c.id === child.id ? 'font-bold' : 'text-slate-500'}`}>
-                <ChildAvatar child={c} size="xs" /><span className="w-20">{c.firstName}</span><span className="w-24"><Bar value={c.attendanceRate} tone={TONE[c.tone].bg} className="h-1.5" /></span><span className="tabular-nums w-9 text-right">{c.attendanceRate}%</span>
               </div>
-            ))}
-          </div>
-        </Card>
-      </Rise>
+              {a.family.length > 1 && (
+                <div className="hidden lg:flex flex-col gap-2 border-l border-slate-100 pl-8">
+                  {a.family.map((c, i) => (
+                    <div key={c.childId} className={`flex items-center gap-2.5 text-sm ${c.childId === child.id ? 'font-bold' : 'text-slate-500'}`}>
+                      <ChildAvatar child={{ firstName: c.firstName, lastName: c.lastName, tone: LIVE_TONES[i % LIVE_TONES.length] }} size="xs" />
+                      <span className="w-20 truncate">{c.firstName}</span>
+                      <span className="w-24"><Bar value={c.rate ?? 0} tone={TONE[LIVE_TONES[i % LIVE_TONES.length]].bg} className="h-1.5" /></span>
+                      <span className="tabular-nums w-9 text-right">{c.rate == null ? '–' : `${c.rate}%`}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          </Rise>
 
-      <div className="grid grid-cols-1 xl:grid-cols-[1fr_380px] gap-5">
-        <Rise i={1}>
-          <Card className="p-5">
-            <div className="flex items-center justify-between mb-4">
-              <div><h3 className="text-sm font-bold text-slate-900">The term, day by day</h3><p className="text-xs text-slate-500">Each square is a school day. Hover to see the date.</p></div>
-              <div className="flex flex-wrap gap-3 text-xs text-slate-600">
-                {(Object.keys(counts) as DayStatus[]).map((s) => <span key={s} className="flex items-center gap-1.5"><span className={`w-3 h-3 rounded ${STATUS_META[s].solid}`} />{STATUS_META[s].label}</span>)}
-                <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-slate-100 ring-1 ring-slate-200" style={{ backgroundImage: 'repeating-linear-gradient(45deg,#e2e8f0 0 2px,transparent 2px 5px)' }} />No school</span>
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <div className="flex flex-col gap-1.5 pt-6 text-[10px] font-semibold text-slate-400">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((d) => <span key={d} className="h-6 leading-6">{d}</span>)}</div>
-              <div className="flex gap-1.5 overflow-x-auto pb-1">
-                {weeks.map((w, wi) => (
-                  <div key={wi} className="flex flex-col gap-1.5">
-                    <span className="h-4 text-[10px] text-slate-400 text-center whitespace-nowrap">{wi % 2 === 0 ? fmt.day(weekKeys[wi]) : ''}</span>
-                    {w.map((d, di) => d ? (
-                      <span key={di} onMouseEnter={() => setHover(d.date)} onMouseLeave={() => setHover(null)}
-                        className={`w-6 h-6 rounded-[5px] ${STATUS_META[d.status].solid} ${d.status === 'PRESENT' ? 'opacity-80' : ''} att-pop cursor-default relative`}
-                        title={`${fmt.weekday(d.date)}: ${STATUS_META[d.status].label}${ABSENCE_NOTES[d.date] && d.status !== 'PRESENT' ? ` · ${ABSENCE_NOTES[d.date]}` : ''}`}>
-                        {hover === d.date && d.status !== 'PRESENT' && <Icon name={STATUS_META[d.status].icon} className="text-white text-[14px] absolute inset-0 m-auto w-fit h-fit" />}
-                      </span>
-                    ) : <span key={di} className="w-6 h-6 rounded-[5px] bg-slate-50 ring-1 ring-slate-100" style={{ backgroundImage: 'repeating-linear-gradient(45deg,#e2e8f0 0 2px,transparent 2px 5px)' }} />)}
+          <div className="grid grid-cols-1 xl:grid-cols-[1fr_380px] gap-5">
+            <Rise i={1}>
+              <Card className="p-5">
+                <div className="flex items-center justify-between mb-4">
+                  <div><h3 className="text-sm font-bold text-slate-900">The term, day by day</h3><p className="text-xs text-slate-500">Each square is a school day. Hover to see the date.</p></div>
+                  <div className="flex flex-wrap gap-3 text-xs text-slate-600">
+                    {STATUSES.map((st) => <span key={st} className="flex items-center gap-1.5"><span className={`w-3 h-3 rounded ${STATUS_META[st].solid}`} />{STATUS_META[st].label}</span>)}
+                    <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-white ring-1 ring-slate-300" />Not recorded</span>
+                    <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-slate-100 ring-1 ring-slate-200" style={hatch} />No school</span>
                   </div>
-                ))}
-              </div>
-            </div>
-            <p className="text-xs text-slate-500 mt-3 h-4">{hover ? `${fmt.long(hover)}: ${STATUS_META[days.find((d) => d.date === hover)!.status].label}` : 'Mid-term break: 26–30 October. Independence Day: 1 October.'}</p>
-          </Card>
-        </Rise>
+                </div>
+                <div className="flex gap-2">
+                  <div className="flex flex-col gap-1.5 pt-6 text-[10px] font-semibold text-slate-400">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((d) => <span key={d} className="h-6 leading-6">{d}</span>)}</div>
+                  <div className="flex gap-1.5 overflow-x-auto pb-1">
+                    {view.weeks.map((w, wi) => (
+                      <div key={wi} className="flex flex-col gap-1.5">
+                        <span className="h-4 text-[10px] text-slate-400 text-center whitespace-nowrap">{wi % 2 === 0 ? fmt.day(view.weekKeys[wi]) : ''}</span>
+                        {w.map((d) => d.kind === 'mark' && d.status ? (
+                          <span key={d.date} onMouseEnter={() => setHover(d.date)} onMouseLeave={() => setHover(null)}
+                            className={`w-6 h-6 rounded-[5px] ${STATUS_META[d.status].solid} ${d.status === 'PRESENT' ? 'opacity-80' : ''} att-pop cursor-default relative`}
+                            title={`${fmt.weekday(d.date)}: ${STATUS_META[d.status].label}${d.note && d.status !== 'PRESENT' ? ` · ${d.note}` : ''}`}>
+                            {hover === d.date && d.status !== 'PRESENT' && <Icon name={STATUS_META[d.status].icon} className="text-white text-[14px] absolute inset-0 m-auto w-fit h-fit" />}
+                          </span>
+                        ) : d.kind === 'closed' || d.kind === 'before' ? (
+                          <span key={d.date} onMouseEnter={() => setHover(d.date)} onMouseLeave={() => setHover(null)} title={`${fmt.weekday(d.date)}: ${d.note ?? 'No school'}`}
+                            className="w-6 h-6 rounded-[5px] bg-slate-50 ring-1 ring-slate-100" style={hatch} />
+                        ) : (
+                          <span key={d.date} onMouseEnter={() => setHover(d.date)} onMouseLeave={() => setHover(null)} title={`${fmt.weekday(d.date)}: ${d.note}`}
+                            className={`w-6 h-6 rounded-[5px] bg-white ring-1 ${d.kind === 'not-recorded' ? 'ring-slate-300' : 'ring-slate-100'}`} />
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <p className="text-xs text-slate-500 mt-3 h-4">
+                  {hover && view.cells.get(hover)
+                    ? `${fmt.long(hover)}: ${(() => { const c = view.cells.get(hover)!; return c.kind === 'mark' && c.status ? STATUS_META[c.status].label + (c.note && c.status !== 'PRESENT' ? ` · ${c.note}` : '') : c.note ?? 'No school' })()}`
+                    : view.note || `${a.term}: ${fmt.day(a.termStart!)} to ${fmt.day(a.termEnd!)}.`}
+                </p>
+              </Card>
+            </Rise>
 
-        <Rise i={2}>
-          <Card className="h-full flex flex-col">
-            <div className="px-5 py-4 border-b border-slate-100"><h3 className="text-sm font-bold text-slate-900">Days not marked present</h3><p className="text-xs text-slate-500">{missed.length} days this term</p></div>
-            <ul className="divide-y divide-slate-100 flex-1">
-              {pager.pageRows.map((d) => {
-                const m = STATUS_META[d.status]
-                const note = ABSENCE_NOTES[d.date]
-                return (
-                  <li key={d.date} className="px-5 py-3 flex items-center gap-3">
-                    <span className={`w-9 h-9 rounded-lg ${m.soft} ${m.text} flex items-center justify-center`}><Icon name={m.icon} className="text-[20px]" /></span>
-                    <div className="flex-1 min-w-0"><p className="text-sm font-semibold text-slate-900">{fmt.weekday(d.date)}</p><p className="text-xs text-slate-500 truncate">{d.status === 'LATE' ? 'Arrived after 7:45 am' : note ?? '—'}</p></div>
-                    <Tag cls={`${m.soft} ${m.text}`}>{m.label}</Tag>
-                    {d.status === 'ABSENT' && note === 'No reason given' && <Link to="/family/requests" className="text-xs font-semibold text-blue-700 hover:underline">Explain</Link>}
-                  </li>
-                )
-              })}
-            </ul>
-            <TablePager pager={pager} noun="days" />
-          </Card>
-        </Rise>
-      </div>
+            <Rise i={2}>
+              <Card className="h-full flex flex-col">
+                <div className="px-5 py-4 border-b border-slate-100"><h3 className="text-sm font-bold text-slate-900">Days not marked present</h3><p className="text-xs text-slate-500">{missed.length} days this term</p></div>
+                <ul className="divide-y divide-slate-100 flex-1">
+                  {pager.pageRows.map((d) => {
+                    const m = STATUS_META[d.status]
+                    return (
+                      <li key={d.date} className="px-5 py-3 flex items-center gap-3">
+                        <span className={`w-9 h-9 rounded-lg ${m.soft} ${m.text} flex items-center justify-center`}><Icon name={m.icon} className="text-[20px]" /></span>
+                        <div className="flex-1 min-w-0"><p className="text-sm font-semibold text-slate-900">{fmt.weekday(d.date)}</p><p className="text-xs text-slate-500 truncate">{d.reason ?? (d.status === 'LATE' ? 'Arrived late' : d.status === 'ABSENT' ? 'No reason given' : '—')}</p></div>
+                        <Tag cls={`${m.soft} ${m.text}`}>{m.label}</Tag>
+                        {d.status === 'ABSENT' && !d.reason && <Link to="/family/requests" className="text-xs font-semibold text-blue-700 hover:underline">Explain</Link>}
+                      </li>
+                    )
+                  })}
+                  {missed.length === 0 && <li className="px-5 py-8 text-center text-sm text-slate-500">{marked ? `${child.firstName} has been present every day marked.` : 'Nothing yet.'}</li>}
+                </ul>
+                <TablePager pager={pager} noun="days" />
+              </Card>
+            </Rise>
+          </div>
+        </>
+      )}
     </FamilyShell>
   )
 }

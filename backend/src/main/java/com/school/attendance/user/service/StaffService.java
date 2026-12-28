@@ -44,6 +44,8 @@ public class StaffService {
     private final CodeSetLookupService codeSetLookupService;
     private final EmailService emailService;
     private final KeycloakUserService keycloakUserService;
+    private final com.school.attendance.teaching.service.TeacherSubjectService teacherSubjects;
+    private final org.springframework.beans.factory.ObjectProvider<com.school.attendance.classmanagement.service.ClassArmService> classArms;
 
     @Value("${app.mail.app-url:http://localhost:3000}")
     private String appUrl;
@@ -104,6 +106,7 @@ public class StaffService {
                 .trcnLicenseNumber(request.getTrcnLicenseNumber())
                 .trcnVerified(false)
                 .dateOfBirth(request.getDateOfBirth())
+                .dateOfEmployment(request.getDateOfEmployment())
                 .gender(request.getGender())
                 .nextOfKin(request.getNextOfKin())
                 .employmentType(request.getEmploymentType())
@@ -114,6 +117,8 @@ public class StaffService {
 
         Staff savedStaff = staffRepository.save(staff);
         log.info("Created staff: {} - {} {}", savedStaff.getStaffNumber(), savedStaff.getFirstName(), savedStaff.getLastName());
+        // "Subjects I can teach" starts with what the job title suggests; leaders adjust it on the profile
+        teacherSubjects.prefill(savedStaff, createdBy == null ? null : createdBy.toString());
 
         String tempPassword = null;
         try {
@@ -285,6 +290,10 @@ public class StaffService {
                 syncKeycloakAccountStatus(staff.getUserId(), newStatus);
             }
             staff.setEmploymentStatus(newStatus);
+            // Someone who no longer works here stops leading their class
+            if (!newStatus.equalsIgnoreCase(oldStatus) && !"ACTIVE".equalsIgnoreCase(newStatus) && !"ON_LEAVE".equalsIgnoreCase(newStatus)) {
+                releaseClass(staff, newStatus.toLowerCase().replace('_', ' '), updatedBy);
+            }
         }
 
         staff.setUpdatedBy(updatedBy);
@@ -319,6 +328,7 @@ public class StaffService {
             });
         }
 
+        releaseClass(staff, "removed from the staff list", deletedBy);
         staff.softDelete(deletedBy);
         staffRepository.save(staff);
         log.info("Soft deleted staff: {} - {} {}", staff.getStaffNumber(), staff.getFirstName(), staff.getLastName());
@@ -361,7 +371,8 @@ public class StaffService {
             staff.setInvitationAcceptedAt(LocalDateTime.now());
         }
         if (staff.getDateOfEmployment() == null) {
-            staff.setDateOfEmployment(LocalDateTime.now().toLocalDate());
+            // The day they were added, not the day they first signed in: staff attendance counts from then
+            staff.setDateOfEmployment(staff.getCreatedAt() != null ? staff.getCreatedAt().toLocalDate() : LocalDateTime.now().toLocalDate());
         }
 
         Staff updatedStaff = staffRepository.save(staff);
@@ -406,6 +417,38 @@ public class StaffService {
         return String.format("%s-%s-%05d", schoolCode, sectionCode, count + 1);
     }
 
+    private void releaseClass(Staff staff, String why, UUID by) {
+        var service = classArms.getIfAvailable();
+        if (service == null) return;
+        String name = by == null ? null : userRepository.findByKeycloakId(by.toString()).map(u -> u.getFirstName() + " " + u.getLastName()).orElse(null);
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        java.util.Set<String> roles = auth == null ? java.util.Set.of()
+                : auth.getAuthorities().stream().map(a -> a.getAuthority()).collect(java.util.stream.Collectors.toSet());
+        String role = roles.contains("ROLE_SCHOOL_ADMIN") ? "SCHOOL_ADMIN" : roles.contains("ROLE_PRINCIPAL") ? "PRINCIPAL"
+                : roles.contains("ROLE_HEAD_TEACHER") ? "HEAD_TEACHER" : "SCHOOL_ADMIN";
+        List<String> released = service.releaseLeader(staff, why, new com.school.attendance.classmanagement.dto.ArmActor(by, name, role));
+        if (!released.isEmpty()) log.info("{} no longer leads {}", staff.getFullName(), released);
+    }
+
+    /**
+     * The invitation reached the staff member's inbox (their temporary password is only there),
+     * so their login does not also ask them to verify the email on first sign-in.
+     */
+    public void confirmEmail(Staff staff) {
+        if (staff.getUserId() == null) return;
+        try {
+            keycloakUserService.confirmEmail(staff.getUserId().toString());
+            userRepository.findByKeycloakId(staff.getUserId().toString()).ifPresent(u -> {
+                if (!Boolean.TRUE.equals(u.getEmailVerified())) {
+                    u.setEmailVerified(true);
+                    userRepository.save(u);
+                }
+            });
+        } catch (Exception e) {
+            log.warn("Could not mark the email of staff {} as verified: {}", staff.getStaffNumber(), e.getMessage());
+        }
+    }
+
     private boolean sendStaffInvitation(Staff staff, String tempPassword) {
         try {
             School school = schoolRepository.findById(staff.getSchoolId())
@@ -426,6 +469,7 @@ public class StaffService {
 
             staff.setInvitationSentAt(LocalDateTime.now());
             staffRepository.save(staff);
+            confirmEmail(staff);
 
             log.info("SUCCESS: Invitation email sent to staff: {} ({}) at {}",
                     staff.getStaffNumber(), staff.getFullName(), staff.getEmail());

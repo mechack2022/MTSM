@@ -13,11 +13,19 @@ export interface Period {
   kind: PeriodKind
 }
 
+export interface DayPeriods {
+  day: number
+  periods: Period[]
+}
+
 export interface SectionDay {
   section: string
   label: string
+  /** The usual day */
   periods: Period[]
-  /** Lesson periods a day × school days */
+  /** School days with periods of their own, e.g. a short Friday */
+  ownDays?: DayPeriods[]
+  /** Lesson periods over all school days */
   lessonsPerWeek: number
 }
 
@@ -115,6 +123,20 @@ export interface MyTimetable {
 
 export const DAY_NAMES: Record<number, string> = { 1: 'Monday', 2: 'Tuesday', 3: 'Wednesday', 4: 'Thursday', 5: 'Friday', 6: 'Saturday', 7: 'Sunday' }
 export const DAY_SHORT: Record<number, string> = { 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat', 7: 'Sun' }
+
+/** Every period of a school day, the usual ones and each day's own, by id. */
+export const periodsById = (schoolDay: SchoolDay) => {
+  const m = new Map<string, Period>()
+  schoolDay.sections.forEach((s) => [s.periods, ...(s.ownDays ?? []).map((d) => d.periods)].flat().forEach((p) => m.set(p.id, p)))
+  return m
+}
+
+/** Days that share the same periods: the usual days together, then each day with its own. */
+export function dayGroups<P>(days: number[], periods: P[], ownDays: { day: number; periods: P[] }[] = []): { days: number[]; periods: P[] }[] {
+  const own = ownDays.filter((d) => days.includes(d.day))
+  const usual = days.filter((d) => !own.some((o) => o.day === d))
+  return [...(usual.length ? [{ days: usual, periods }] : []), ...own.map((o) => ({ days: [o.day], periods: o.periods }))]
+}
 
 /** "08:00:00" → "08:00" */
 export const hm = (t: string) => t.slice(0, 5)

@@ -268,4 +268,67 @@ class TimetableServiceIT {
         assertThat(nowGold).hasSize(2).allMatch(Lesson::locked);
         assertThat(o.problems()).noneMatch(p -> p.kind().equals("TOO_MANY") || p.kind().equals("NOT_TAKEN"));
     }
+
+    SectionDay jss() {
+        return timetable.schoolDay().sections().stream().filter(s -> s.section().equals("JUNIOR_SECONDARY")).findFirst().orElseThrow();
+    }
+
+    @Test
+    void fridayCanHaveItsOwnShorterPeriods() {
+        UUID maths = subjectId("JSS_MATH");
+        teacherSubjects.setList(wale.getId(), List.of(maths));
+        teaching.assign(now.getId(), gold.getId(), maths, wale.getId());
+        teaching.assign(now.getId(), silver.getId(), maths, wale.getId());
+        List<PeriodInput> friday = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            friday.add(new PeriodInput(null, LocalTime.of(8, 0).plusMinutes(30L * i), LocalTime.of(8, 30).plusMinutes(30L * i), "LESSON"));
+        }
+        friday.add(new PeriodInput("Jumu'ah", LocalTime.of(12, 30), LocalTime.of(14, 0), "BREAK"));
+        assertThatThrownBy(() -> timetable.saveOwnDay("JUNIOR_SECONDARY", 5, new SaveSectionDay(friday)))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("usual school day first");
+        jssDay();
+        List<UUID> usual = jss().periods().stream().filter(p -> p.kind().equals("LESSON")).map(Period::id).toList();
+        Overview before = timetable.generate(now.getId(), "Tester").overview();
+        long kept = before.lessons().stream().filter(l -> l.day() == 5 && usual.indexOf(l.periodId()) < 5).count();
+
+        // Friday gets its own day: its lessons move over by place, the rest of the week doesn't change
+        timetable.saveOwnDay("JUNIOR_SECONDARY", 5, new SaveSectionDay(friday));
+        assertThat(jss().periods()).hasSize(9);
+        assertThat(jss().ownDays()).singleElement().satisfies(d -> {
+            assertThat(d.day()).isEqualTo(5);
+            assertThat(d.periods()).hasSize(6);
+        });
+        assertThat(jss().lessonsPerWeek()).isEqualTo(4 * 8 + 5);
+        List<UUID> fri = jss().ownDays().get(0).periods().stream().filter(p -> p.kind().equals("LESSON")).map(Period::id).toList();
+        Overview after = timetable.overview(now.getId());
+        assertThat(after.lessons().stream().filter(l -> l.day() == 5)).hasSize((int) kept).allMatch(l -> fri.contains(l.periodId()));
+        assertThat(after.lessons().stream().filter(l -> l.day() != 5).toList())
+                .containsExactlyInAnyOrderElementsOf(before.lessons().stream().filter(l -> l.day() != 5).toList());
+
+        // Building again fills each day's own periods only
+        Overview built = timetable.generate(now.getId(), "Tester").overview();
+        assertThat(built.arms()).allMatch(a -> a.slots() == 37);
+        assertThat(built.lessons()).anyMatch(l -> l.day() == 5).allMatch(l -> (l.day() == 5 ? fri : usual).contains(l.periodId()));
+        assertThat(built.problems()).noneMatch(p -> p.kind().equals("CLASH"));
+
+        // A lesson can't be put in another day's period
+        Lesson one = built.lessons().stream().filter(l -> l.day() == 1).findFirst().orElseThrow();
+        assertThatThrownBy(() -> timetable.move(one.id(), new MoveRequest(5, usual.get(0))))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("different periods");
+        assertThatThrownBy(() -> timetable.move(one.id(), new MoveRequest(1, fri.get(0)))).isInstanceOf(BusinessException.class);
+
+        // Changing the usual day leaves Friday alone
+        jssDay();
+        assertThat(jss().ownDays().get(0).periods()).hasSize(6);
+        assertThatThrownBy(() -> timetable.saveOwnDay("JUNIOR_SECONDARY", 6, new SaveSectionDay(friday)))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("isn't a school day");
+
+        // Back to the usual day: no lesson is lost
+        int fridayLessons = (int) built.lessons().stream().filter(l -> l.day() == 5).count();
+        timetable.removeOwnDay("JUNIOR_SECONDARY", 5);
+        assertThat(jss().ownDays()).isEmpty();
+        assertThat(jss().lessonsPerWeek()).isEqualTo(40);
+        assertThat(timetable.overview(now.getId()).lessons().stream().filter(l -> l.day() == 5))
+                .hasSize(fridayLessons).allMatch(l -> usual.contains(l.periodId()));
+    }
 }

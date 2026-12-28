@@ -5,9 +5,14 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.LocalTime;
+import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
-/** One period of a section's school day (the bell schedule): a lesson or a break, the same every school day. */
+/**
+ * One period of a section's school day (the bell schedule): a lesson or a break. Rows without a day
+ * are the usual day; a weekday with rows of its own (e.g. a short Friday) uses only those.
+ */
 @Entity
 @Table(name = "timetable_periods", indexes = @Index(name = "idx_timetable_periods_school", columnList = "school_id, school_section"))
 @Getter
@@ -34,6 +39,10 @@ public class TimetablePeriod {
     @Column(name = "school_section", nullable = false, length = 50)
     private SchoolSection schoolSection;
 
+    /** ISO day (Monday = 1) when this row belongs to that day's own periods; null = the usual day. */
+    @Column(name = "day_of_week")
+    private Integer dayOfWeek;
+
     /** 1, 2, 3 … in the day. */
     @Column(name = "sequence", nullable = false)
     private Integer sequence;
@@ -51,4 +60,15 @@ public class TimetablePeriod {
     /** LESSON or BREAK (stored as text). */
     @Column(name = "kind", nullable = false, length = 10)
     private String kind;
+
+    /** A section's rows for one weekday: the day's own when it has any, else the usual ones. */
+    public static List<TimetablePeriod> on(List<TimetablePeriod> sectionRows, Integer day) {
+        List<TimetablePeriod> own = own(sectionRows, day);
+        return own.isEmpty() ? own(sectionRows, null) : own;
+    }
+
+    /** Only the rows set for that weekday (null: the usual day's). */
+    public static List<TimetablePeriod> own(List<TimetablePeriod> sectionRows, Integer day) {
+        return sectionRows.stream().filter(p -> Objects.equals(p.getDayOfWeek(), day)).toList();
+    }
 }

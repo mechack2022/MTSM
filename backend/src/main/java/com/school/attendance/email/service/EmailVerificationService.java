@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.school.attendance.common.exception.BusinessException;
 import com.school.attendance.common.exception.ResourceNotFoundException;
+import com.school.attendance.common.util.PasswordGenerator;
 import com.school.attendance.email.entity.EmailVerification;
 import com.school.attendance.email.repository.EmailVerificationRepository;
 import com.school.attendance.keycloak.KeycloakUserService;
@@ -17,7 +18,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -28,6 +31,14 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class EmailVerificationService {
+
+    public static final String TEMP_PASSWORD = "tempPassword";
+    /** How long after verifying the link still gives a password to someone who hasn't signed in. */
+    static final int PASSWORD_DAYS = 7;
+    private static final Set<EmailVerification.VerificationType> LOGIN_TYPES = Set.of(
+            EmailVerification.VerificationType.TENANT_ADMIN,
+            EmailVerification.VerificationType.SCHOOL_ADMIN,
+            EmailVerification.VerificationType.GUARDIAN_EMAIL);
 
     private final EmailVerificationRepository verificationRepository;
     private final EmailService emailService;
@@ -63,8 +74,10 @@ public class EmailVerificationService {
         // Convert metadata to JSON
         String metadataJson = null;
         if (metadata != null && !metadata.isEmpty()) {
+            Map<String, Object> kept = new HashMap<>(metadata);
+            kept.remove(TEMP_PASSWORD); // a password is never stored
             try {
-                metadataJson = objectMapper.writeValueAsString(metadata);
+                metadataJson = objectMapper.writeValueAsString(kept);
             } catch (JsonProcessingException e) {
                 log.error("Failed to serialize metadata", e);
             }
@@ -93,71 +106,80 @@ public class EmailVerificationService {
     }
 
     /**
-     * Verify email using token
-     *
-     * @param token The verification token
-     * @return Metadata associated with the verification
+     * Verifies an email from its private link and returns what the page shows. A person who has
+     * not signed in yet gets a temporary password made at that moment: it goes to Keycloak and to
+     * this answer, and is never stored. Opening the link again (within {@link #PASSWORD_DAYS} days,
+     * until the first sign-in) makes another, which replaces the one before.
      */
     @Transactional
     public Map<String, Object> verifyEmail(String token) {
         EmailVerification verification = verificationRepository.findByToken(token)
                 .orElseThrow(() -> new ResourceNotFoundException("Invalid verification token"));
-
-        // Check if already verified - return metadata instead of throwing exception
-        if (verification.isVerified()) {
-            log.info("Email already verified: {} (type: {})", verification.getEmail(), verification.getVerificationType());
-            Map<String, Object> metadata = parseMetadata(verification.getMetadata());
-            metadata.put("alreadyVerified", true);
-            metadata.put("message", "This email has already been verified. You can proceed to login.");
-            return metadata;
-        }
-
-        // Check if expired
-        if (verification.isExpired()) {
+        boolean already = verification.isVerified();
+        if (!already && verification.isExpired()) {
             throw new BusinessException("Verification token has expired. Please request a new one.");
         }
 
-        // Mark as verified
-        verification.setVerified(true);
-        verification.setVerifiedAt(Instant.now());
-        verificationRepository.save(verification);
-
-        // Parse metadata
         Map<String, Object> metadata = parseMetadata(verification.getMetadata());
+        User user = userOf(metadata);
+        // The account's email was changed after this link was sent: the link must not open it
+        if (user != null && !verification.getEmail().equalsIgnoreCase(user.getEmail())) {
+            throw new BusinessException("This link is no longer valid because the account's email address has changed. Use the newest email we sent.");
+        }
 
-        // Update User entity's emailVerified field
-        String userId = (String) metadata.get("userId");
-        if (userId != null) {
+        if (!already) {
+            verification.setVerified(true);
+            verification.setVerifiedAt(Instant.now());
+            verificationRepository.save(verification);
+            if (user != null && !Boolean.TRUE.equals(user.getEmailVerified())) {
+                user.setEmailVerified(true);
+                userRepository.save(user);
+            }
+        }
+
+        String keycloakUserId = (String) metadata.get("keycloakUserId");
+        boolean hasLogin = LOGIN_TYPES.contains(verification.getVerificationType())
+                && keycloakUserId != null && !keycloakUserId.isBlank();
+        if (hasLogin && !already) {
             try {
-                User user = userRepository.findById(UUID.fromString(userId)).orElse(null);
-                if (user != null && !user.getEmailVerified()) {
-                    user.setEmailVerified(true);
-                    userRepository.save(user);
-                    log.info("Updated User emailVerified=true for userId: {}", userId);
-                }
+                updateKeycloakEmailVerified(keycloakUserId);
             } catch (Exception e) {
-                log.error("Failed to update User emailVerified status", e);
+                log.error("Failed to update Keycloak email verification status", e);
+                // Don't fail the whole verification if Keycloak update fails
             }
         }
 
-        // Accounts created with a Keycloak login (tenant admin, school admin, guardian):
-        // mark the Keycloak email verified so the user can sign in
-        if (verification.getVerificationType() == EmailVerification.VerificationType.TENANT_ADMIN ||
-            verification.getVerificationType() == EmailVerification.VerificationType.SCHOOL_ADMIN ||
-            verification.getVerificationType() == EmailVerification.VerificationType.GUARDIAN_EMAIL) {
-            String keycloakUserId = (String) metadata.get("keycloakUserId");
-            if (keycloakUserId != null) {
-                try {
-                    updateKeycloakEmailVerified(keycloakUserId);
-                } catch (Exception e) {
-                    log.error("Failed to update Keycloak email verification status", e);
-                    // Don't fail the whole verification if Keycloak update fails
-                }
-            }
+        // Only what the page needs: no ids, nothing about the account
+        Map<String, Object> out = new HashMap<>();
+        out.put("alreadyVerified", already);
+        out.put("portalUrl", appUrl);
+        if (metadata.get("recipientName") != null) out.put("recipientName", metadata.get("recipientName"));
+        boolean recent = verification.getVerifiedAt() != null
+                && verification.getVerifiedAt().isAfter(Instant.now().minus(PASSWORD_DAYS, ChronoUnit.DAYS));
+        if (hasLogin && user != null && recent) {
+            String password = newFirstPassword(keycloakUserId);
+            if (password != null) out.put(TEMP_PASSWORD, password);
         }
+        log.info("Verified email: {} (type: {}, again: {})", verification.getEmail(), verification.getVerificationType(), already);
+        return out;
+    }
 
-        log.info("Verified email: {} (type: {})", verification.getEmail(), verification.getVerificationType());
-        return metadata;
+    /** A new temporary password for a login never used yet; null once the person has chosen their own (or Keycloak is down). */
+    private String newFirstPassword(String keycloakUserId) {
+        try {
+            if (!keycloakUserService.isWaitingForFirstPassword(keycloakUserId)) return null;
+            String password = PasswordGenerator.generatePassword();
+            keycloakUserService.setUserPassword(keycloakUserId, password, true);
+            return password;
+        } catch (Exception e) {
+            log.error("Could not make a temporary password for login {}: {}", keycloakUserId, e.getMessage());
+            return null;
+        }
+    }
+
+    private User userOf(Map<String, Object> metadata) {
+        String userId = (String) metadata.get("userId");
+        return userId == null || userId.isBlank() ? null : userRepository.findById(UUID.fromString(userId)).orElse(null);
     }
 
     /**
@@ -216,38 +238,6 @@ public class EmailVerificationService {
             log.error("Failed to parse metadata JSON", e);
             return Map.of();
         }
-    }
-
-    /**
-     * Get verification status and metadata (useful for retrieving temporary password after page close)
-     */
-    public Map<String, Object> getVerificationStatus(String email, EmailVerification.VerificationType verificationType) {
-        EmailVerification verification = verificationRepository
-                .findFirstByEmailAndVerificationTypeOrderByCreatedAtDesc(email, verificationType)
-                .orElseThrow(() -> new ResourceNotFoundException("No verification record found for this email"));
-
-        Map<String, Object> status = parseMetadata(verification.getMetadata());
-        status.put("verified", verification.isVerified());
-        status.put("expired", verification.isExpired());
-        status.put("email", verification.getEmail());
-        status.put("createdAt", verification.getCreatedAt());
-        status.put("verifiedAt", verification.getVerifiedAt());
-
-        // Only include temporary password if verified and within 7 days
-        if (verification.isVerified() && verification.getVerifiedAt() != null) {
-            Instant sevenDaysAgo = Instant.now().minus(7, ChronoUnit.DAYS);
-            if (verification.getVerifiedAt().isAfter(sevenDaysAgo)) {
-                // Password is still accessible within 7 days of verification
-                log.info("Providing credentials for recently verified email: {}", email);
-            } else {
-                // Remove password from metadata if more than 7 days old for security
-                status.remove("tempPassword");
-                status.put("passwordExpired", true);
-                status.put("message", "Temporary password expired. Please use 'Forgot Password' to reset.");
-            }
-        }
-
-        return status;
     }
 
     /**

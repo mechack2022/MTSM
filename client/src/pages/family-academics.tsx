@@ -10,6 +10,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { Card, CountUp, EmptyState, Icon, Rise } from '@/components/attendance/ui'
 import { useChildTimetable, useChosenChild } from '@/hooks/use-family'
 import type { ChildTimetable, FamilyChild } from '@/lib/family/types'
+import { dayGroups } from '@/lib/timetable/types'
 import { TablePager, usePagination } from '@/components/table/TablePager'
 import { Bar, ChildAvatar, ChildBanner, Dots, FamilyShell, LiveChildSwitcher, SampleNotice, TONE, Tag, daysFrom, fmt, termLabel, useChild } from '@/components/family/ui'
 import {
@@ -387,6 +388,7 @@ function WeekGrid({ child, t }: { child: FamilyChild; t: ChildTimetable }) {
   const minute = now.getHours() * 60 + now.getMinutes()
   const at = (day: number, periodId: string) => t.lessons.find((l) => l.day === day && l.periodId === periodId)
   const upcoming = !!t.termStart && today < t.termStart
+  const groups = dayGroups(t.days, t.periods, t.ownDays)
   return (
     <Rise>
       <Card className="overflow-hidden">
@@ -395,19 +397,20 @@ function WeekGrid({ child, t }: { child: FamilyChild; t: ChildTimetable }) {
           <button onClick={() => window.print()} className="px-3 py-1.5 rounded-lg ring-1 ring-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5"><Icon name="download" className="text-[18px]" />Download</button>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-xs border-separate border-spacing-1.5 p-3 min-w-[980px]">
+          {groups.map(({ days, periods }) => (
+          <table key={days.join()} className="w-full text-xs border-separate border-spacing-1.5 p-3 min-w-[980px]">
             <thead>
               <tr>
                 <th className="w-24" />
-                {t.periods.map((p) => <th key={p.id} className={`text-[11px] font-semibold text-slate-500 pb-1 ${p.kind === 'BREAK' ? 'w-10' : ''}`}>{p.kind === 'BREAK' ? p.label : hhmm(p.start)}</th>)}
+                {periods.map((p) => <th key={p.id} className={`text-[11px] font-semibold text-slate-500 pb-1 ${p.kind === 'BREAK' ? 'w-10' : ''}`}>{p.kind === 'BREAK' ? p.label : hhmm(p.start)}</th>)}
               </tr>
             </thead>
             <tbody>
-              {t.days.map((d, di) => (
+              {days.map((d, di) => (
                 <tr key={d}>
                   <td className="text-sm font-bold text-slate-700 pr-2">{DAY_NAMES[d].slice(0, 3)}</td>
-                  {t.periods.map((p) => {
-                    if (p.kind === 'BREAK') return di === 0 ? <td key={p.id} rowSpan={t.days.length} className="bg-slate-50 rounded-lg text-center"><span className="[writing-mode:vertical-rl] rotate-180 text-[11px] font-semibold text-slate-400 tracking-widest uppercase">{p.label}</span></td> : null
+                  {periods.map((p) => {
+                    if (p.kind === 'BREAK') return di === 0 ? <td key={p.id} rowSpan={days.length} className="bg-slate-50 rounded-lg text-center">{days.length > 1 && <span className="[writing-mode:vertical-rl] rotate-180 text-[11px] font-semibold text-slate-400 tracking-widest uppercase">{p.label}</span>}</td> : null
                     const l = at(d, p.id)
                     const live = inTerm && d === dow && minute >= mins(p.start) && minute < mins(p.end)
                     if (!l) return <td key={p.id} className={`rounded-lg px-2 py-2.5 bg-slate-50 text-slate-400 italic ${live ? 'ring-2 ring-blue-600' : ''}`}>Free</td>
@@ -420,6 +423,7 @@ function WeekGrid({ child, t }: { child: FamilyChild; t: ChildTimetable }) {
               ))}
             </tbody>
           </table>
+          ))}
         </div>
       </Card>
     </Rise>

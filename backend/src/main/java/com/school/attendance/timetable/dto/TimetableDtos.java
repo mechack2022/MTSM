@@ -15,8 +15,11 @@ public final class TimetableDtos {
     /** kind: LESSON or BREAK. */
     public record Period(UUID id, int sequence, String label, LocalTime start, LocalTime end, String kind) {}
 
-    /** lessonsPerWeek: lesson periods a day × school days. */
-    public record SectionDay(String section, String label, List<Period> periods, int lessonsPerWeek) {}
+    /** A weekday with periods of its own, e.g. a short Friday. */
+    public record DayPeriods(int day, List<Period> periods) {}
+
+    /** periods: the usual day. ownDays: school days that differ from it. lessonsPerWeek: lesson periods over all school days. */
+    public record SectionDay(String section, String label, List<Period> periods, List<DayPeriods> ownDays, int lessonsPerWeek) {}
 
     /** days: ISO days (Monday = 1). */
     public record SchoolDay(List<Integer> days, List<SectionDay> sections) {}

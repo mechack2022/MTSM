@@ -23,6 +23,7 @@ import com.school.attendance.student.repository.LearnerPlacementRepository;
 import com.school.attendance.student.repository.StudentGuardianRepository;
 import com.school.attendance.student.repository.StudentRepository;
 import com.school.attendance.student.service.GuardianAccountService;
+import com.school.attendance.timetable.entity.TimetablePeriod;
 import com.school.attendance.user.entity.Staff;
 import com.school.attendance.user.entity.User;
 import com.school.attendance.user.repository.StaffRepository;
@@ -313,9 +314,11 @@ public class FamilyService {
                 .or(() -> terms.isEmpty() ? Optional.empty() : Optional.of(terms.get(terms.size() - 1)));
 
         List<Integer> days = schoolDaysOfWeek(s.getSchoolId());
-        List<TimetablePeriodRef> periods = arm == null ? List.of()
-                : timetablePeriods.findBySchoolIdAndSchoolSectionOrderBySequenceAsc(s.getSchoolId(), arm.getSchoolSection()).stream()
-                        .map(p -> new TimetablePeriodRef(p.getId(), p.getLabel(), p.getStartTime(), p.getEndTime(), p.getKind())).toList();
+        List<TimetablePeriod> rows = arm == null ? List.of()
+                : timetablePeriods.findBySchoolIdAndSchoolSectionOrderBySequenceAsc(s.getSchoolId(), arm.getSchoolSection());
+        List<TimetablePeriodRef> periods = periodRefs(TimetablePeriod.own(rows, null));
+        List<OwnDay> ownDays = days.stream().filter(d -> !TimetablePeriod.own(rows, d).isEmpty())
+                .map(d -> new OwnDay(d, periodRefs(TimetablePeriod.own(rows, d)))).toList();
         boolean published = term.isPresent() && published(s.getSchoolId(), term.get().getId());
         List<ChildLesson> lessons = List.of();
         if (published && arm != null) {
@@ -336,7 +339,11 @@ public class FamilyService {
                 term.map(t -> sessionNames.get(t.getSessionId())).orElse(null),
                 term.map(com.school.attendance.academiccalendar.entity.AcademicTerm::getStartDate).orElse(null),
                 term.map(com.school.attendance.academiccalendar.entity.AcademicTerm::getEndDate).orElse(null),
-                published, days, periods, lessons, events(sessions, terms, today));
+                published, days, periods, ownDays, lessons, events(sessions, terms, today));
+    }
+
+    private static List<TimetablePeriodRef> periodRefs(List<TimetablePeriod> rows) {
+        return rows.stream().map(p -> new TimetablePeriodRef(p.getId(), p.getLabel(), p.getStartTime(), p.getEndTime(), p.getKind())).toList();
     }
 
     private boolean published(UUID schoolId, UUID termId) {

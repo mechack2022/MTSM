@@ -122,6 +122,9 @@ public final class FamilyDtos {
     /** kind LESSON or BREAK; times "08:00:00". */
     public record TimetablePeriodRef(UUID id, String label, java.time.LocalTime start, java.time.LocalTime end, String kind) {}
 
+    /** A weekday with periods of its own (e.g. a short Friday). */
+    public record OwnDay(int day, List<TimetablePeriodRef> periods) {}
+
     public record ChildLesson(int day, UUID periodId, String subject, String code, String teacher) {}
 
     /** kind TERM, HOLIDAY, EXAM or EVENT; end null for a one-day date. */
@@ -132,7 +135,7 @@ public final class FamilyDtos {
      * published its timetable (published false: lessons empty), and the school's calendar dates.
      */
     public record ChildTimetable(UUID childId, String arm, String section, String term, String session, LocalDate termStart,
-                                 LocalDate termEnd, boolean published, List<Integer> days, List<TimetablePeriodRef> periods,
+                                 LocalDate termEnd, boolean published, List<Integer> days, List<TimetablePeriodRef> periods, List<OwnDay> ownDays,
                                  List<ChildLesson> lessons, List<CalendarEvent> events) {}
 
     // ---- Attendance page

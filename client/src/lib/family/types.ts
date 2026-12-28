@@ -127,6 +127,8 @@ export interface ChildTimetable {
   days: number[]
   /** The class's school day: lessons and breaks, "08:00:00" */
   periods: { id: string; label: string; start: string; end: string; kind: 'LESSON' | 'BREAK' }[]
+  /** Days with periods of their own, e.g. a short Friday */
+  ownDays?: { day: number; periods: ChildTimetable['periods'] }[]
   lessons: { day: number; periodId: string; subject: string; code: string | null; teacher: string | null }[]
   events: { date: string; end: string | null; title: string; kind: 'TERM' | 'HOLIDAY' | 'EXAM' | 'EVENT'; detail: string | null }[]
 }

@@ -211,8 +211,7 @@ public class SchoolService {
                 "schoolId", savedSchool.getId().toString(),
                 "userId", savedUser.getId().toString(),
                 "keycloakUserId", keycloakUserId,
-                "recipientName", recipientName,
-                "tempPassword", tempPassword
+                "recipientName", recipientName
         );
 
         emailVerificationService.createVerificationAndSendEmail(

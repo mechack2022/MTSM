@@ -22,7 +22,7 @@ import { errorText } from '@/lib/admissions/meta'
 import { SECTION_META, SECTION_ORDER } from '@/lib/subjects/types'
 import { TERM_STATUS_LABEL } from '@/lib/teaching/types'
 import {
-  DAY_NAMES, DAY_SHORT, PROBLEM_META, hm, overlaps, subjectTone,
+  DAY_NAMES, DAY_SHORT, PROBLEM_META, dayGroups, hm, overlaps, periodsById, subjectTone,
   type Lesson, type Period, type Problem, type TimetableArm, type TimetableOverview,
 } from '@/lib/timetable/types'
 
@@ -247,12 +247,8 @@ function ArmGrid({ o, arm }: { o: TimetableOverview; arm: TimetableArm }) {
   const [picked, setPicked] = useState<string | null>(null)
   const section = o.schoolDay.sections.find((s) => s.section === arm.section)
   const periods = section?.periods ?? []
-  const days = o.schoolDay.days
-  const periodById = useMemo(() => {
-    const m = new Map<string, Period>()
-    o.schoolDay.sections.forEach((s) => s.periods.forEach((p) => m.set(p.id, p)))
-    return m
-  }, [o.schoolDay])
+  const groups = dayGroups(o.schoolDay.days, periods, section?.ownDays)
+  const periodById = useMemo(() => periodsById(o.schoolDay), [o.schoolDay])
   const mine = o.lessons.filter((l) => l.armId === arm.armId)
   const at = (day: number, periodId: string) => mine.find((l) => l.day === day && l.periodId === periodId)
   const sel = mine.find((l) => l.id === picked) ?? null
@@ -322,8 +318,11 @@ function ArmGrid({ o, arm }: { o: TimetableOverview; arm: TimetableArm }) {
           </p>
         )}
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm border-collapse">
+      {/* One table for the usual days; a day with its own periods stands beside it with its own times */}
+      <div className="overflow-x-auto flex items-start">
+        {groups.map(({ days, periods }, gi) => (
+        <table key={days.join()} className={`text-sm border-collapse ${gi > 0 ? 'border-l-4 border-slate-200' : ''} ${days.length > 1 || groups.length === 1 ? 'flex-1' : ''}`}
+          style={{ minWidth: 110 + days.length * 130 }}>
           <thead>
             <tr className="bg-slate-50 border-b border-slate-100">
               <th className="px-3 py-2 text-left text-[11px] font-bold uppercase tracking-wide text-slate-500 w-[110px]">Period</th>
@@ -360,6 +359,7 @@ function ArmGrid({ o, arm }: { o: TimetableOverview; arm: TimetableArm }) {
             )}
           </tbody>
         </table>
+        ))}
       </div>
       {subjects.length > 0 && (
         <div className="p-4 border-t border-slate-100 flex flex-wrap gap-2">
@@ -414,11 +414,7 @@ function TeacherView({ o }: { o: TimetableOverview }) {
     if (!staffId || !o.teachers.some((t) => t.staffId === staffId)) setStaffId(o.teachers[0]?.staffId ?? null)
   }, [o, staffId])
   const teacher = o.teachers.find((t) => t.staffId === staffId)
-  const periodById = useMemo(() => {
-    const m = new Map<string, Period>()
-    o.schoolDay.sections.forEach((s) => s.periods.forEach((p) => m.set(p.id, p)))
-    return m
-  }, [o.schoolDay])
+  const periodById = useMemo(() => periodsById(o.schoolDay), [o.schoolDay])
   const items: DayItem[] = useMemo(() => {
     const mine = o.lessons.filter((l) => l.staffId === staffId)
     return mine.flatMap((l) => {

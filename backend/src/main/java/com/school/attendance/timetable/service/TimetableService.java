@@ -34,7 +34,7 @@ import java.util.stream.Collectors;
 
 /**
  * The school timetable. Each section has its school day (bell schedule: lesson periods and
- * breaks, the same every school day). A term's timetable is generated from teaching assignments
+ * breaks), the same every school day unless a weekday has periods of its own (a short Friday). A term's timetable is generated from teaching assignments
  * (every arm's subjects, their periods a week and teachers), then leaders move or lock lessons
  * and publish it; teachers see their own week once published. Rules that are never broken, here
  * and in {@link TimetableGenerator}: a class has one lesson at a time, a teacher is never in two
@@ -81,21 +81,91 @@ public class TimetableService implements TeachingChangeListener {
         List<SectionDay> out = new ArrayList<>();
         for (SchoolSection s : tiers.offered(school)) {
             List<TimetablePeriod> list = bySection.getOrDefault(s, List.of());
-            int lessonsADay = (int) list.stream().filter(p -> TimetablePeriod.LESSON.equals(p.getKind())).count();
-            out.add(new SectionDay(s.name(), s.getDisplayName(), list.stream().map(TimetableService::period).toList(), lessonsADay * days.size()));
+            List<DayPeriods> ownDays = new ArrayList<>();
+            int week = 0;
+            for (int d : days) {
+                week += lessonPeriods(TimetablePeriod.on(list, d)).size();
+                List<TimetablePeriod> own = TimetablePeriod.own(list, d);
+                if (!own.isEmpty()) ownDays.add(new DayPeriods(d, own.stream().map(TimetableService::period).toList()));
+            }
+            out.add(new SectionDay(s.name(), s.getDisplayName(), TimetablePeriod.own(list, null).stream().map(TimetableService::period).toList(),
+                    ownDays, week));
         }
         return new SchoolDay(days, out);
     }
 
     /**
-     * Replaces a section's school day. Periods keep their identity by place (period 3 stays period 3),
+     * Replaces a section's usual school day. Periods keep their identity by place (period 3 stays period 3),
      * so the timetable keeps its lessons; lessons in a period that is removed or becomes a break go.
+     * Weekdays with periods of their own are not touched.
      */
     @Transactional
     public SchoolDay saveSectionDay(String sectionName, SaveSectionDay req) {
         UUID school = schoolId();
         SchoolSection section = section(sectionName);
         tiers.require(school, section);
+        replaceRows(school, section, null, req);
+        return schoolDay(school);
+    }
+
+    /**
+     * Gives one weekday its own periods in a section, e.g. a short Friday. The first time, that day's
+     * lessons move over by place (its 3rd lesson stays the 3rd); those past the end of a shorter day go.
+     */
+    @Transactional
+    public SchoolDay saveOwnDay(String sectionName, int day, SaveSectionDay req) {
+        UUID school = schoolId();
+        SchoolSection section = section(sectionName);
+        tiers.require(school, section);
+        if (!days(school).contains(day)) throw new BusinessException("That isn't a school day. Add it under School days first.");
+        List<TimetablePeriod> before = periods.findBySchoolIdAndSchoolSectionOrderBySequenceAsc(school, section);
+        List<TimetablePeriod> usual = TimetablePeriod.own(before, null);
+        if (usual.isEmpty()) throw new BusinessException("Set the section's usual school day first.");
+        boolean first = TimetablePeriod.own(before, day).isEmpty();
+        List<TimetablePeriod> now = replaceRows(school, section, day, req);
+        if (first) carryLessons(day, usual, now);
+        return schoolDay(school);
+    }
+
+    /** The weekday follows the section's usual day again; its lessons move back by place. */
+    @Transactional
+    public SchoolDay removeOwnDay(String sectionName, int day) {
+        UUID school = schoolId();
+        SchoolSection section = section(sectionName);
+        tiers.require(school, section);
+        List<TimetablePeriod> rows = periods.findBySchoolIdAndSchoolSectionOrderBySequenceAsc(school, section);
+        List<TimetablePeriod> own = TimetablePeriod.own(rows, day);
+        if (!own.isEmpty()) {
+            carryLessons(day, own, TimetablePeriod.own(rows, null));
+            periods.deleteAll(own);
+            log.info("School {} {}: {} follows the usual day again", school, section, dayName(day));
+        }
+        return schoolDay(school);
+    }
+
+    /** Moves one weekday's lessons from one set of periods to another by place; lessons with no period left go. */
+    private void carryLessons(int day, List<TimetablePeriod> from, List<TimetablePeriod> to) {
+        List<TimetablePeriod> source = lessonPeriods(from), target = lessonPeriods(to);
+        Map<UUID, UUID> next = new HashMap<>();
+        for (int i = 0; i < Math.min(source.size(), target.size()); i++) next.put(source.get(i).getId(), target.get(i).getId());
+        for (TimetableLesson l : lessons.findByPeriodIdIn(from.stream().map(TimetablePeriod::getId).toList())) {
+            if (l.getDayOfWeek() != day) continue;
+            UUID period = next.get(l.getPeriodId());
+            if (period == null) {
+                lessons.delete(l);
+            } else {
+                l.setPeriodId(period);
+                lessons.save(l);
+            }
+        }
+    }
+
+    private static List<TimetablePeriod> lessonPeriods(List<TimetablePeriod> rows) {
+        return rows.stream().filter(p -> TimetablePeriod.LESSON.equals(p.getKind())).toList();
+    }
+
+    /** Checks and saves the rows of a section's usual day (day null) or of one weekday. */
+    private List<TimetablePeriod> replaceRows(UUID school, SchoolSection section, Integer day, SaveSectionDay req) {
         List<PeriodInput> in = req == null || req.periods() == null ? List.of() : req.periods();
         if (in.stream().noneMatch(p -> TimetablePeriod.LESSON.equals(kind(p.kind())))) {
             throw new BusinessException("The school day needs at least one lesson period.");
@@ -114,12 +184,13 @@ public class TimetableService implements TeachingChangeListener {
             if (last != null && p.start().isBefore(last)) throw new BusinessException("Row " + n + ": it starts before the row above ends.");
             last = p.end();
         }
-        List<TimetablePeriod> existing = periods.findBySchoolIdAndSchoolSectionOrderBySequenceAsc(school, section);
+        List<TimetablePeriod> existing = TimetablePeriod.own(periods.findBySchoolIdAndSchoolSectionOrderBySequenceAsc(school, section), day);
+        List<TimetablePeriod> saved = new ArrayList<>();
         List<UUID> dropped = new ArrayList<>();
         for (int i = 0; i < in.size(); i++) {
             PeriodInput p = in.get(i);
             TimetablePeriod row = i < existing.size() ? existing.get(i)
-                    : TimetablePeriod.builder().tenantId(tenantId()).schoolId(school).schoolSection(section).build();
+                    : TimetablePeriod.builder().tenantId(tenantId()).schoolId(school).schoolSection(section).dayOfWeek(day).build();
             String k = kind(p.kind());
             if (row.getId() != null && TimetablePeriod.LESSON.equals(row.getKind()) && !TimetablePeriod.LESSON.equals(k)) dropped.add(row.getId());
             row.setSequence(i + 1);
@@ -127,15 +198,15 @@ public class TimetableService implements TeachingChangeListener {
             row.setLabel(label(p.label(), k, in.subList(0, i + 1)));
             row.setStartTime(p.start());
             row.setEndTime(p.end());
-            periods.save(row);
+            saved.add(periods.save(row));
         }
         for (int i = in.size(); i < existing.size(); i++) {
             dropped.add(existing.get(i).getId());
         }
         if (!dropped.isEmpty()) lessons.deleteAll(lessons.findByPeriodIdIn(dropped));
         for (int i = in.size(); i < existing.size(); i++) periods.delete(existing.get(i));
-        log.info("School {} {} school day: {} rows", school, section, in.size());
-        return schoolDay(school);
+        log.info("School {} {} school day{}: {} rows", school, section, day == null ? "" : " (" + dayName(day) + ")", in.size());
+        return saved;
     }
 
     /** The school days of the week. Lessons on a day that is no longer a school day go. */
@@ -244,6 +315,9 @@ public class TimetableService implements TeachingChangeListener {
             throw new BusinessException("That isn't a lesson period of " + arm.name() + "'s school day.");
         }
         if (!c.days.contains(req.day())) throw new BusinessException("That isn't a school day.");
+        if (c.periodsOn(arm, req.day()).stream().noneMatch(p -> p.getId().equals(target.getId()))) {
+            throw new BusinessException(dayName(req.day()) + " has different periods. Choose one of that day's.");
+        }
         if (l.getDayOfWeek() == req.day() && l.getPeriodId().equals(req.periodId())) return view(c.term.id());
 
         TimetableLesson other = c.lessons.stream().filter(x -> x.getClassArmId().equals(l.getClassArmId())
@@ -470,12 +544,16 @@ public class TimetableService implements TeachingChangeListener {
             return a;
         }
 
+        /** The arm's rows on a weekday: that day's own, else the usual ones. */
+        List<TimetablePeriod> periodsOn(ArmPlan a, int day) {
+            return TimetablePeriod.on(bySection.getOrDefault(SchoolSection.valueOf(a.section()), List.of()), day);
+        }
+
         /** The arm's lesson periods for the week. */
         List<TimetableGenerator.Slot> slotsOf(ArmPlan a) {
-            List<TimetablePeriod> list = bySection.getOrDefault(SchoolSection.valueOf(a.section()), List.of()).stream()
-                    .filter(p -> TimetablePeriod.LESSON.equals(p.getKind())).toList();
             List<TimetableGenerator.Slot> out = new ArrayList<>();
             for (int d : days) {
+                List<TimetablePeriod> list = lessonPeriods(periodsOn(a, d));
                 for (int i = 0; i < list.size(); i++) {
                     TimetablePeriod p = list.get(i);
                     out.add(new TimetableGenerator.Slot(d, p.getId(), p.getStartTime(), p.getEndTime(), i));

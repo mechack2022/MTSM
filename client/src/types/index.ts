@@ -293,8 +293,7 @@ export interface VerifyEmailResponse {
   success: boolean
   message: string
   metadata: {
-    tenantId?: string
-    keycloakUserId?: string
+    alreadyVerified?: boolean
     recipientName?: string
     tempPassword?: string
     portalUrl?: string

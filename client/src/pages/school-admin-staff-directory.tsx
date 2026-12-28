@@ -51,6 +51,19 @@ const mapStaffToUIFormat = (staff: Staff, departmentLabel: (code: string) => str
   sections: getSectionFromSchoolSection(staff.schoolSection),
 })
 
+/** Every word typed must be found somewhere in the row; a phone matches as 0803..., 803... or +234 803... */
+const matchesSearch = (staff: ReturnType<typeof mapStaffToUIFormat>, search: string) => {
+  const typed = search.trim().toLowerCase()
+  if (!typed) return true
+  const text = [staff.name, staff.staffNumber, staff.trcn, staff.email, staff.phone, staff.role, staff.department, ...staff.sections.slice(0, 1)]
+    .join(' ')
+    .toLowerCase()
+  if (typed.split(/\s+/).every((word) => text.includes(word))) return true
+  if (!/^[+\d\s()-]+$/.test(typed)) return false
+  const digits = typed.replace(/\D/g, '').replace(/^(234|0)/, '')
+  return digits.length >= 3 && staff.phone.replace(/\D/g, '').includes(digits)
+}
+
 // Fallback mock data
 const MOCK_STAFF = [
   {
@@ -181,6 +194,7 @@ export default function SchoolAdminStaffDirectoryPage() {
   const [importOpen, setImportOpen] = useState(false)
   const [selectedStatus, setSelectedStatus] = useState('All')
   const [departmentFilter, setDepartmentFilter] = useState('')
+  const [search, setSearch] = useState('')
   // Department labels come from the tenant's STAFF_DEPARTMENT code set (retired values included)
   const { data: departments } = useCodeSetOptions('STAFF_DEPARTMENT', { includeRetired: true })
 
@@ -214,7 +228,9 @@ export default function SchoolAdminStaffDirectoryPage() {
   ).length
   const onLeave = filteredStaff.filter((s) => s.status === 'On Leave').length
 
-  const pager = usePagination(filteredStaff, { pageSize: 10, resetOn: [selectedScope, selectedStatus, departmentFilter] })
+  // The search narrows the table only; the cards above keep the totals
+  const shownStaff = filteredStaff.filter((s) => matchesSearch(s, search))
+  const pager = usePagination(shownStaff, { pageSize: 10, resetOn: [selectedScope, selectedStatus, departmentFilter, search] })
   return (
     <div className="min-h-screen bg-[var(--md-sys-color-surface-container-lowest,#f8f9fa)]">
       <UnifiedSidebar />
@@ -374,7 +390,10 @@ export default function SchoolAdminStaffDirectoryPage() {
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                         </svg>
                         <input
-                          type="text"
+                          type="search"
+                          value={search}
+                          onChange={(e) => setSearch(e.target.value)}
+                          aria-label="Search staff"
                           placeholder="Search by name, ID, TRCN, phone..."
                           className="w-full pl-9 pr-4 py-2 bg-white border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                         />
@@ -455,7 +474,17 @@ export default function SchoolAdminStaffDirectoryPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-200 bg-white">
-                        {filteredStaff.length === 0 ? (
+                        {filteredStaff.length > 0 && shownStaff.length === 0 ? (
+                          <tr>
+                            <td colSpan={6} className="px-4 py-16 text-center">
+                              <h3 className="text-lg font-semibold text-gray-900 mb-1">No staff match “{search.trim()}”</h3>
+                              <p className="text-sm text-gray-600 mb-4">Check the spelling, or try a staff ID, email or phone number.</p>
+                              <button onClick={() => setSearch('')} className="text-sm font-semibold text-blue-600 hover:underline">
+                                Clear search
+                              </button>
+                            </td>
+                          </tr>
+                        ) : filteredStaff.length === 0 ? (
                           <tr>
                             <td colSpan={6} className="px-4 py-16 text-center">
                               <div className="flex flex-col items-center justify-center">

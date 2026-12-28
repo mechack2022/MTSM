@@ -15,8 +15,23 @@ export function useSchoolDay() {
 export function useSaveSectionDay() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (a: { section: string; periods: { label: string; start: string; end: string; kind: PeriodKind }[] }) =>
-      (await api.put<SchoolDay>(`/timetable/school-day/${a.section}`, { periods: a.periods })).data!,
+    /** day: that weekday's own periods; left out, the section's usual day. */
+    mutationFn: async (a: { section: string; day?: number; periods: { label: string; start: string; end: string; kind: PeriodKind }[] }) =>
+      (await api.put<SchoolDay>(`/timetable/school-day/${a.section}${a.day ? `/days/${a.day}` : ''}`, { periods: a.periods })).data!,
+    onSuccess: (data) => {
+      qc.setQueryData(['timetable', 'school-day'], data)
+      qc.invalidateQueries({ queryKey: ['timetable'] })
+    },
+    onError: fail,
+  })
+}
+
+/** The weekday follows the section's usual day again. */
+export function useRemoveOwnDay() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (a: { section: string; day: number }) =>
+      (await api.delete<SchoolDay>(`/timetable/school-day/${a.section}/days/${a.day}`)).data!,
     onSuccess: (data) => {
       qc.setQueryData(['timetable', 'school-day'], data)
       qc.invalidateQueries({ queryKey: ['timetable'] })

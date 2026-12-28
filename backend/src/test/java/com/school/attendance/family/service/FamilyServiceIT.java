@@ -279,6 +279,18 @@ class FamilyServiceIT {
         t = family.timetable(tolu.getId());
         assertThat(t.published()).isTrue();
         assertThat(t.lessons()).singleElement().satisfies(l -> assertThat(l.day()).isEqualTo(1));
+        assertThat(t.ownDays()).isEmpty();
+
+        // A short Friday comes apart from the usual day
+        ttPeriods.save(com.school.attendance.timetable.entity.TimetablePeriod.builder().tenantId(tenantId).schoolId(college)
+                .schoolSection(SchoolSection.JUNIOR_SECONDARY).dayOfWeek(5).sequence(1).label("Period 1").startTime(java.time.LocalTime.of(8, 0))
+                .endTime(java.time.LocalTime.of(8, 30)).kind("LESSON").build());
+        t = family.timetable(tolu.getId());
+        assertThat(t.periods()).singleElement().satisfies(p -> assertThat(p.id()).isEqualTo(p1.getId()));
+        assertThat(t.ownDays()).singleElement().satisfies(d -> {
+            assertThat(d.day()).isEqualTo(5);
+            assertThat(d.periods()).hasSize(1);
+        });
 
         assertThatThrownBy(() -> family.timetable(neighbour.getId())).isInstanceOf(ResourceNotFoundException.class);
     }

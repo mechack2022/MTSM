@@ -55,7 +55,8 @@ public class KeycloakUserService {
 
             // Try to update password, but don't fail if it doesn't work
             try {
-                setUserPassword(userId, password, false);
+                // Temporary, as for a new login; only the platform admin's configured password is kept as it is
+                setUserPassword(userId, password, !"platform_admin".equals(role));
                 log.info("Updated password for existing user: {}", email);
             } catch (Exception e) {
                 log.warn("Could not update password for existing user {}: {}. User can still login with their existing password.",
@@ -280,6 +281,12 @@ public class KeycloakUserService {
         UserRepresentation user = keycloak.realm(config.getRealm()).users().get(userId).toRepresentation();
         List<String> pending = user.getRequiredActions();
         return Boolean.TRUE.equals(user.isEnabled()) && (pending == null || !pending.contains("UPDATE_PASSWORD"));
+    }
+
+    /** True while the login still has a temporary password nobody has replaced (enabled or not). */
+    public boolean isWaitingForFirstPassword(String userId) {
+        List<String> pending = keycloak.realm(config.getRealm()).users().get(userId).toRepresentation().getRequiredActions();
+        return pending != null && pending.contains("UPDATE_PASSWORD");
     }
 
     public boolean isUserEnabled(String userId) {

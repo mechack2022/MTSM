@@ -39,6 +39,20 @@ public class TimetableController {
         return service.saveSectionDay(section, req);
     }
 
+    /** Gives one weekday its own periods in this section (e.g. a short Friday). */
+    @PutMapping("/school-day/{section}/days/{day}")
+    @PreAuthorize(LEADERS)
+    public SchoolDay saveOwnDay(@PathVariable String section, @PathVariable int day, @RequestBody SaveSectionDay req) {
+        return service.saveOwnDay(section, day, req);
+    }
+
+    /** That weekday follows the section's usual day again. */
+    @DeleteMapping("/school-day/{section}/days/{day}")
+    @PreAuthorize(LEADERS)
+    public SchoolDay removeOwnDay(@PathVariable String section, @PathVariable int day) {
+        return service.removeOwnDay(section, day);
+    }
+
     @GetMapping
     @PreAuthorize(LEADERS)
     public Overview overview(@RequestParam(required = false) UUID termId) {

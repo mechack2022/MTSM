@@ -150,29 +150,28 @@ public class GuardianAccountService {
             log.info("Created guardian account {} for school {}; login email held back", user.getId(), schoolId);
             return new GuardianAccount(user, true);
         }
-        emailLogin(user, tenantId, schoolId, keycloakUserId, tempPassword);
+        emailLogin(user, tenantId, schoolId, keycloakUserId);
         log.info("Created guardian account {} for school {} and sent verification email", user.getId(), schoolId);
         return new GuardianAccount(user, true);
     }
 
     /**
-     * Sends a held-back login: a new temporary password, emailed with the verification link (the
-     * same email as at enrolment). Only for a login whose email is still pending.
+     * Sends a held-back login: the verification link is emailed (the same email as at
+     * enrolment), and opening it gives the parent their temporary password. Only for a login whose email is still pending.
      */
     public void sendLogin(User user, UUID tenantId, UUID schoolId) {
         if (!Boolean.TRUE.equals(user.getLoginEmailPending())) {
             throw new BusinessException(user.getFullName() + " already has their login.");
         }
         if (user.getKeycloakId() == null) throw new BusinessException(user.getFullName() + " has no login.");
-        String tempPassword = PasswordGenerator.generatePassword();
-        keycloakUserService.setUserPassword(user.getKeycloakId(), tempPassword, true);
-        emailLogin(user, tenantId, schoolId, user.getKeycloakId(), tempPassword);
+        keycloakUserService.setUserPassword(user.getKeycloakId(), PasswordGenerator.generatePassword(), true);
+        emailLogin(user, tenantId, schoolId, user.getKeycloakId());
         user.setLoginEmailPending(null);
         userRepository.save(user);
         log.info("Sent the held-back login of guardian {} (school {})", user.getId(), schoolId);
     }
 
-    private void emailLogin(User user, UUID tenantId, UUID schoolId, String keycloakUserId, String tempPassword) {
+    private void emailLogin(User user, UUID tenantId, UUID schoolId, String keycloakUserId) {
         String email = user.getEmail();
         String recipientName = user.getFullName();
         emailVerificationService.createVerificationAndSendEmail(
@@ -184,8 +183,7 @@ public class GuardianAccountService {
                         "schoolId", schoolId.toString(),
                         "userId", user.getId().toString(),
                         "keycloakUserId", keycloakUserId,
-                        "recipientName", recipientName,
-                        "tempPassword", tempPassword
+                        "recipientName", recipientName
                 ));
     }
 

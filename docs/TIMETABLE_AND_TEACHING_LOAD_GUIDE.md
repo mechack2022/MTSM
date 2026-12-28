@@ -30,7 +30,11 @@ How a school sets how many periods each subject gets, keeps every teacher within
 
 ## 4. School day (bell schedule)
 
-- Each section the school offers has its own day: rows of **lesson periods** and **breaks**, each with a start and end, the same every school day (`timetable_periods`).
+- Each section the school offers has its own day: rows of **lesson periods** and **breaks**, each with a start and end, the same every school day (`timetable_periods`) unless a day has its own.
+- **A different day (e.g. a short Friday):** in the section's card, *+ Different day* › Friday starts from a copy of the usual day; change the times, breaks (e.g. Jumu'ah prayer) and number of periods, then save. Each section has its own. Stored as rows with `day_of_week` set (null = the usual day); `TimetablePeriod.on(rows, day)` gives a day's rows. Changing the usual day never touches a different day.
+  - The first save moves that day's lessons over by place (the 3rd lesson stays the 3rd); lessons past the end of a shorter day come off. Build again to place them on other days.
+  - *Make Friday the same as the usual day* deletes its own times and moves the lessons back by place.
+  - The grid by class and the parents' week show a different day apart, with its own times.
 - School days of the week: Monday–Friday by default; Saturday can be added (`schools.timetable_days`).
 - Rules: at least one lesson period; a lesson period is 20–120 minutes; rows in time order without overlapping.
 - Editing keeps lessons by place (period 3 stays period 3). Lessons in a removed period, a period turned into a break, or a day taken away are removed from the timetable.
@@ -84,7 +88,7 @@ When a teacher is changed in Teaching Assignments, that subject's lessons follow
 | Limits | `teaching/service/TeachingAssignmentService` (`schoolLimit`, `setSchoolLimit`, `setTeacherLimit`, check in `assign`) |
 | Per-level periods | `subject/entity/ClassSubject.periodsPerWeek`, `ClassSubjectService.periodsOf` |
 | Timetable | `timetable/` (`TimetableService`, `TimetableGenerator`, entities `TimetablePeriod`, `TimetableLesson`, `TimetableRun`) |
-| API | `/api/v1/timetable` (`school-day`, `school-day/days`, `school-day/{section}`, `terms/{id}/generate`, `publish`, `lessons`, `mine`) |
+| API | `/api/v1/timetable` (`school-day`, `school-day/days`, `school-day/{section}`, `school-day/{section}/days/{day}` (PUT, DELETE), `terms/{id}/generate`, `publish`, `lessons`, `mine`) |
 | Frontend | `pages/timetable.tsx`, `pages/teacher-timetable.tsx`, `components/timetable/*`, `hooks/use-timetable.ts`, `lib/timetable/types.ts` |
 | Tests | `TimetableGeneratorTest`, `TimetableServiceIT`, `ClassSubjectServiceIT.aClassLevelCanHaveItsOwnPeriodsForASubject` |
 

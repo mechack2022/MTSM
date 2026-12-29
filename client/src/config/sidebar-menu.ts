@@ -119,6 +119,8 @@ export const SIDEBAR_MENU: MenuItem[] = [
   },
 
   // ========== PLATFORM ADMIN ==========
+  { id: 'platform-dashboard', label: 'Platform Dashboard', icon: 'dashboard', symbol: 'space_dashboard', path: '/platform', accessScopes: ['SYSTEM'] },
+  { id: 'platform-activity', label: 'Platform Activity', icon: 'document', symbol: 'history', path: '/platform/activity', accessScopes: ['SYSTEM'] },
   { id: 'platform-tenants', label: 'Tenants', icon: 'schools', symbol: 'domain', path: '/tenants', accessScopes: ['SYSTEM'] },
   { id: 'platform-create-tenant', label: 'Create Tenant', icon: 'userAdd', symbol: 'add_business', path: '/create-tenant', accessScopes: ['SYSTEM'] },
   { id: 'platform-code-sets', label: 'General Code Sets', icon: 'database', symbol: 'public', path: '/platform/code-sets', accessScopes: ['SYSTEM'] },

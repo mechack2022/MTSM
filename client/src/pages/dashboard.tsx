@@ -13,8 +13,8 @@ import { useLogout } from '@/hooks'
 import SchoolAdminDashboard from '@/pages/school-admin-dashboard'
 
 const HOME: Record<string, string> = {
-  PLATFORM_ADMIN: '/tenants',
-  SUPER_ADMIN: '/tenants',
+  PLATFORM_ADMIN: '/platform',
+  SUPER_ADMIN: '/platform',
   TENANT_ADMIN: '/tenant-admin/dashboard',
   HEAD_TEACHER: '/school-overview',
   PRINCIPAL: '/school-overview',

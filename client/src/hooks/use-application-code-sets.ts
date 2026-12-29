@@ -126,10 +126,13 @@ export function useCodeSetBundle<T = CodeSetBundle>(
 export function usePrefetchCodeSetBundle() {
   const userKey = useCacheUserKey()
   const queryClient = useQueryClient()
+  // The platform admin has no tenant, so there is no bundle to load for them
+  const { user } = useAuth()
+  const platform = user?.roleName === 'PLATFORM_ADMIN'
   useEffect(() => {
-    if (userKey === 'anonymous') return
+    if (userKey === 'anonymous' || platform) return
     queryClient.prefetchQuery(bundleQueryOptions(userKey, null, queryClient))
-  }, [userKey, queryClient])
+  }, [userKey, platform, queryClient])
 }
 
 // ----------------------------------------------------------------------------

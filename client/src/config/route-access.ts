@@ -57,6 +57,8 @@ const RULES: Rule[] = [
 
   // Platform admin
   ['/tenants', SYSTEM],
+  ['/platform', SYSTEM],
+  ['/platform/activity', SYSTEM],
   ['/platform/code-sets', SYSTEM],
   ['/create-tenant', SYSTEM],
   ['/update-tenant/:id', SYSTEM],

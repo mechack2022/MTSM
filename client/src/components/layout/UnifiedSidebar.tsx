@@ -226,7 +226,7 @@ export function UnifiedSidebar() {
   // Check if a path is active
   const isActive = (path?: string) => {
     if (!path) return false
-    if (path === '/family') return location.pathname === path // the family dashboard; its pages live under it
+    if (path === '/family' || path === '/platform') return location.pathname === path // dashboards; other pages live under them
     return location.pathname === path || location.pathname.startsWith(path + '/')
   }
 

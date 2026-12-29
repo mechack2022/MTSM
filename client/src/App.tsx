@@ -105,6 +105,8 @@ import TenantConfigOverviewPage from '@/pages/tenant-config-overview'
 import TenantConfigAcademicCalendarPage from '@/pages/tenant-config-academic-calendar'
 import TenantConfigCodeSetsPage from '@/pages/tenant-config-code-sets'
 import PlatformCodeSetsPage from '@/pages/platform-code-sets'
+import PlatformDashboardPage from '@/pages/platform-dashboard'
+import PlatformActivityPage from '@/pages/platform-activity'
 import TenantConfigSubjectsPage from '@/pages/tenant-config-subjects'
 import TenantConfigSportsHousesPage from '@/pages/tenant-config-sports-houses'
 import TenantConfigFeeTemplatesPage from '@/pages/tenant-config-fee-templates'
@@ -273,6 +275,22 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <DashboardPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/platform"
+        element={
+          <ProtectedRoute>
+            <PlatformDashboardPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/platform/activity"
+        element={
+          <ProtectedRoute>
+            <PlatformActivityPage />
           </ProtectedRoute>
         }
       />

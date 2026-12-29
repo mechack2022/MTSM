@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
+@EntityListeners(com.school.attendance.activity.service.AuditSavedListener.class)
 @Table(name = "audit_logs", indexes = {
         @Index(name = "idx_audit_log_tenant_id", columnList = "tenant_id"),
         @Index(name = "idx_audit_log_category", columnList = "category"),

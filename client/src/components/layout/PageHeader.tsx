@@ -16,6 +16,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/store'
 import { useCurrentSchool } from '@/hooks/use-schools'
 import { useLogout } from '@/hooks/use-auth'
+import { HelpButton } from '@/components/support/ui'
 import { CurrentSessionText } from '@/components/academic/CurrentSessionText'
 import { formatOrgName, formatPersonName } from '@/lib/format-name'
 
@@ -143,6 +144,8 @@ export function PageHeader({ title, back, offsetClassName = 'left-72' }: PageHea
           <span className={`w-2 h-2 rounded-full ${online ? 'bg-teal-600' : 'bg-orange-500 animate-pulse'}`} />
           {online ? 'Online' : 'Offline'}
         </div>
+
+        <HelpButton role={role} />
 
         <div className="relative" ref={menuRef}>
           <button

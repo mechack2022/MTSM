@@ -15,6 +15,7 @@ const AREA: Record<string, { icon: string; box: string }> = {
   FAMILY: { icon: 'family_restroom', box: 'bg-rose-50 text-rose-700' },
   CODE_SETS: { icon: 'database', box: 'bg-slate-100 text-slate-700' },
   ACCOUNTS: { icon: 'account_circle', box: 'bg-slate-100 text-slate-700' },
+  SUPPORT: { icon: 'support_agent', box: 'bg-amber-50 text-amber-800' },
   FILES: { icon: 'image', box: 'bg-slate-100 text-slate-700' },
 }
 export const areaMeta = (area: string) => AREA[area] ?? { icon: 'bolt', box: 'bg-slate-100 text-slate-700' }

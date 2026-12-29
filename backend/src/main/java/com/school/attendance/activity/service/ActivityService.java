@@ -105,6 +105,12 @@ public class ActivityService {
         return new ActivityPage(jdbc.query(SELECT + filter + NEWEST + " limit :limit offset :offset", args, this::row), total, number, rows);
     }
 
+    /** One person's latest actions, for the help desk. */
+    public List<Row> recentOf(String userId, int limit) {
+        MapSqlParameterSource args = new MapSqlParameterSource().addValue("user", userId).addValue("limit", limit);
+        return jdbc.query(SELECT + " where a.user_id = :user" + NEWEST + " limit :limit", args, this::row);
+    }
+
     public Filters filters() {
         List<Option> tenants = jdbc.query("select id, name from tenants where deleted_at is null order by name",
                 (r, i) -> new Option(r.getString("id"), r.getString("name")));

@@ -107,6 +107,8 @@ import TenantConfigCodeSetsPage from '@/pages/tenant-config-code-sets'
 import PlatformCodeSetsPage from '@/pages/platform-code-sets'
 import PlatformDashboardPage from '@/pages/platform-dashboard'
 import PlatformActivityPage from '@/pages/platform-activity'
+import PlatformHelpDeskPage from '@/pages/platform-help-desk'
+import HelpPage from '@/pages/help'
 import TenantConfigSubjectsPage from '@/pages/tenant-config-subjects'
 import TenantConfigSportsHousesPage from '@/pages/tenant-config-sports-houses'
 import TenantConfigFeeTemplatesPage from '@/pages/tenant-config-fee-templates'
@@ -291,6 +293,38 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <PlatformActivityPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/platform/help-desk"
+        element={
+          <ProtectedRoute>
+            <PlatformHelpDeskPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/platform/help-desk/:id"
+        element={
+          <ProtectedRoute>
+            <PlatformHelpDeskPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/help"
+        element={
+          <ProtectedRoute>
+            <HelpPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/help/:id"
+        element={
+          <ProtectedRoute>
+            <HelpPage />
           </ProtectedRoute>
         }
       />

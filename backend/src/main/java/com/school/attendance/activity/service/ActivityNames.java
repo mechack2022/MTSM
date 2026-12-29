@@ -44,6 +44,7 @@ public class ActivityNames {
 
     String target(String route, Map<String, String> vars) {
         List<String> out = new ArrayList<>();
+        if (route.contains("/support/tickets/{id}")) return "Request #" + vars.get("id");
         if (vars.containsKey("id")) {
             for (Map.Entry<String, String> e : BY_ROUTE.entrySet()) {
                 if (route.startsWith(e.getKey())) add(out, name(e.getValue(), vars.get("id")));

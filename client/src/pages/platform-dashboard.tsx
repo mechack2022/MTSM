@@ -6,8 +6,10 @@ import { actionText, ActivityDialog, ActivityRow, Hero, LiveBadge, LoadFailed, P
 import { ChartGrid } from '@/components/platform/charts'
 import { TablePager, usePagination } from '@/components/table/TablePager'
 import { usePlatformOverview } from '@/hooks/use-platform'
+import { useDeskSummary } from '@/hooks/use-support'
 import { formatOrgName } from '@/lib/format-name'
 import { ago, areaMeta, fullTime } from '@/lib/platform/meta'
+import { howLong } from '@/lib/support/meta'
 import type { Activity, PlatformOverview, SchoolPulse } from '@/lib/platform/types'
 
 const ACTIVITY = '/platform/activity'
@@ -34,6 +36,7 @@ export default function PlatformDashboardPage() {
               <Rise i={4}><Schools rows={d.schools} /></Rise>
             </div>
             <div className="flex flex-col gap-5 min-w-0">
+              <Rise i={2}><HelpDesk /></Rise>
               <Rise i={3}><Attention rows={d.attention} onOpen={setOpen} /></Rise>
               <Rise i={5}><Areas d={d} /></Rise>
             </div>
@@ -122,6 +125,19 @@ function Totals({ d }: { d: PlatformOverview }) {
         return <Rise key={label} i={i}>{to ? <Link to={to}>{body}</Link> : body}</Rise>
       })}
     </div>
+  )
+}
+
+function HelpDesk() {
+  const { data: s, isError } = useDeskSummary()
+  return (
+    <Card className="overflow-hidden">
+      <CardHeader icon="support_agent" title="Help Desk" subtitle={s ? (s.ourTurn ? 'Schools are waiting for your answer' : 'Nobody is waiting for you') : isError ? 'Didn’t load' : 'Loading'} right={<SeeAll to="/platform/help-desk" label="Open" />} />
+      <dl className="px-5 py-3 grid grid-cols-3 gap-2">
+        {([['To answer', s?.ourTurn], ['Urgent', s?.urgent], ['Open', s?.open]] as const).map(([label, v]) => <div key={label}><dd className="text-xl font-bold text-slate-900">{v ?? '—'}</dd><dt className="text-xs text-slate-500">{label}</dt></div>)}
+      </dl>
+      {s && s.firstReplyMinutes !== null && <p className="px-5 pb-3 text-xs text-slate-600">You answer in <b className="text-slate-900">{howLong(s.firstReplyMinutes)}</b> on average</p>}
+    </Card>
   )
 }
 

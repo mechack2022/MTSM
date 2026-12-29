@@ -16,7 +16,7 @@ public final class ActivityCatalog {
         TENANTS("Tenants & schools"), LEARNERS("Learners"), STAFF("Staff"), ATTENDANCE("Attendance"), RESULTS("Scores & results"),
         LESSON_NOTES("Lesson notes"), CLASSES("Classes & subjects"), TEACHING("Teaching"), TIMETABLE("Timetable"),
         CALENDAR("Academic calendar"), ADMISSIONS("Admissions"), FAMILY("Family portal"), CODE_SETS("Code sets"),
-        ACCOUNTS("Accounts"), FILES("Files"), OTHER("Other");
+        ACCOUNTS("Accounts"), SUPPORT("Help desk"), FILES("Files"), OTHER("Other");
 
         public final String label;
 
@@ -219,6 +219,12 @@ public final class ActivityCatalog {
             on("POST /application-code-sets/{id}/values/{valueId}/retire", Area.CODE_SETS, "Retired an option in a code set"),
             on("POST /application-code-sets/{id}/values/{valueId}/restore", Area.CODE_SETS, "Restored an option in a code set"),
             on("DELETE /application-code-sets/{id}/values/{valueId}", Area.CODE_SETS, "Deleted an option in a code set"),
+            // Help desk
+            on("POST /support/tickets", Area.SUPPORT, "Asked platform support for help"),
+            on("POST /support/tickets/{id}/messages", Area.SUPPORT, "Wrote on a help request"),
+            on("POST /support/tickets/{id}/solved", Area.SUPPORT, "Marked their help request solved"),
+            on("POST /platform/support/tickets/{id}/messages", Area.SUPPORT, "Answered a help request"),
+            on("PUT /platform/support/tickets/{id}", Area.SUPPORT, "Changed a help request's status or urgency"),
             // The rest
             on("POST /email-verification/resend", Area.ACCOUNTS, "Asked for the verification email again"),
             on("POST /files/images", Area.FILES, "Uploaded a picture"),

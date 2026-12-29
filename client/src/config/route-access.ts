@@ -59,6 +59,8 @@ const RULES: Rule[] = [
   ['/tenants', SYSTEM],
   ['/platform', SYSTEM],
   ['/platform/activity', SYSTEM],
+  ['/platform/help-desk', SYSTEM],
+  ['/platform/help-desk/:id', SYSTEM],
   ['/platform/code-sets', SYSTEM],
   ['/create-tenant', SYSTEM],
   ['/update-tenant/:id', SYSTEM],
@@ -66,6 +68,10 @@ const RULES: Rule[] = [
   // Tenant admin
   ['/tenant-admin/*', TENANT],
   ['/tenant-config/*', TENANT],
+
+  // Help & Support: school and tenant admins write to the platform admin
+  ['/help', [...ADMIN, ...TENANT]],
+  ['/help/:id', [...ADMIN, ...TENANT]],
 
   // School admin and school leaders
   ['/school-overview', ['LEADERSHIP']],

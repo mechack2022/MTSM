@@ -121,6 +121,7 @@ export const SIDEBAR_MENU: MenuItem[] = [
   // ========== PLATFORM ADMIN ==========
   { id: 'platform-dashboard', label: 'Platform Dashboard', icon: 'dashboard', symbol: 'space_dashboard', path: '/platform', accessScopes: ['SYSTEM'] },
   { id: 'platform-activity', label: 'Platform Activity', icon: 'document', symbol: 'history', path: '/platform/activity', accessScopes: ['SYSTEM'] },
+  { id: 'platform-help-desk', label: 'Help Desk', icon: 'document', symbol: 'support_agent', path: '/platform/help-desk', accessScopes: ['SYSTEM'] },
   { id: 'platform-tenants', label: 'Tenants', icon: 'schools', symbol: 'domain', path: '/tenants', accessScopes: ['SYSTEM'] },
   { id: 'platform-create-tenant', label: 'Create Tenant', icon: 'userAdd', symbol: 'add_business', path: '/create-tenant', accessScopes: ['SYSTEM'] },
   { id: 'platform-code-sets', label: 'General Code Sets', icon: 'database', symbol: 'public', path: '/platform/code-sets', accessScopes: ['SYSTEM'] },
@@ -463,5 +464,6 @@ export const SIDEBAR_MENU: MenuItem[] = [
     path: '/tenant-admin/audit-logs',
     accessScopes: ['TENANT'],
   },
+  { id: 'help', label: 'Help & Support', icon: 'document', symbol: 'support_agent', path: '/help', accessScopes: ['TENANT', 'ASSIGNED_SCHOOLS'] },
   { id: 'teacher-profile', label: 'My Profile', icon: 'staff', path: '/teacher/profile', accessScopes: ['TEACHING', 'LEADERSHIP', 'REGISTRY', 'OWN'] },
 ]

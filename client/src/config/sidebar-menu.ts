@@ -104,7 +104,7 @@ export const SIDEBAR_MENU: MenuItem[] = [
   {
     id: 'family-communication', label: 'Communication', icon: 'document', heading: true, accessScopes: ['FAMILY'],
     children: [
-      { id: 'family-messages', label: 'Messages', icon: 'document', symbol: 'forum', path: '/family/messages', badge: 2 },
+      { id: 'family-messages', label: 'Messages', icon: 'document', symbol: 'forum', path: '/family/messages' },
       { id: 'family-announcements', label: 'Announcements', icon: 'document', symbol: 'campaign', path: '/family/announcements' },
       { id: 'family-meetings', label: 'Meetings & Appointments', icon: 'calendar', symbol: 'event', path: '/family/meetings' },
       { id: 'family-requests', label: 'Requests & Applications', icon: 'document', symbol: 'inbox', path: '/family/requests' },

@@ -5,13 +5,14 @@
 // ============================================================================
 
 import { useSyncExternalStore } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import api from '@/lib/api-client'
-import type { ChildAttendance, ChildProfile, ChildResults, ChildTimetable, FamilyChild, TransferPack } from '@/lib/family/types'
+import type { ChildAttendance, ChildProfile, ChildResults, ChildTimetable, FamilyChild, MyAccount, TransferPack } from '@/lib/family/types'
 
 export const familyKeys = {
   children: ['family', 'children'] as const,
+  me: ['family', 'me'] as const,
   profile: (id: string) => ['family', 'child', id] as const,
   attendance: (id: string) => ['family', 'child', id, 'attendance'] as const,
   timetable: (id: string) => ['family', 'child', id, 'timetable'] as const,
@@ -34,6 +35,17 @@ export const useChildTimetable = (id: string | null | undefined) =>
 
 export const useChildResults = (id: string | null | undefined) =>
   useQuery({ queryKey: familyKeys.results(id ?? ''), queryFn: () => get<ChildResults>(`/family/children/${id}/results`), enabled: !!id })
+
+/** The signed-in guardian's own details. */
+export const useMyAccount = () => useQuery({ queryKey: familyKeys.me, queryFn: () => get<MyAccount>('/family/me'), staleTime: 60_000 })
+
+/** Every child's attendance, results and calendar at once (the dashboard), in the same cache as each child's own pages. */
+export function useFamilyGlance(ids: string[]) {
+  const attendance = useQueries({ queries: ids.map((id) => ({ queryKey: familyKeys.attendance(id), queryFn: () => get<ChildAttendance>(`/family/children/${id}/attendance`) })) })
+  const results = useQueries({ queries: ids.map((id) => ({ queryKey: familyKeys.results(id), queryFn: () => get<ChildResults>(`/family/children/${id}/results`) })) })
+  const calendar = useQueries({ queries: ids.map((id) => ({ queryKey: familyKeys.timetable(id), queryFn: () => get<ChildTimetable>(`/family/children/${id}/timetable`) })) })
+  return { attendance, results, calendar }
+}
 
 /** Downloads one published report card (PDF). */
 export function useReportCardDownload() {

@@ -62,7 +62,7 @@ public class FamilyResultService {
             if (x == null) continue;
             BigDecimal total = x.complete() ? x.total() : null;
             lines.add(new SubjectLine(c.name(), icons.get(c.subjectId()), x.scores(), x.absent(), x.exempt(), total, x.grade(), x.remark(),
-                    x.passed(), c.average(), x.rating() == null ? null : ratingLabel(r, x.rating()), x.comment()));
+                    x.passed(), c.average(), x.rating() == null ? null : ratingLabel(r, x.rating()), x.comment(), c.teacherName()));
         }
         List<TraitLine> traits = r.traits().stream().filter(t -> l.traits().get(t.code()) != null)
                 .map(t -> new TraitLine(t.label(), t.group(), l.traits().get(t.code()))).toList();
@@ -73,7 +73,8 @@ public class FamilyResultService {
                 l.total(), l.average(), r.classAverage(), l.passed(), l.taken(), r.passMark(),
                 new Attendance(a.present(), a.late(), a.absent(), a.excused(), a.marked(), a.rate()), traits,
                 r.classTeacher(), l.classTeacherRemark(), secondary ? "Principal" : "Head Teacher", l.headRemark(),
-                reportCards.nextTermStarts(s.getTenantId(), s.getSchoolId(), r.term().end()));
+                reportCards.nextTermStarts(s.getTenantId(), s.getSchoolId(), r.term().end()),
+                r.ratingLevels().stream().map(RatingLevel::label).toList());
     }
 
     /** ResultService already gives the label; a code is turned into one just in case. */

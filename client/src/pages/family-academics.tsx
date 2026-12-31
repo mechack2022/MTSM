@@ -2,8 +2,8 @@
 // PARENT & GUARDIAN - ACADEMICS
 // ============================================================================
 // Academic Performance, Assignments & Homework, Timetable & Calendar,
-// Results & Report Cards. Timetable and Results are real
-// (/family/children/{id}/timetable and /results); the others are sample data for now. No positions, ever: a child is
+// Results & Report Cards. Performance, Timetable and Results are real
+// (/family/children/{id}/results and /timetable); Homework is sample data for now. No positions, ever: a child is
 // compared with the class average, never ranked.
 // ============================================================================
 
@@ -13,41 +13,52 @@ import { useChildResults, useChildTimetable, useChosenChild, useReportCardDownlo
 import type { ChildTermResult, ChildTimetable, FamilyChild } from '@/lib/family/types'
 import { dayGroups } from '@/lib/timetable/types'
 import { TablePager, usePagination } from '@/components/table/TablePager'
-import { Bar, ChildAvatar, ChildBanner, Dots, FamilyShell, LIVE_TONES, LiveChildSwitcher, SampleNotice, TONE, Tag, daysFrom, fmt, termLabel, useChild } from '@/components/family/ui'
+import { Bar, ChildAvatar, ChildBanner, Dots, FamilyShell, LIVE_TONES, LiveChildSwitcher, SampleNotice, TONE, Tag, daysFrom, fmt } from '@/components/family/ui'
 import {
-  AVERAGE_TREND, CHILDREN, EARLY_YEARS, HOMEWORK, REMARKS, SCORES, TODAY,
-  childById, type Child, type ChildId, type EventKind, type HomeworkStatus, type Tone,
+  CHILDREN, HOMEWORK, TODAY,
+  childById, type ChildId, type EventKind, type HomeworkStatus, type Tone,
 } from '@/lib/family/dummy'
-
-const scoresOf = (id: ChildId) => (id === 'dami' ? null : SCORES[id])
-const RATING = {
-  Exceeding: { cls: 'bg-teal-50 text-teal-700 ring-teal-200', icon: 'star', n: 3 },
-  Expected: { cls: 'bg-blue-50 text-blue-700 ring-blue-200', icon: 'check_circle', n: 2 },
-  Emerging: { cls: 'bg-amber-50 text-amber-800 ring-amber-200', icon: 'spa', n: 1 },
-} as const
 
 // ================================================================ Academic Performance
 
+const one = (n: number) => Math.round(n * 10) / 10
+/** "First Term", "2026/2027" → "1st 26/27" */
+const shortTerm = (r: ChildTermResult) => `${({ First: '1st', Second: '2nd', Third: '3rd' } as Record<string, string>)[r.term.split(' ')[0]] ?? r.term} ${r.session.replace(/\b20(\d\d)/g, '$1')}`
+
 export function FamilyPerformancePage() {
-  const [child] = useChild()
-  const scores = scoresOf(child.id)
+  const { children, list, child, choose } = useChosenChild()
+  const q = useChildResults(child?.id)
+  const latest = q.data?.terms[0]
+  const tone = child ? LIVE_TONES[list.indexOf(child) % LIVE_TONES.length] : 'blue'
   return (
-    <FamilyShell title="Academic Performance" perChild subtitle={`How ${child.firstName} is doing, subject by subject, compared with the class average.`}>
-      {scores ? <Performance child={child} /> : <EarlyYears child={child} />}
+    <FamilyShell title="Academic Performance" switcher={child ? <LiveChildSwitcher list={list} value={child.id} onChange={choose} /> : null}
+      subtitle={child ? `How ${child.firstName} is doing, subject by subject${latest?.mode === 'RATINGS' ? '' : ', compared with the class average'}.` : undefined}>
+      {children.isLoading || (child && q.isLoading) ? (
+        <Card className="p-10 flex items-center justify-center text-sm text-slate-500 gap-2"><Icon name="progress_activity" className="animate-spin text-[20px]" />Loading the results…</Card>
+      ) : children.isError || q.isError ? (
+        <Card><EmptyState icon="error" title="We couldn’t load the results" body="Check your connection and try again. If it keeps happening, contact the school." action={<button onClick={() => { children.refetch(); q.refetch() }} className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-semibold">Try again</button>} /></Card>
+      ) : !child ? (
+        <Card><EmptyState icon="family_restroom" title="No children linked to your account yet" body="The school links children to your account using the email and phone number on their records. Ask the school office." /></Card>
+      ) : !latest ? (
+        <Card><EmptyState icon="trending_up" title={`No results for ${child.firstName} yet`} body={`${child.firstName}’s progress shows here once ${child.schoolName ?? 'the school'} publishes a term’s results.`} /></Card>
+      ) : latest.mode === 'SCORES' ? <Performance key={child.id} child={child} tone={tone} terms={q.data!.terms} /> : <EarlyYears child={child} tone={tone} r={latest} />}
     </FamilyShell>
   )
 }
 
-function Performance({ child }: { child: Child }) {
-  const scores = scoresOf(child.id)!
-  const trend = AVERAGE_TREND[child.id as Exclude<ChildId, 'dami'>]
-  const t = TONE[child.tone]
-  const avg = child.average!
-  const delta = +(avg - (child.previousAverage ?? avg)).toFixed(1)
+function Performance({ child, tone, terms }: { child: FamilyChild; tone: Tone; terms: ChildTermResult[] }) {
+  const r = terms[0]
+  const scores = r.subjects.flatMap((s) => (s.exempt || s.total === null ? [] : [{ ...s, total: s.total }]))
+  // Terms scored out of 100, oldest first; the last six keep the chart readable
+  const scored = terms.filter((x) => x.mode === 'SCORES' && x.average !== null)
+  const trend = scored.slice(0, 6).reverse().map((x) => ({ term: shortTerm(x), average: x.average!, classAverage: x.classAverage ?? x.average! }))
+  const t = TONE[tone]
+  const before = r.average === null ? undefined : scored[1]
+  const delta = before ? one(r.average! - before.average!) : null
   const sorted = [...scores].sort((a, b) => b.total - a.total)
   const best = sorted.slice(0, 3)
-  const work = [...scores].sort((a, b) => a.total - b.total).slice(0, 3)
-  const above = scores.filter((s) => s.total > s.classAverage).length
+  const work = sorted.slice(3).reverse().slice(0, 3) // never a subject already under "Doing best in"
+  const above = scores.filter((s) => s.classAverage !== null && s.total > s.classAverage).length
   const [hover, setHover] = useState<string | null>(null)
 
   return (
@@ -57,19 +68,21 @@ function Performance({ child }: { child: Child }) {
           <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr]">
             <div className={`bg-gradient-to-br ${t.grad} text-white p-6 flex flex-col gap-4`}>
               <div className="flex items-center gap-3">
-                <ChildAvatar child={child} size="lg" ring />
-                <div><p className="font-bold text-lg">{child.firstName}</p><p className="text-white/80 text-sm">{child.arm}</p></div>
+                <ChildAvatar child={{ ...child, tone }} size="lg" ring />
+                <div><p className="font-bold text-lg">{child.firstName}</p><p className="text-white/80 text-sm">{r.arm}</p></div>
               </div>
               <div>
-                <p className="text-white/80 text-xs font-semibold uppercase tracking-wider">{termLabel} average</p>
-                <p className="text-6xl font-bold tabular-nums leading-none mt-1"><CountUp value={Math.round(avg)} />%</p>
+                <p className="text-white/80 text-xs font-semibold uppercase tracking-wider">{r.term} {r.session} average</p>
+                <p className="text-6xl font-bold tabular-nums leading-none mt-1"><CountUp value={r.average === null ? null : Math.round(r.average)} />{r.average !== null && '%'}</p>
                 <p className="mt-2 text-sm font-semibold">
-                  <span className="px-2 py-0.5 rounded-full bg-white/20">{delta >= 0 ? '▲' : '▼'} {Math.abs(delta)} points</span>
-                  <span className="text-white/80 font-normal"> on last term</span>
+                  {delta === null ? <span className="text-white/80 font-normal">The first term with results</span> : <>
+                    <span className="px-2 py-0.5 rounded-full bg-white/20">{delta >= 0 ? '▲' : '▼'} {Math.abs(delta)} points</span>
+                    <span className="text-white/80 font-normal"> on {before!.term}</span>
+                  </>}
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-2 text-sm mt-auto">
-                <div className="rounded-lg bg-white/15 px-3 py-2"><p className="text-white/70 text-[11px] uppercase font-semibold">Class average</p><p className="font-bold">{trend[trend.length - 1]!.classAverage}%</p></div>
+                <div className="rounded-lg bg-white/15 px-3 py-2"><p className="text-white/70 text-[11px] uppercase font-semibold">Class average</p><p className="font-bold">{r.classAverage === null ? '–' : `${num(r.classAverage)}%`}</p></div>
                 <div className="rounded-lg bg-white/15 px-3 py-2"><p className="text-white/70 text-[11px] uppercase font-semibold">Above class</p><p className="font-bold">{above} of {scores.length}</p></div>
               </div>
             </div>
@@ -81,7 +94,7 @@ function Performance({ child }: { child: Child }) {
                   <span className="flex items-center gap-1.5"><span className="w-4 h-0.5 rounded bg-slate-400" style={{ backgroundImage: 'repeating-linear-gradient(90deg,#94a3b8 0 4px,transparent 4px 7px)' }} />Class average</span>
                 </div>
               </div>
-              <TrendLine points={trend} hex={t.hex} />
+              {trend.length > 0 && <TrendLine points={trend} hex={t.hex} />}
             </div>
           </div>
         </Card>
@@ -99,25 +112,25 @@ function Performance({ child }: { child: Child }) {
             </div>
             <ul className="px-5 py-3 flex flex-col">
               {sorted.map((s) => {
-                const diff = s.total - s.classAverage
+                const diff = s.classAverage === null ? null : one(s.total - s.classAverage)
                 return (
-                  <li key={s.subject} onMouseEnter={() => setHover(s.subject)} onMouseLeave={() => setHover(null)}
+                  <li key={s.name} onMouseEnter={() => setHover(s.name)} onMouseLeave={() => setHover(null)}
                     className="grid grid-cols-[28px_minmax(140px,190px)_1fr_92px] items-center gap-3 py-2 rounded-lg hover:bg-slate-50 px-1">
-                    <Icon name={s.icon} className="text-[20px] text-slate-400" />
-                    <div className="min-w-0"><p className="text-sm font-semibold text-slate-800 truncate">{s.subject}</p><p className="text-[11px] text-slate-400 truncate">{s.teacher}</p></div>
+                    <Icon name={s.icon || 'menu_book'} className="text-[20px] text-slate-400" />
+                    <div className="min-w-0"><p className="text-sm font-semibold text-slate-800 truncate">{s.name}</p><p className="text-[11px] text-slate-400 truncate">{s.teacher ?? ''}</p></div>
                     <div className="relative h-6 flex items-center">
                       <span className="absolute inset-x-0 h-2.5 rounded-full bg-slate-100" />
                       <span className="absolute left-0 h-2.5 rounded-full transition-[width] duration-700" style={{ width: `${s.total}%`, background: t.hex }} />
-                      <span className="absolute w-0.5 h-5 bg-slate-700 rounded" style={{ left: `${s.classAverage}%` }} title={`Class average ${s.classAverage}`} />
-                      {hover === s.subject && (
-                        <span className="absolute -top-8 z-10 px-2 py-1 rounded-md bg-slate-900 text-white text-[11px] whitespace-nowrap shadow" style={{ left: `calc(${s.total}% - 60px)` }}>
-                          CA {s.ca}/40 · Exam {s.exam}/60 · class {s.classAverage}
+                      {s.classAverage !== null && <span className="absolute w-0.5 h-5 bg-slate-700 rounded" style={{ left: `${s.classAverage}%` }} title={`Class average ${num(s.classAverage)}`} />}
+                      {hover === s.name && (
+                        <span className="absolute -top-8 z-10 px-2 py-1 rounded-md bg-slate-900 text-white text-[11px] whitespace-nowrap shadow" style={{ left: `max(0px, calc(${s.total}% - 60px))` }}>
+                          {r.parts.map((p) => `${p.name} ${s.absent.includes(p.code) ? 'absent' : `${num(s.scores[p.code])}/${p.max}`}`).join(' · ')} · class {num(s.classAverage)}
                         </span>
                       )}
                     </div>
                     <div className="text-right">
-                      <p className="text-sm font-bold text-slate-900 tabular-nums">{s.total}<span className="text-slate-400 font-normal text-xs"> {s.grade}</span></p>
-                      <p className={`text-[11px] font-semibold tabular-nums ${diff >= 0 ? 'text-teal-700' : 'text-red-600'}`}>{diff >= 0 ? '+' : ''}{diff} vs class</p>
+                      <p className="text-sm font-bold text-slate-900 tabular-nums">{num(s.total)}<span className="text-slate-400 font-normal text-xs"> {s.grade}</span></p>
+                      {diff !== null && <p className={`text-[11px] font-semibold tabular-nums ${diff >= 0 ? 'text-teal-700' : 'text-red-600'}`}>{diff >= 0 ? '+' : ''}{diff} vs class</p>}
                     </div>
                   </li>
                 )
@@ -132,36 +145,36 @@ function Performance({ child }: { child: Child }) {
               <p className="text-xs font-bold uppercase text-slate-500 mb-3 flex items-center gap-1.5"><Icon name="emoji_events" className="text-[18px] text-amber-500" />Doing best in</p>
               <ul className="flex flex-col gap-2.5">
                 {best.map((s, i) => (
-                  <li key={s.subject} className="flex items-center gap-3">
-                    <span className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold ${i === 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`}><Icon name={s.icon} className="text-[18px]" /></span>
-                    <span className="flex-1 text-sm font-medium text-slate-800">{s.subject}</span>
-                    <b className="text-sm tabular-nums">{s.total}</b>
+                  <li key={s.name} className="flex items-center gap-3">
+                    <span className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold ${i === 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`}><Icon name={s.icon || 'menu_book'} className="text-[18px]" /></span>
+                    <span className="flex-1 text-sm font-medium text-slate-800">{s.name}</span>
+                    <b className="text-sm tabular-nums">{num(s.total)}</b>
                   </li>
                 ))}
               </ul>
             </Card>
           </Rise>
-          <Rise i={3}>
+          {work.length > 0 && <Rise i={3}>
             <Card className="p-5">
               <p className="text-xs font-bold uppercase text-slate-500 mb-3 flex items-center gap-1.5"><Icon name="trending_up" className="text-[18px] text-blue-600" />Room to grow</p>
               <ul className="flex flex-col gap-3">
                 {work.map((s) => (
-                  <li key={s.subject}>
-                    <div className="flex justify-between text-sm"><span className="font-medium text-slate-800">{s.subject}</span><b className="tabular-nums">{s.total}</b></div>
+                  <li key={s.name}>
+                    <div className="flex justify-between text-sm"><span className="font-medium text-slate-800">{s.name}</span><b className="tabular-nums">{num(s.total)}</b></div>
                     <Bar value={s.total} tone="bg-amber-500" className="h-1.5 mt-1" />
-                    <p className="text-[11px] text-slate-500 mt-1">{s.total < s.classAverage ? `${s.classAverage - s.total} below the class average` : 'Close to the class average'} · {s.teacher}</p>
+                    <p className="text-[11px] text-slate-500 mt-1">{[s.classAverage === null ? null : s.total < s.classAverage ? `${one(s.classAverage - s.total)} below the class average` : s.total - s.classAverage <= 3 ? 'Close to the class average' : 'Above the class average', s.teacher].filter(Boolean).join(' · ')}</p>
                   </li>
                 ))}
               </ul>
             </Card>
-          </Rise>
-          <Rise i={4}>
+          </Rise>}
+          {r.classTeacherRemark && <Rise i={4}>
             <Card className="p-5 bg-gradient-to-br from-slate-50 to-white">
               <Icon name="format_quote" className="text-[28px] text-slate-300" />
-              <p className="text-sm text-slate-700 italic -mt-1">{REMARKS[child.id].classTeacher}</p>
-              <p className="text-xs text-slate-500 mt-2 font-semibold">{child.classTeacher}, class teacher</p>
+              <p className="text-sm text-slate-700 italic -mt-1">{r.classTeacherRemark}</p>
+              <p className="text-xs text-slate-500 mt-2 font-semibold">{r.classTeacher ? `${r.classTeacher}, class teacher` : 'Class teacher'}</p>
             </Card>
-          </Rise>
+          </Rise>}
         </div>
       </div>
     </>
@@ -172,14 +185,21 @@ function Performance({ child }: { child: Child }) {
 function TrendLine({ points, hex }: { points: { term: string; average: number; classAverage: number }[]; hex: string }) {
   const [hi, setHi] = useState<number | null>(null)
   const W = 640, H = 200, L = 34, R = 70, T = 14, B = 28
-  const lo = 50, top = 100
+  // From 50 while every average is above it, else the whole scale
+  const lo = points.some((p) => Math.min(p.average, p.classAverage) < 50) ? 0 : 50, top = 100
+  const grid = lo ? [50, 60, 70, 80, 90, 100] : [0, 20, 40, 60, 80, 100]
+  const last = points[points.length - 1]!
   const x = (i: number) => L + (i * (W - L - R)) / Math.max(1, points.length - 1)
   const y = (v: number) => T + ((top - v) / (top - lo)) * (H - T - B)
+  // The two end labels, kept apart when the averages are close
+  const gap = Math.abs(y(last.average) - y(last.classAverage))
+  const push = gap < 14 ? (14 - gap) / 2 : 0
+  const up = last.average >= last.classAverage ? -push : push
   const path = (k: 'average' | 'classAverage') => points.map((p, i) => `${i ? 'L' : 'M'}${x(i)},${y(p[k])}`).join(' ')
   return (
     <div className="relative">
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label={`Term averages: ${points.map((p) => `${p.term} ${p.average}%`).join(', ')}`}>
-        {[50, 60, 70, 80, 90, 100].map((g) => (
+        {grid.map((g) => (
           <g key={g}>
             <line x1={L} x2={W - R} y1={y(g)} y2={y(g)} stroke="#e2e8f0" strokeWidth={1} />
             <text x={L - 8} y={y(g) + 4} textAnchor="end" className="fill-slate-400 text-[10px]">{g}</text>
@@ -190,8 +210,8 @@ function TrendLine({ points, hex }: { points: { term: string; average: number; c
         <path d={`${path('average')} L${x(points.length - 1)},${y(lo)} L${x(0)},${y(lo)} Z`} fill={hex} opacity={0.08} />
         <path d={path('average')} fill="none" stroke={hex} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
         {points.map((p, i) => <circle key={i} cx={x(i)} cy={y(p.average)} r={hi === i ? 6 : 4.5} fill={hex} stroke="white" strokeWidth={2} />)}
-        <text x={x(points.length - 1) + 10} y={y(points[points.length - 1]!.average) + 4} className="fill-slate-800 text-[12px] font-bold">{points[points.length - 1]!.average}%</text>
-        <text x={x(points.length - 1) + 10} y={y(points[points.length - 1]!.classAverage) + 4} className="fill-slate-500 text-[11px]">class {points[points.length - 1]!.classAverage}</text>
+        <text x={x(points.length - 1) + 10} y={y(last.average) + 4 + up} className="fill-slate-800 text-[12px] font-bold">{num(last.average)}%</text>
+        <text x={x(points.length - 1) + 10} y={y(last.classAverage) + 4 - up} className="fill-slate-500 text-[11px]">class {num(last.classAverage)}</text>
         {hi !== null && <line x1={x(hi)} x2={x(hi)} y1={T} y2={H - B} stroke="#cbd5e1" strokeWidth={1} />}
         {points.map((_, i) => (
           <rect key={i} x={x(i) - (W - L - R) / (2 * Math.max(1, points.length - 1))} y={0} width={(W - L - R) / Math.max(1, points.length - 1)} height={H} fill="transparent"
@@ -201,38 +221,47 @@ function TrendLine({ points, hex }: { points: { term: string; average: number; c
       {hi !== null && (
         <div className="absolute pointer-events-none px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs shadow-lg" style={{ left: `${(x(hi) / W) * 100}%`, top: 0, transform: 'translateX(-50%)' }}>
           <p className="font-semibold">{points[hi].term}</p>
-          <p>Average {points[hi].average}% · class {points[hi].classAverage}%</p>
+          <p>Average {num(points[hi].average)}% · class {num(points[hi].classAverage)}%</p>
         </div>
       )}
     </div>
   )
 }
 
-function EarlyYears({ child }: { child: Child }) {
-  const counts = { Exceeding: 0, Expected: 0, Emerging: 0 }
-  EARLY_YEARS.forEach((e) => counts[e.rating]++)
+/** How a rating looks, by its place on the school's scale (lowest first). */
+function ratingLook(rating: string | null, levels: string[]) {
+  const n = rating ? levels.indexOf(rating) + 1 : 0
+  if (n > 0 && n === levels.length) return { n, cls: 'bg-teal-50 text-teal-700 ring-teal-200', icon: 'star' }
+  if (n === 1) return { n, cls: 'bg-amber-50 text-amber-800 ring-amber-200', icon: 'spa' }
+  return { n, cls: 'bg-blue-50 text-blue-700 ring-blue-200', icon: 'check_circle' }
+}
+
+function EarlyYears({ child, tone, r: result }: { child: FamilyChild; tone: Tone; r: ChildTermResult }) {
+  const areas = result.subjects.filter((s) => !s.exempt)
+  const levels = result.ratingLevels ?? []
+  const counts = [...levels].reverse().map((l) => ({ l, n: areas.filter((a) => a.rating === l).length })).filter((c) => c.n > 0)
   return (
     <>
-      <Rise><ChildBanner child={child} right={<Tag cls="bg-rose-50 text-rose-700">Early Years · rated, not scored</Tag>}>
+      <Rise><ChildBanner child={{ ...child, tone, arm: result.arm, school: child.schoolName ?? '' }} right={<Tag cls="bg-rose-50 text-rose-700">Early Years · rated, not scored</Tag>}>
         <div className="flex gap-4 mt-2 text-sm">
-          {(Object.keys(counts) as (keyof typeof counts)[]).map((k) => <span key={k} className="flex items-center gap-1.5"><Icon name={RATING[k].icon} className="text-[18px] text-slate-400" /><b>{counts[k]}</b> {k.toLowerCase()}</span>)}
+          {counts.map((c) => <span key={c.l} className="flex items-center gap-1.5"><Icon name={ratingLook(c.l, levels).icon} className="text-[18px] text-slate-400" /><b>{c.n}</b> {c.l.toLowerCase()}</span>)}
         </div>
       </ChildBanner></Rise>
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-        {EARLY_YEARS.map((e, i) => {
-          const r = RATING[e.rating]
+        {areas.map((e, i) => {
+          const r = ratingLook(e.rating, levels)
           return (
-            <Rise key={e.area} i={i + 1}>
+            <Rise key={e.name} i={i + 1}>
               <Card className="p-5 h-full flex flex-col gap-3">
                 <div className="flex items-center gap-3">
-                  <span className="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center"><Icon name={e.icon} className="text-[22px]" /></span>
-                  <p className="font-semibold text-slate-900 flex-1">{e.area}</p>
+                  <span className="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center"><Icon name={e.icon || 'child_care'} className="text-[22px]" /></span>
+                  <p className="font-semibold text-slate-900 flex-1">{e.name}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className={`px-2.5 py-1 rounded-full text-xs font-bold ring-1 flex items-center gap-1 ${r.cls}`}><Icon name={r.icon} className="text-[14px]" />{e.rating}</span>
-                  <span className="flex gap-1 ml-auto">{[1, 2, 3].map((n) => <span key={n} className={`w-6 h-1.5 rounded-full ${n <= r.n ? 'bg-rose-500' : 'bg-slate-200'}`} />)}</span>
+                  <span className={`px-2.5 py-1 rounded-full text-xs font-bold ring-1 flex items-center gap-1 ${r.cls}`}><Icon name={r.icon} className="text-[14px]" />{e.rating ?? 'Not rated'}</span>
+                  <span className="flex gap-1 ml-auto">{levels.map((_, i) => i + 1).map((n) => <span key={n} className={`w-6 h-1.5 rounded-full ${n <= r.n ? 'bg-rose-500' : 'bg-slate-200'}`} />)}</span>
                 </div>
-                <p className="text-sm text-slate-600">{e.comment}</p>
+                {e.comment && <p className="text-sm text-slate-600">{e.comment}</p>}
               </Card>
             </Rise>
           )

@@ -265,6 +265,7 @@ class ReportCardServiceIT {
         assertThat(t.subjects()).allSatisfy(x -> assertThat(x.total()).isEqualByComparingTo("70"));
         assertThat(t.average()).isEqualByComparingTo(hers.average());
         assertThat(t.classAverage()).isEqualByComparingTo(schoolSide.classAverage());
+        assertThat(t.subjects()).allSatisfy(x -> assertThat(x.teacher()).isEqualTo("Ada Teacher"));
         assertThat(t.classTeacher()).isEqualTo("Bola Teacher");
         assertThat(t.classTeacherRemark()).isEqualTo("A diligent learner.");
         assertThat(t.traits()).singleElement().satisfies(x -> assertThat(x.value()).isEqualTo(5));

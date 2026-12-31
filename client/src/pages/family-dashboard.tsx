@@ -192,7 +192,7 @@ export default function FamilyDashboardPage() {
                   </div>
                   <div className="mt-auto flex gap-2">
                     <Link to="/family/profile" onClick={() => choose(c.id)} className="flex-1 text-center px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-sm font-semibold hover:bg-slate-200">Profile</Link>
-                    <Link to="/family/results" onClick={() => choose(c.id)} className={`flex-1 text-center px-3 py-2 rounded-lg ${t.soft} ${t.text} text-sm font-semibold hover:opacity-80`}>Progress</Link>
+                    <Link to="/family/performance" onClick={() => choose(c.id)} className={`flex-1 text-center px-3 py-2 rounded-lg ${t.soft} ${t.text} text-sm font-semibold hover:opacity-80`}>Progress</Link>
                   </div>
                 </div>
               </Card>

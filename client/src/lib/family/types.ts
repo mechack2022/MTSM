@@ -159,6 +159,7 @@ export interface ChildTermResult {
     classAverage: number | null
     rating: string | null
     comment: string | null
+    teacher?: string | null
   }[]
   total: number | null
   average: number | null
@@ -174,6 +175,8 @@ export interface ChildTermResult {
   headTitle: string
   headRemark: string | null
   nextTermStarts: string | null
+  /** Lowest to highest */
+  ratingLevels?: string[]
 }
 
 /** Terms the school has published, newest first. */

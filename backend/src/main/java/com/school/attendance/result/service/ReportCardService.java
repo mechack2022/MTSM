@@ -64,7 +64,8 @@ public class ReportCardService {
 
     public record EmailRequest(List<UUID> studentIds) {}
 
-    public record EmailResult(int sent, int failed, List<String> noEmail, List<String> failures, Deliveries deliveries) {}
+    /** optedOut: learners whose main guardian turned report card emails off; they open it in the app. */
+    public record EmailResult(int sent, int failed, List<String> noEmail, List<String> optedOut, List<String> failures, Deliveries deliveries) {}
 
     // ------------------------------------------------------------------ PDFs
 
@@ -114,12 +115,17 @@ public class ReportCardService {
 
         int sent = 0;
         List<String> noEmail = new ArrayList<>();
+        List<String> optedOut = new ArrayList<>();
         List<String> failures = new ArrayList<>();
         for (LearnerResult l : r.learners()) {
             if (only != null && !only.contains(l.studentId())) continue;
             List<Object[]> contacts = deliveries.guardianEmails(l.studentId());
             if (contacts.isEmpty()) {
                 noEmail.add(l.name());
+                continue;
+            }
+            if (Boolean.FALSE.equals(contacts.get(0)[3])) {
+                optedOut.add(l.name());
                 continue;
             }
             String to = (String) contacts.get(0)[0];
@@ -149,10 +155,10 @@ public class ReportCardService {
         }
         if (sent + failures.size() > 0) {
             events.audit(v.tenantId(), v.schoolId(), r.armId(), r.armName() + " · " + r.term().name(), "Report cards", "Report cards emailed",
-                    sent + " sent, " + failures.size() + " failed, " + noEmail.size() + " without a guardian email (" + r.armName() + ", "
+                    sent + " sent, " + failures.size() + " failed, " + noEmail.size() + " without a guardian email, " + optedOut.size() + " turned these emails off (" + r.armName() + ", "
                             + r.term().name() + " " + r.term().session() + ").", v.userId(), v.name(), v.role(), AuditLogCategory.AUDIT_TRAIL);
         }
-        return new EmailResult(sent, failures.size(), noEmail, failures, deliveries(v, r));
+        return new EmailResult(sent, failures.size(), noEmail, optedOut, failures, deliveries(v, r));
     }
 
     private Deliveries deliveries(Viewer v, ClassResult r) {

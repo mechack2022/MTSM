@@ -68,7 +68,7 @@ export interface LearnerDelivery {
   lastError: string | null
 }
 export interface Deliveries { published: boolean; canEmail: boolean; learners: LearnerDelivery[] }
-export interface EmailResult { sent: number; failed: number; noEmail: string[]; failures: string[]; deliveries: Deliveries }
+export interface EmailResult { sent: number; failed: number; noEmail: string[]; optedOut?: string[]; failures: string[]; deliveries: Deliveries }
 
 const cardsBase = (t: string, a: string) => `/report-cards/terms/${t}/arms/${a}`
 

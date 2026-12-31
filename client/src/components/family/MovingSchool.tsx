@@ -13,7 +13,7 @@ const day = (s: string | null | undefined) =>
   s ? new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '—'
 
 /** A printable page (Print, or Save as PDF) of the transfer pack, opened in a new window. */
-function printPack(p: TransferPack) {
+export function printPack(p: TransferPack) {
   const row = (k: string, v: unknown) => (v === null || v === undefined || v === '' ? '' : `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`)
   const list = (xs: string[]) => (xs.length ? xs.join(', ') : 'None recorded')
   const att = p.term.attendance

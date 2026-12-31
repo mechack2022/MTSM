@@ -61,8 +61,9 @@ public interface StudentMarkRepository extends JpaRepository<StudentMark, UUID> 
     @Query("SELECT s.classArmId, COUNT(s) FROM Student s WHERE s.schoolId = :schoolId AND s.status = 'ACTIVE' AND s.deletedAt IS NULL AND s.classArmId IS NOT NULL GROUP BY s.classArmId")
     List<Object[]> activeCountsByArm(@Param("schoolId") UUID schoolId);
 
-    /** Rows of [email, first name] of the student's linked guardians. */
-    @Query("SELECT u.email, u.firstName FROM StudentGuardian g, User u WHERE g.guardianUserId = u.id AND g.studentId = :studentId " +
-           "AND g.unlinkedAt IS NULL AND u.email IS NOT NULL")
+    /** Rows of [email, first name] of the student's linked guardians who want absence emails. */
+    @Query("SELECT u.email, u.firstName FROM StudentGuardian g JOIN User u ON u.id = g.guardianUserId " +
+           "LEFT JOIN GuardianSettings p ON p.userId = u.id WHERE g.studentId = :studentId " +
+           "AND g.unlinkedAt IS NULL AND u.email IS NOT NULL AND (p.userId IS NULL OR p.absenceEmails = true)")
     List<Object[]> guardianContacts(@Param("studentId") UUID studentId);
 }

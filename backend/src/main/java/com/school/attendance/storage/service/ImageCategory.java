@@ -9,7 +9,9 @@ public enum ImageCategory {
     /** A photo or scan of a report card from another school or a previous system. */
     RESULT_SCAN("result-scans"),
     /** A screenshot sent with a help request. */
-    SUPPORT("support");
+    SUPPORT("support"),
+    /** A photo of a letter sent with a parent's request. */
+    FAMILY_REQUEST("family-requests");
 
     private final String folder;
 

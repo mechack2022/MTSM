@@ -326,59 +326,6 @@ export const THREADS: Thread[] = [
   ] },
 ]
 
-export type AnnouncementKind = 'URGENT' | 'GENERAL' | 'ACADEMIC' | 'EVENT' | 'FINANCE'
-export const ANNOUNCEMENTS: { id: string; date: string; title: string; body: string; kind: AnnouncementKind; from: string; pinned?: boolean; read?: boolean; for: 'ALL' | ChildId[]; attachment?: string }[] = [
-  { id: 'a1', date: '2026-12-18', title: 'Resumption date: Monday 11 January 2027', body: 'Second Term begins on Monday 11 January 2027. Gates open at 7:15 am. Learners should come in full school uniform with their books for the term.', kind: 'URGENT', from: 'Office of the Principal', pinned: true, for: 'ALL' },
-  { id: 'a2', date: '2026-12-17', title: 'First Term report cards are out', body: 'Report cards for First Term are now available on the Results & Report Cards page. Printed copies were given to learners on the last day.', kind: 'ACADEMIC', from: 'Academic Office', read: true, for: 'ALL' },
-  { id: 'a3', date: '2026-12-17', title: 'Second Term fee schedule', body: 'The fee schedule for Second Term is attached. A 5% late fee applies to payments made after 8 January 2027.', kind: 'FINANCE', from: 'Bursary', for: 'ALL', attachment: 'Fee schedule 2026-27 T2.pdf' },
-  { id: 'a4', date: '2026-12-12', title: 'Christmas concert: thank you!', body: 'Thank you to every parent who came to our Christmas concert. Photos have been shared with each class.', kind: 'EVENT', from: 'Head Teacher', read: true, for: ['ife', 'dami'] },
-  { id: 'a5', date: '2026-12-05', title: 'JSS 2 excursion to the National Museum', body: 'JSS 2 will visit the National Museum, Onikan, on 5 February. Please give consent and pay ₦7,500 by 29 January.', kind: 'EVENT', from: 'JSS 2 Year Head', for: ['tolu'] },
-  { id: 'a6', date: '2026-11-28', title: 'New lunch menu from Second Term', body: 'We are introducing a new, more varied lunch menu. Learners with allergies will continue to get a safe alternative.', kind: 'GENERAL', from: 'Catering', read: true, for: 'ALL' },
-]
-
-export const MEETINGS: { id: string; date: string; time: string; with: string; role: string; child: ChildId | null; topic: string; mode: 'In person' | 'Video call' | 'Phone call'; status: 'CONFIRMED' | 'REQUESTED' | 'DONE' | 'CANCELLED'; notes?: string }[] = [
-  { id: 'm1', date: '2027-01-16', time: '10:00', with: 'PTA general meeting', role: 'School hall', child: null, topic: 'Termly update and class rep elections', mode: 'In person', status: 'CONFIRMED' },
-  { id: 'm2', date: '2027-01-14', time: '2:30 pm', with: 'Mr. Musa Garba', role: 'Agricultural Science', child: 'tolu', topic: 'Supporting Tolu in Agricultural Science', mode: 'Video call', status: 'REQUESTED' },
-  { id: 'm3', date: '2027-01-20', time: '1:45 pm', with: 'Mr. Samuel Obi', role: 'Class teacher', child: 'ife', topic: 'Reading progress check-in', mode: 'In person', status: 'CONFIRMED' },
-  { id: 'm4', date: '2026-12-03', time: '3:00 pm', with: 'Miss Grace Bello', role: 'Class teacher', child: 'dami', topic: 'Settling in and attendance', mode: 'In person', status: 'DONE', notes: 'Dami is settling well. We agreed to aim for a 9:00 drop-off at the latest.' },
-  { id: 'm5', date: '2026-10-22', time: '4:00 pm', with: 'Mrs. Ngozi Okeke', role: 'Class teacher', child: 'tolu', topic: 'Mid-term progress', mode: 'Phone call', status: 'DONE', notes: 'Strong start. Focus on written English.' },
-]
-export const SLOTS = [
-  { date: '2027-01-13', times: ['1:30 pm', '2:00 pm', '2:30 pm'] },
-  { date: '2027-01-14', times: ['2:30 pm', '3:00 pm'] },
-  { date: '2027-01-15', times: ['1:30 pm', '3:30 pm'] },
-  { date: '2027-01-18', times: ['2:00 pm', '2:30 pm', '3:00 pm', '3:30 pm'] },
-]
-
-export type RequestStatus = 'SUBMITTED' | 'IN_REVIEW' | 'APPROVED' | 'DECLINED' | 'COMPLETED'
-export const REQUEST_TYPES = [
-  { id: 'ABSENCE', label: 'Planned absence', icon: 'event_busy', hint: 'Tell the school in advance your child will be away' },
-  { id: 'EARLY_PICKUP', label: 'Early pick-up', icon: 'directions_walk', hint: 'Collect your child before the end of the day' },
-  { id: 'INFO_CHANGE', label: 'Change of details', icon: 'edit_note', hint: 'Address, phone, guardians or medical details' },
-  { id: 'LETTER', label: 'Letter or testimonial', icon: 'description', hint: 'Attendance letter, testimonial, embassy letter' },
-  { id: 'TRANSFER', label: 'Transfer or withdrawal', icon: 'move_down', hint: 'Moving your child to another school' },
-  { id: 'TRANSPORT', label: 'Transport change', icon: 'directions_bus', hint: 'Join, change or leave a bus route' },
-  { id: 'MEAL', label: 'Meal plan change', icon: 'restaurant', hint: 'Join, change or leave a meal plan' },
-  { id: 'OTHER', label: 'Something else', icon: 'help', hint: 'Anything that is not listed here' },
-] as const
-export const REQUESTS: { id: string; type: (typeof REQUEST_TYPES)[number]['id']; child: ChildId; title: string; submitted: string; status: RequestStatus; steps: { label: string; date: string | null; by?: string }[]; reply?: string }[] = [
-  { id: 'r1', type: 'LETTER', child: 'tolu', title: 'Embassy letter for UK visa', submitted: '2026-12-16', status: 'IN_REVIEW', steps: [{ label: 'Submitted', date: '2026-12-16' }, { label: 'With the Principal', date: '2026-12-17', by: 'School office' }, { label: 'Ready to collect', date: null }] },
-  { id: 'r2', type: 'INFO_CHANGE', child: 'ife', title: 'Update asthma action plan', submitted: '2026-12-02', status: 'COMPLETED', steps: [{ label: 'Submitted', date: '2026-12-02' }, { label: 'Reviewed by the nurse', date: '2026-12-03', by: 'Nurse Joy Akpan' }, { label: 'Record updated', date: '2026-12-03' }], reply: 'Thank you, the new plan is on file and the class teacher has a copy.' },
-  { id: 'r3', type: 'ABSENCE', child: 'dami', title: 'Family travel, 17–18 November', submitted: '2026-11-10', status: 'APPROVED', steps: [{ label: 'Submitted', date: '2026-11-10' }, { label: 'Approved', date: '2026-11-11', by: 'Mr. O. Martins' }], reply: 'Approved. Safe travels!' },
-  { id: 'r4', type: 'MEAL', child: 'dami', title: 'Switch to the dairy-free lunch', submitted: '2026-09-20', status: 'COMPLETED', steps: [{ label: 'Submitted', date: '2026-09-20' }, { label: 'Catering informed', date: '2026-09-21' }, { label: 'Done', date: '2026-09-22' }] },
-  { id: 'r5', type: 'TRANSPORT', child: 'tolu', title: 'Change pick-up stop to Admiralty Way', submitted: '2026-10-01', status: 'DECLINED', steps: [{ label: 'Submitted', date: '2026-10-01' }, { label: 'Declined', date: '2026-10-03', by: 'Transport office' }], reply: 'Route B is full at Admiralty Way this term. We have added you to the waiting list.' },
-]
-
-export const NOTIFICATION_PREFS = [
-  { id: 'attendance', label: 'Attendance', hint: 'Late arrival, absence, early pick-up', email: true, sms: true, whatsapp: true, push: true },
-  { id: 'academics', label: 'Results and homework', hint: 'Report cards, new homework, graded work', email: true, sms: false, whatsapp: true, push: true },
-  { id: 'finance', label: 'Fees and payments', hint: 'Invoices, reminders, receipts', email: true, sms: true, whatsapp: false, push: true },
-  { id: 'health', label: 'Health', hint: 'Clinic visits, medication', email: true, sms: true, whatsapp: true, push: true },
-  { id: 'transport', label: 'Transport', hint: 'Bus delays and route changes', email: false, sms: true, whatsapp: true, push: true },
-  { id: 'messages', label: 'Messages from teachers', hint: 'New replies in Messages', email: true, sms: false, whatsapp: false, push: true },
-  { id: 'announcements', label: 'Announcements', hint: 'School news and urgent notices', email: true, sms: false, whatsapp: true, push: true },
-]
-
 // Keep each child's headline attendance rate in step with the day-by-day record.
 CHILDREN.forEach((c) => {
   const days = attendanceOf(c.id)

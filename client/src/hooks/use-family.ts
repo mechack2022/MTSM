@@ -9,7 +9,7 @@ import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/rea
 import toast from 'react-hot-toast'
 import api from '@/lib/api-client'
 import { useAppStore } from '@/store'
-import type { ChildAttendance, ChildProfile, ChildResults, ChildTimetable, FamilyChild, MyAccount, TransferPack } from '@/lib/family/types'
+import type { ChildAttendance, ChildProfile, ChildResults, ChildTimetable, EmailChoices, FamilyChild, MyAccount, TransferPack } from '@/lib/family/types'
 
 export const familyKeys = {
   children: ['family', 'children'] as const,
@@ -51,6 +51,19 @@ export function useUpdateMyAccount() {
       // The name in the top bar comes from sign-in; keep it in step until the next one
       useAppStore.setState((s) => (s.user ? { user: { ...s.user, fullName: me.fullName ?? s.user.fullName } } : {}))
     },
+  })
+}
+
+export const useEmailChoices = () => useQuery({ queryKey: ['family', 'settings'], queryFn: () => get<EmailChoices>('/family/settings') })
+
+/** The switch moves at once and goes back if it couldn't be saved. */
+export function useSaveEmailChoices() {
+  const qc = useQueryClient()
+  const key = ['family', 'settings']
+  return useMutation({
+    mutationFn: async (c: EmailChoices) => (await api.put<EmailChoices>('/family/settings', c)).data!,
+    onMutate: (c) => { const before = qc.getQueryData(key); qc.setQueryData(key, c); return { before } },
+    onError: (_e, _c, ctx) => { qc.setQueryData(key, ctx?.before); toast.error('That choice could not be saved. Try again.') },
   })
 }
 

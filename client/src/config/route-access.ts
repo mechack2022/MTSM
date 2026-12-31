@@ -99,6 +99,9 @@ const RULES: Rule[] = [
   ['/enroll-student', ADMIN_LEADERS],
   ['/direct-enrolments', [...ADMIN_LEADERS, ...TENANT]],
   ['/student-attendance', ADMIN_LEADERS],
+  ['/announcements', ADMIN_LEADERS],
+  ['/parent-requests', ADMIN_LEADERS],
+  ['/parent-requests/:id', ADMIN_LEADERS],
   ['/lesson-notes/review', ADMIN_LEADERS],
   ['/lesson-notes/template', ADMIN_LEADERS],
   ['/classes-sections', ADMIN],
@@ -122,6 +125,7 @@ const RULES: Rule[] = [
   ['/scheme-of-work', CLASSROOM],
   ['/scheme-of-work/:termId/:className/:subjectId', CLASSROOM],
   ['/staff-attendance', ALL_STAFF],
+  ['/meetings', ALL_STAFF],
 
   // Admissions
   ['/admissions-enrollment', ADMISSIONS],

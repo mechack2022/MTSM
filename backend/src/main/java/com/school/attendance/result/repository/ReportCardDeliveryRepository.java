@@ -13,8 +13,9 @@ public interface ReportCardDeliveryRepository extends JpaRepository<ReportCardDe
 
     List<ReportCardDelivery> findByStudentIdOrderBySentAtDesc(UUID studentId);
 
-    /** [email, first name, primary?] of a learner's linked guardians with an email, the primary first. */
-    @Query("SELECT u.email, u.firstName, g.isPrimary FROM StudentGuardian g, User u WHERE g.guardianUserId = u.id AND g.studentId = :studentId " +
+    /** [email, first name, primary?, wants report cards by email? (null = yes)] of a learner's linked guardians with an email, the primary first. */
+    @Query("SELECT u.email, u.firstName, g.isPrimary, p.resultEmails FROM StudentGuardian g JOIN User u ON u.id = g.guardianUserId " +
+           "LEFT JOIN GuardianSettings p ON p.userId = u.id WHERE g.studentId = :studentId " +
            "AND g.unlinkedAt IS NULL AND u.email IS NOT NULL ORDER BY g.isPrimary DESC, g.linkedAt ASC")
     List<Object[]> guardianEmails(@Param("studentId") UUID studentId);
 }

@@ -49,8 +49,12 @@ public final class AttendanceDtos {
 
     // ---- Register ---------------------------------------------------------------------
 
+    /** approvedAway: the school approved the parent's request for this day off; null otherwise. */
     public record RegisterRow(UUID studentId, String firstName, String lastName, String admissionNumber, String gender,
-                              AttendanceStatus status, String reason, Integer termRate, boolean guardianNotified) {}
+                              AttendanceStatus status, String reason, Integer termRate, boolean guardianNotified, ApprovedAway approvedAway) {}
+
+    /** Only that it is approved: why the child is away can be about health, and stays with the school's leaders. */
+    public record ApprovedAway(Long requestNumber, LocalDate from, LocalDate to) {}
 
     public record Register(DayInfo day, UUID armId, String arm, SchoolSection section, String classTeacher,
                            boolean canEdit, String readOnlyReason, boolean taken,

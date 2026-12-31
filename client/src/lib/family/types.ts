@@ -184,4 +184,7 @@ export interface ChildResults { childId: string; terms: ChildTermResult[] }
 
 // ---- The guardian
 
+/** Settings: the emails a guardian gets from every school */
+export interface EmailChoices { absence: boolean; results: boolean; announcements: boolean; requests: boolean }
+
 export interface MyAccount { firstName: string | null; lastName: string | null; fullName: string | null; email: string | null; phone: string | null; emailVerified: boolean; linkedSince?: string | null }

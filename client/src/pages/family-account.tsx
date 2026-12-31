@@ -3,19 +3,23 @@
 // ============================================================================
 
 import { useState, type FormEvent, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { Card, EmptyState, Icon, Rise, btn, inputCls, labelCls } from '@/components/attendance/ui'
-import { ChildAvatar, FamilyShell, LIVE_TONES, SampleNotice, Tag, fmt } from '@/components/family/ui'
+import { ChildAvatar, FamilyShell, LIVE_TONES, Tag, fmt } from '@/components/family/ui'
+import { printPack } from '@/components/family/MovingSchool'
 import { PhoneInput } from '@/components/forms/PhoneInput'
-import { useChildProfiles, useFamilyChildren, useMyAccount, useUpdateMyAccount } from '@/hooks/use-family'
-import type { MyAccount } from '@/lib/family/types'
-import { NOTIFICATION_PREFS } from '@/lib/family/dummy'
+import { fetchTransferPack, useChildProfiles, useEmailChoices, useFamilyChildren, useMyAccount, useSaveEmailChoices, useUpdateMyAccount } from '@/hooks/use-family'
+import type { EmailChoices, MyAccount } from '@/lib/family/types'
 import { phoneFieldError } from '@/lib/validations/phone'
 import keycloak from '@/lib/keycloak'
 
 // ================================================================ My Account
 
 const unique = (list: (string | null | undefined)[]) => [...new Set(list.map((x) => x?.trim()).filter((x): x is string => !!x))]
+
+/** Keycloak's own page; it comes back here afterwards. */
+const changePassword = () => { keycloak.login({ action: 'UPDATE_PASSWORD', redirectUri: window.location.href }).catch(() => toast.error('The password page could not be opened. Try again.')) }
 
 /** The browser and device this page is open on, e.g. "iPhone · Safari". */
 function thisDevice() {
@@ -80,7 +84,6 @@ function Account({ g }: { g: MyAccount }) {
       onError: (err) => setError((err as { message?: string }).message || 'Your details could not be saved. Try again.'),
     })
   }
-  const changePassword = () => { keycloak.login({ action: 'UPDATE_PASSWORD', redirectUri: window.location.href }).catch(() => toast.error('The password page could not be opened. Try again.')) }
 
   return (
     <>
@@ -178,55 +181,64 @@ function Field({ icon, label, value }: { icon: string; label: string; value: str
 
 // ================================================================ Settings
 
-type Channel = 'email' | 'sms' | 'whatsapp' | 'push'
-const CHANNELS: { id: Channel; label: string; icon: string }[] = [
-  { id: 'email', label: 'Email', icon: 'mail' }, { id: 'sms', label: 'SMS', icon: 'sms' }, { id: 'whatsapp', label: 'WhatsApp', icon: 'chat' }, { id: 'push', label: 'App', icon: 'notifications' },
+const EMAILS: { id: keyof EmailChoices; icon: string; label: string; hint: string }[] = [
+  { id: 'absence', icon: 'event_busy', label: 'Attendance', hint: 'When your child is marked absent today' },
+  { id: 'results', icon: 'workspace_premium', label: 'Results', hint: 'Report cards, as a PDF' },
+  { id: 'announcements', icon: 'campaign', label: 'Announcements', hint: 'School news. Important notices are always emailed' },
+  { id: 'requests', icon: 'inbox', label: 'Requests and meetings', hint: 'When the school answers something you asked for' },
 ]
+const OTHER_CHANNELS = [{ label: 'SMS', icon: 'sms' }, { label: 'WhatsApp', icon: 'chat' }, { label: 'App', icon: 'notifications' }]
 
 export function FamilySettingsPage() {
-  const [prefs, setPrefs] = useState(NOTIFICATION_PREFS)
-  const [lang, setLang] = useState('English')
-  const [digest, setDigest] = useState('daily')
-  const [quiet, setQuiet] = useState(true)
-  const [twoStep, setTwoStep] = useState(false)
-  const flip = (id: string, ch: Channel) => setPrefs((p) => p.map((x) => (x.id === id ? { ...x, [ch]: !x[ch] } : x)))
+  const choices = useEmailChoices()
+  const save = useSaveEmailChoices()
+  const { data: me } = useMyAccount()
+  const children = useFamilyChildren()
+  const [opening, setOpening] = useState<string | null>(null)
+  const c = choices.data
+  const record = async (id: string) => {
+    setOpening(id)
+    try { printPack(await fetchTransferPack(id)) } catch (e) { toast.error((e as { message?: string }).message || 'The record could not be opened. Try again.') } finally { setOpening(null) }
+  }
+  const th = 'px-3 py-2.5 w-24'
   return (
-    <FamilyShell title="Settings" subtitle="Choose how the school reaches you." actions={<SampleNotice />}>
+    <FamilyShell title="Settings" subtitle="Choose how the school reaches you.">
       <Rise>
         <Card>
-          <div className="px-5 py-4 border-b border-slate-100"><h3 className="text-sm font-bold text-slate-900">Notifications</h3><p className="text-xs text-slate-500">Urgent safety messages always come by SMS, whatever you choose here.</p></div>
-          <table className="w-full text-sm">
-            <thead className="text-[11px] uppercase tracking-wide text-slate-500 bg-slate-50"><tr><th className="text-left px-5 py-2.5">What</th>{CHANNELS.map((c) => <th key={c.id} className="px-3 py-2.5 w-24"><span className="flex flex-col items-center gap-0.5"><Icon name={c.icon} className="text-[18px] text-slate-400" />{c.label}</span></th>)}</tr></thead>
-            <tbody className="divide-y divide-slate-100">
-              {prefs.map((p) => (
-                <tr key={p.id} className="hover:bg-slate-50/60">
-                  <td className="px-5 py-3"><p className="font-semibold text-slate-900">{p.label}</p><p className="text-xs text-slate-500">{p.hint}</p></td>
-                  {CHANNELS.map((c) => <td key={c.id} className="px-3 py-3 text-center"><Switch on={p[c.id]} onChange={() => flip(p.id, c.id)} label={`${p.label} by ${c.label}`} /></td>)}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="px-5 py-4 border-b border-slate-100"><h3 className="text-sm font-bold text-slate-900">Notifications</h3><p className="text-xs text-slate-500">For all your children’s schools. Only email is available for now. Everything is always in these pages, whatever you choose.</p></div>
+          {choices.isError ? <p className="px-5 py-8 text-center text-sm text-slate-500">Your choices didn’t load. <button className="font-semibold text-blue-700" onClick={() => choices.refetch()}>Try again</button></p> : (
+            <table className="w-full text-sm">
+              <thead className="text-[11px] uppercase tracking-wide text-slate-500 bg-slate-50"><tr><th className="text-left px-5 py-2.5">What</th>{[{ label: 'Email', icon: 'mail' }, ...OTHER_CHANNELS].map((x) => <th key={x.label} className={th}><span className="flex flex-col items-center gap-0.5"><Icon name={x.icon} className="text-[18px] text-slate-400" />{x.label}</span></th>)}</tr></thead>
+              <tbody className="divide-y divide-slate-100">
+                {EMAILS.map((e) => (
+                  <tr key={e.id} className="hover:bg-slate-50/60">
+                    <td className="px-5 py-3"><p className="font-semibold text-slate-900">{e.label}</p><p className="text-xs text-slate-500">{e.hint}</p></td>
+                    <td className="px-3 py-3 text-center">{c ? <Switch on={c[e.id]} disabled={save.isPending} onChange={() => save.mutate({ ...c, [e.id]: !c[e.id] })} label={`${e.label} by email`} /> : '…'}</td>
+                    {OTHER_CHANNELS.map((x) => <td key={x.label} className="px-3 py-3 text-center text-slate-400" title={`${x.label} isn’t available yet`}>—</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </Card>
       </Rise>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <Rise i={1}>
           <Card className="p-5 flex flex-col gap-5 h-full">
-            <h3 className="text-sm font-bold text-slate-900">Preferences</h3>
-            <Setting icon="translate" title="Language" hint="For messages and this app">
-              <select value={lang} onChange={(e) => setLang(e.target.value)} className={inputCls + ' !w-40 !py-2'}>{['English', 'Yoruba', 'Igbo', 'Hausa', 'French'].map((l) => <option key={l}>{l}</option>)}</select>
-            </Setting>
-            <Setting icon="summarize" title="Summary email" hint="One email with everything new">
-              <div className="flex gap-1 bg-slate-100 rounded-lg p-1">{['off', 'daily', 'weekly'].map((d) => <button key={d} onClick={() => setDigest(d)} className={`px-3 py-1 rounded-md text-xs font-semibold capitalize ${digest === d ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>{d}</button>)}</div>
-            </Setting>
-            <Setting icon="bedtime" title="Quiet hours" hint="No app or WhatsApp alerts 9 pm – 6 am"><Switch on={quiet} onChange={() => setQuiet(!quiet)} label="Quiet hours" /></Setting>
+            <h3 className="text-sm font-bold text-slate-900">Where we reach you</h3>
+            <Setting icon="mail" title={me?.email ?? 'Email'} hint={!me ? 'Your email' : me.emailVerified ? 'Your email, verified' : 'Not verified yet: open the link we sent you'}><Link to="/family/account" className={btn.ghost}>Change</Link></Setting>
+            <Setting icon="call" title={me?.phone ?? 'No phone number'} hint="The number the school calls"><Link to="/family/account" className={btn.ghost}>Change</Link></Setting>
           </Card>
         </Rise>
         <Rise i={2}>
           <Card className="p-5 flex flex-col gap-5 h-full">
             <h3 className="text-sm font-bold text-slate-900">Security and privacy</h3>
-            <Setting icon="shield_lock" title="Two-step sign-in" hint="A code by SMS when you sign in on a new device"><Switch on={twoStep} onChange={() => setTwoStep(!twoStep)} label="Two-step sign-in" /></Setting>
-            <Setting icon="photo_library" title="Photos of my children" hint="May the school share class photos that include them?"><Switch on onChange={() => undefined} label="Photo consent" /></Setting>
-            <Setting icon="download" title="Download my data" hint="Everything the school holds about you and your children"><button className={btn.ghost}>Request</button></Setting>
+            <Setting icon="key" title="Password" hint="Change the password you sign in with"><button onClick={changePassword} className={btn.ghost}>Change</button></Setting>
+            {(children.data ?? []).map((k) => (
+              <Setting key={k.id} icon="download" title={`${k.firstName}’s record`} hint={`What ${k.schoolName ?? 'the school'} holds: details, health and attendance`}>
+                <button onClick={() => record(k.id)} disabled={opening !== null} className={btn.ghost}>{opening === k.id ? 'Opening…' : 'Download'}</button>
+              </Setting>
+            ))}
           </Card>
         </Rise>
       </div>
@@ -244,9 +256,9 @@ function Setting({ icon, title, hint, children }: { icon: string; title: string;
   )
 }
 
-function Switch({ on, onChange, label }: { on: boolean; onChange: () => void; label: string }) {
+function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: () => void; label: string; disabled?: boolean }) {
   return (
-    <button role="switch" aria-checked={on} aria-label={label} onClick={onChange} className={`relative inline-flex w-10 h-6 rounded-full transition-colors ${on ? 'bg-blue-600' : 'bg-slate-300'}`}>
+    <button role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={onChange} className={`relative inline-flex w-10 h-6 rounded-full transition-colors ${on ? 'bg-blue-600' : 'bg-slate-300'}`}>
       <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-4' : ''}`} />
     </button>
   )

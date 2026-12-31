@@ -1,5 +1,6 @@
 package com.school.attendance.family.controller;
 
+import com.school.attendance.family.dto.FamilyDtos.EmailChoices;
 import com.school.attendance.family.dto.FamilyDtos.ChildAttendance;
 import com.school.attendance.family.dto.FamilyDtos.ChildTimetable;
 import com.school.attendance.family.dto.FamilyDtos.ChildProfile;
@@ -109,5 +110,18 @@ public class FamilyController {
     @PreAuthorize(GUARDIAN)
     public MyAccount updateMe(@Valid @RequestBody UpdateMyAccount request) {
         return service.updateMe(request);
+    }
+
+    /** Settings: which emails the guardian gets. */
+    @GetMapping("/settings")
+    @PreAuthorize(GUARDIAN)
+    public EmailChoices settings() {
+        return service.emailChoices();
+    }
+
+    @PutMapping("/settings")
+    @PreAuthorize(GUARDIAN)
+    public EmailChoices saveSettings(@RequestBody EmailChoices request) {
+        return service.saveEmailChoices(request);
     }
 }

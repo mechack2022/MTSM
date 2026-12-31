@@ -2,8 +2,8 @@
 // PARENT & GUARDIAN - DASHBOARD
 // ============================================================================
 // One look at the whole family: what needs doing, each child at a glance,
-// what is coming up, and the latest from school. Real data. Fees, homework,
-// messages and announcements have no module yet: their places say so, never a figure.
+// what is coming up, and the latest from school. Real data. Fees, homework and
+// messages have no module yet: their places say so, never a figure.
 // ============================================================================
 
 import { Link } from 'react-router-dom'
@@ -11,6 +11,12 @@ import type { ReactNode } from 'react'
 import { Card, CountUp, EmptyState, Icon, RateRing, Rise } from '@/components/attendance/ui'
 import { Bar, ChildAvatar, FamilyShell, LIVE_TONES, TONE, daysFrom, fmt } from '@/components/family/ui'
 import { useChosenChild, useFamilyGlance, useMyAccount } from '@/hooks/use-family'
+import { useFamilyAnnouncements } from '@/hooks/use-announcements'
+import { useMyRequests } from '@/hooks/use-requests'
+import { REQUEST_STATUS } from '@/lib/requests/types'
+import { useMyMeetings } from '@/hooks/use-meetings'
+import { clock, hostName } from '@/lib/meetings/types'
+import { KIND } from '@/lib/announcements/types'
 import type { ChildAttendance, ChildResults, ChildTimetable, FamilyChild } from '@/lib/family/types'
 
 const KIND_ICON: Record<string, { icon: string; cls: string }> = {
@@ -77,6 +83,9 @@ export default function FamilyDashboardPage() {
   const { children, list, choose } = useChosenChild()
   const { data: me } = useMyAccount()
   const glance = useFamilyGlance(list.map((c) => c.id))
+  const news = useFamilyAnnouncements()
+  const requests = useMyRequests()
+  const meetings = useMyMeetings()
   const today = todayIso()
   const kids: Glance[] = list.map((child, i) => ({
     child, tone: LIVE_TONES[i % LIVE_TONES.length], attendance: glance.attendance[i]?.data, results: glance.results[i]?.data, calendar: glance.calendar[i]?.data,
@@ -96,6 +105,16 @@ export default function FamilyDashboardPage() {
   const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
   const todo = [
     ...(me && !me.emailVerified ? [{ icon: 'mark_email_unread', tone: 'bg-violet-50 text-violet-700', title: 'Your email isn’t verified', body: 'Open the link the school emailed you', to: '/family/account', action: 'Review' } as Todo] : []),
+    ...(requests.data ?? []).filter((r) => r.unread).map((r) => ({ icon: 'inbox', tone: 'bg-blue-50 text-blue-700', title: `The school answered: ${r.title}`, body: `Request #${r.id} · ${REQUEST_STATUS[r.status].label}`, to: `/family/requests?open=${r.id}`, action: 'Read' }) as Todo),
+    ...(meetings.data ?? []).flatMap((m): Todo[] => {
+      const child = kids.find((g) => g.child.id === m.childId)
+      const at = `${hostName(m.with)} · ${fmt.weekday(m.date)}, ${clock(m.time)}`
+      const days = daysFrom(today, m.date)
+      if (m.status === 'PROPOSED') return [{ icon: 'update', tone: 'bg-blue-50 text-blue-700', child, title: 'The school suggests another meeting time', body: at, to: '/family/meetings', action: 'Answer' }]
+      if (m.status === 'CONFIRMED' && days <= 1) return [{ icon: 'event', tone: 'bg-teal-50 text-teal-700', child, title: `You have a meeting ${inDays(days)}`, body: at, to: '/family/meetings', action: 'See it' }]
+      if (m.endedBySchool && days >= 0) return [{ icon: 'event_busy', tone: 'bg-red-50 text-red-700', child, title: 'The school can’t hold your meeting', body: at, to: '/family/meetings', action: 'See why' }]
+      return []
+    }),
     ...kids.flatMap((g) => todoOf(g, today)),
   ]
 
@@ -148,7 +167,7 @@ export default function FamilyDashboardPage() {
                 <div className="grid grid-cols-1 gap-2 text-sm">
                   <HeroStat icon="account_balance_wallet" label="Fees to pay" value="—" />
                   <HeroStat icon="assignment" label="Holiday work" value="—" />
-                  <HeroStat icon="mark_email_unread" label="Unread" value="—" />
+                  <HeroStat icon="mark_email_unread" label="Unread" value={news.data ? String(news.data.filter((a) => !a.read).length) : '—'} />
                 </div>
               </div>
             </div>
@@ -269,7 +288,24 @@ export default function FamilyDashboardPage() {
               <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2"><Icon name="campaign" className="text-[20px] text-blue-600" /> From the school</h2>
               <Link to="/family/announcements" className="text-xs font-semibold text-blue-700 hover:underline">All announcements</Link>
             </div>
-            <EmptyState icon="campaign" title="No announcements yet" body="The school can’t post announcements here yet. For now it contacts you by email." />
+            {!news.data ? (
+              <p className="px-5 py-10 text-center text-sm text-slate-500">{news.isError ? <>The announcements didn’t load. <button className="font-semibold text-blue-700" onClick={() => news.refetch()}>Try again</button></> : 'Loading…'}</p>
+            ) : news.data.length === 0 ? <EmptyState icon="campaign" title="No announcements yet" body="News and notices from the school show here." /> : (
+              <ul className="divide-y divide-slate-100">
+                {[...news.data].sort((a, b) => Number(b.pinned) - Number(a.pinned)).slice(0, 4).map((a) => (
+                  <li key={a.id}>
+                    <Link to={`/family/announcements?open=${a.id}`} className="px-5 py-3.5 flex items-start gap-3 hover:bg-slate-50">
+                      <span className={`w-9 h-9 rounded-lg ${KIND[a.kind].cls} flex items-center justify-center shrink-0`}><Icon name={a.pinned ? 'push_pin' : KIND[a.kind].icon} className="text-[18px]" /></span>
+                      <span className="min-w-0 flex-1">
+                        <span className={`block text-sm truncate text-slate-900 ${a.read ? 'font-semibold' : 'font-bold'}`}>{a.title}</span>
+                        <span className="block text-xs text-slate-500 truncate">{[a.schoolName, fmt.day(a.publishedAt)].filter(Boolean).join(' · ')}</span>
+                      </span>
+                      {!a.read && <span className="w-2 h-2 rounded-full bg-blue-600 mt-2" role="img" aria-label="Unread" />}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Card>
         </Rise>
 
@@ -289,7 +325,7 @@ export default function FamilyDashboardPage() {
       <Rise i={8}>
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
           {[
-            { icon: 'event_busy', label: 'Report an absence', to: '/family/requests' },
+            { icon: 'event_busy', label: 'Report an absence', to: '/family/requests?new=ABSENCE' },
             { icon: 'event', label: 'Book a meeting', to: '/family/meetings' },
             { icon: 'edit', label: 'Message a teacher', to: '/family/messages' },
             { icon: 'calendar_month', label: 'Timetable', to: '/family/timetable' },

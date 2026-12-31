@@ -97,6 +97,8 @@ export interface RegisterRow {
   reason: string | null
   termRate: number | null
   guardianNotified: boolean
+  /** The school approved the parent's request for this day off */
+  approvedAway?: { requestNumber: number; from: string; to: string } | null
 }
 
 export interface Register {

@@ -92,6 +92,7 @@ class StudentAttendanceIT {
     @Autowired StudentGuardianRepository guardians;
     @Autowired StudentMarkRepository marks;
     @Autowired com.school.attendance.attendance.repository.StudentRegisterRepository registers;
+    @Autowired com.school.attendance.familyrequest.repository.FamilyRequestRepository familyRequests;
     @Autowired AuditLogRepository auditLogs;
     @Autowired com.school.attendance.student.repository.LearnerPlacementRepository placements;
 
@@ -242,6 +243,34 @@ class StudentAttendanceIT {
         StudentRecord rec = attendance.student(teacher, chi.getId());
         assertThat(rec.marks()).extracting(DayMark::status).containsExactly(AttendanceStatus.PRESENT, AttendanceStatus.EXCUSED);
         assertThatThrownBy(() -> attendance.student(otherTeacher, chi.getId())).hasMessageContaining("your own class only");
+    }
+
+    @Test
+    void theRegisterShowsDaysOffTheSchoolApproved_andTheTeacherStillDecides() {
+        request(ada, "ABSENCE", "APPROVED", recent.minusDays(1), recent);
+        request(ada, "ABSENCE", "APPROVED", recent, recent.plusDays(1)); // the other parent asked too
+        request(bayo, "ABSENCE", "SUBMITTED", recent, recent);
+        request(bayo, "EARLY_PICKUP", "APPROVED", recent, recent);
+        request(chi, "ABSENCE", "APPROVED", recent.plusDays(1), recent.plusDays(2));
+
+        Register r = attendance.register(teacher, gold.getId(), recent);
+        assertThat(r.taken()).isFalse();
+        assertThat(r.rows()).allSatisfy(x -> assertThat(x.status()).isNull()); // nothing is marked by itself
+        assertThat(r.rows()).filteredOn(x -> x.approvedAway() != null).singleElement().satisfies(x -> {
+            assertThat(x.firstName()).isEqualTo("Ada");
+            assertThat(x.approvedAway().from()).isEqualTo(recent.minusDays(1));
+        });
+
+        // She came after all
+        Register saved = attendance.save(teacher, gold.getId(), recent, all(AttendanceStatus.PRESENT));
+        assertThat(saved.rows()).filteredOn(x -> x.firstName().equals("Ada")).singleElement().satisfies(x -> assertThat(x.status()).isEqualTo(AttendanceStatus.PRESENT));
+    }
+
+    private void request(Student s, String type, String status, LocalDate from, LocalDate to) {
+        java.time.Instant now = java.time.Instant.now();
+        familyRequests.save(com.school.attendance.familyrequest.entity.FamilyRequest.builder().tenantId(tenantId).schoolId(schoolId).studentId(s.getId())
+                .guardianUserId(UUID.randomUUID()).type(type).title("Away").details("Private").fromDate(from).toDate(to).status(status)
+                .createdAt(now).lastActivityAt(now).guardianSeenAt(now).build());
     }
 
     @Test

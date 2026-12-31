@@ -186,6 +186,9 @@ public final class FamilyDtos {
     public record MyAccount(String firstName, String lastName, String fullName, String email, String phone, boolean emailVerified,
                             LocalDate linkedSince) {}
 
+    /** Settings: the emails a guardian gets. Important announcements come whatever they choose. */
+    public record EmailChoices(boolean absence, boolean results, boolean announcements, boolean requests) {}
+
     public record UpdateMyAccount(
             @jakarta.validation.constraints.NotBlank(message = "First name is required") String firstName,
             @jakarta.validation.constraints.NotBlank(message = "Surname is required") String lastName,

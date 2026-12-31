@@ -16,7 +16,7 @@ public final class ActivityCatalog {
         TENANTS("Tenants & schools"), LEARNERS("Learners"), STAFF("Staff"), ATTENDANCE("Attendance"), RESULTS("Scores & results"),
         LESSON_NOTES("Lesson notes"), CLASSES("Classes & subjects"), TEACHING("Teaching"), TIMETABLE("Timetable"),
         CALENDAR("Academic calendar"), ADMISSIONS("Admissions"), FAMILY("Family portal"), CODE_SETS("Code sets"),
-        ACCOUNTS("Accounts"), SUPPORT("Help desk"), FILES("Files"), OTHER("Other");
+        ACCOUNTS("Accounts"), ANNOUNCEMENTS("Announcements"), REQUESTS("Parent requests"), MEETINGS("Parent meetings"), SUPPORT("Help desk"), FILES("Files"), OTHER("Other");
 
         public final String label;
 
@@ -32,8 +32,9 @@ public final class ActivityCatalog {
 
     public record Entry(String key, Area area, String label, boolean important) {}
 
-    /** Saved every few seconds during a test: recording them would bury everything else. */
-    static final Set<String> SKIPPED = Set.of("PUT /exam/answers", "POST /exam/tab-switch");
+    /** Saved every few seconds during a test, or by just opening a notice: recording them would bury everything else. */
+    static final Set<String> SKIPPED = Set.of("PUT /exam/answers", "POST /exam/tab-switch", "POST /family/announcements/read",
+            "POST /family/requests/{id}/seen");
 
     private static final String SCHEME = "/lesson-notes/schemes/terms/{termId}/levels/{className}/subjects/{subjectId}";
     private static final String MY_NOTE = "/lesson-notes/mine/terms/{termId}/levels/{className}/subjects/{subjectId}/weeks/{week}";
@@ -203,6 +204,23 @@ public final class ActivityCatalog {
             on("GET /family/children/{studentId}/transfer-pack", Area.FAMILY, "Downloaded a child's transfer pack"),
             on("GET /family/children/{studentId}/results/{termId}/report-card", Area.FAMILY, "Downloaded a child's report card"),
             on("PUT /family/me", Area.FAMILY, "Changed their own contact details"),
+            on("PUT /family/settings", Area.FAMILY, "Chose which emails they get"),
+            // Announcements
+            key("POST /announcements", Area.ANNOUNCEMENTS, "Sent an announcement to parents"),
+            on("PUT /announcements/{id}", Area.ANNOUNCEMENTS, "Changed an announcement"),
+            key("POST /announcements/{id}/withdraw", Area.ANNOUNCEMENTS, "Withdrew an announcement"),
+
+            // Parents' requests to the school
+            on("POST /family/requests", Area.REQUESTS, "Sent the school a request"),
+            on("POST /family/requests/{id}/messages", Area.REQUESTS, "Wrote on a request to the school"),
+            on("POST /family/requests/{id}/cancel", Area.REQUESTS, "Cancelled a request to the school"),
+            on("POST /parent-requests/{id}/answer", Area.REQUESTS, "Answered a parent's request"),
+            // Meetings with parents
+            on("POST /family/meetings", Area.MEETINGS, "Asked the school for a meeting"),
+            on("POST /family/meetings/{id}/change", Area.MEETINGS, "Asked for another meeting time"),
+            on("POST /family/meetings/{id}/accept", Area.MEETINGS, "Accepted a meeting time"),
+            on("POST /family/meetings/{id}/cancel", Area.MEETINGS, "Cancelled a meeting"),
+            on("POST /meetings/{id}/answer", Area.MEETINGS, "Answered a parent's meeting request"),
             // Code sets
             on("POST /application-code-sets", Area.CODE_SETS, "Added a code set"),
             on("PUT /application-code-sets/{id}", Area.CODE_SETS, "Changed a code set"),

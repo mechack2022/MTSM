@@ -2,7 +2,8 @@
 // STUDENT ATTENDANCE - CLASS REGISTER
 // ============================================================================
 // One class arm, one school day. Everyone starts as present on a new
-// register, so the teacher only marks the exceptions. Keyboard: focus a row,
+// register, so the teacher only marks the exceptions; a day off the school
+// approved for the parent starts as excused, for the teacher to confirm. Keyboard: focus a row,
 // press P / L / A / E; arrow keys move between students. A reason is asked
 // for late, absent and excused (required for excused). The server decides
 // who may edit which day and says why when it is read-only.
@@ -27,8 +28,11 @@ const REASON_HINT: Record<AttendanceStatus, string> = {
   EXCUSED: 'Reason the absence is excused (required), e.g. hospital note seen',
 }
 
+/** Before anyone marks them: present, or excused when the school approved the day off. */
+const approvedReason = (row: RegisterRow) => (row.approvedAway ? `Approved by the school (request #${row.approvedAway.requestNumber})` : '')
+const startMark = (row: RegisterRow): Mark => (row.approvedAway ? { status: 'EXCUSED', reason: approvedReason(row) } : { status: 'PRESENT', reason: '' })
 const initialMarks = (r: Register): Record<string, Mark> =>
-  Object.fromEntries(r.rows.map((row) => [row.studentId, { status: row.status ?? 'PRESENT', reason: row.reason ?? '' }]))
+  Object.fromEntries(r.rows.map((row) => [row.studentId, row.status ? { status: row.status, reason: row.reason ?? '' } : startMark(row)]))
 
 export default function AttendanceRegisterPage() {
   const { armId } = useParams()
@@ -81,14 +85,23 @@ export default function AttendanceRegisterPage() {
     [reg, q],
   )
 
-  const setStatus = (id: string, status: AttendanceStatus) =>
-    setMarks((m) => ({ ...m, [id]: { status, reason: status === 'PRESENT' ? '' : m[id]?.reason ?? '' } }))
+  const setStatus = (id: string, status: AttendanceStatus) => {
+    const row = reg?.rows.find((r) => r.studentId === id)
+    const approved = row ? approvedReason(row) : ''
+    setMarks((m) => {
+      // The approval is the reason for Excused only
+      const typed = m[id]?.reason === approved ? '' : m[id]?.reason ?? ''
+      return { ...m, [id]: { status, reason: status === 'PRESENT' ? '' : status === 'EXCUSED' ? typed || approved : typed } }
+    })
+  }
   const setReason = (id: string, reason: string) => setMarks((m) => ({ ...m, [id]: { ...m[id], reason } }))
 
   const changeDate = (d: string) => {
     if (dirty && reg?.taken && !window.confirm('You have unsaved changes on this register. Leave without saving?')) return
     setParams(d === isoDate(new Date()) ? {} : { date: d })
   }
+
+  const approved = reg?.rows.filter((r) => r.approvedAway).length ?? 0
 
   const missingReason = reg?.rows.filter((r) => marks[r.studentId]?.status === 'EXCUSED' && !marks[r.studentId].reason.trim()) ?? []
 
@@ -168,7 +181,9 @@ export default function AttendanceRegisterPage() {
                     <p className="text-xs text-slate-500">
                       {reg.taken
                         ? `By ${formatPersonName(reg.takenBy ?? '')} · ${fmtDateTime(reg.takenAt)}${reg.updatedBy ? ` · corrected by ${formatPersonName(reg.updatedBy)} ${fmtDateTime(reg.updatedAt)}` : ''}`
-                        : 'Everyone starts as present. Mark only the exceptions, then save.'}
+                        : approved
+                          ? `Everyone starts as present, except ${approved} with an approved absence. Check them, mark the other exceptions, then save.`
+                          : 'Everyone starts as present. Mark only the exceptions, then save.'}
                     </p>
                   </div>
                 </div>
@@ -197,9 +212,9 @@ export default function AttendanceRegisterPage() {
                   />
                 </div>
                 {editable && (
-                  <button type="button" className={btn.ghost} onClick={() => setMarks((m) => Object.fromEntries(Object.keys(m).map((id) => [id, { status: 'PRESENT', reason: '' }])))}>
+                  <button type="button" className={btn.ghost} onClick={() => setMarks(Object.fromEntries(reg.rows.map((r) => [r.studentId, startMark(r)])))}>
                     <Icon name="done_all" className="text-[18px]" />
-                    Mark all present
+                    {approved ? 'Mark the rest present' : 'Mark all present'}
                   </button>
                 )}
                 {editable && (
@@ -277,6 +292,17 @@ export default function AttendanceRegisterPage() {
                             )}
                           </p>
                         </button>
+                        {row.approvedAway && (
+                          <span title={`Request #${row.approvedAway.requestNumber}, approved by the school`} className={`hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap ${STATUS_META.EXCUSED.soft} ${STATUS_META.EXCUSED.text}`}>
+                            <Icon name="verified" className="text-[13px]" />
+                            Absence approved
+                          </span>
+                        )}
+                        {row.approvedAway && row.status === 'ABSENT' && m.status === 'ABSENT' && editable && (
+                          <button type="button" onClick={() => setStatus(row.studentId, 'EXCUSED')} className="text-xs font-semibold text-blue-700 hover:underline whitespace-nowrap">
+                            Mark excused
+                          </button>
+                        )}
                         <StatusToggle value={m.status} disabled={!editable} onChange={(s) => setStatus(row.studentId, s)} />
                       </div>
                       {m.status !== 'PRESENT' && (editable || m.reason) && (

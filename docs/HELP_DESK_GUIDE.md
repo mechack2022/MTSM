@@ -25,6 +25,7 @@ You see only the requests you sent yourself. Nobody can send more than 10 new on
 | Solved | Done; the sender can still answer for 7 days |
 | Closed | Solved more than 7 days ago |
 
-## Next steps (agreed, not built)
-1. Staff write to their School Admin, who can send it on to platform support.
-2. Parents write to their child's school from the Requests page.
+## Next step (agreed, not built)
+Staff write to their School Admin, who can send it on to platform support.
+
+Parents write to their child's school from the Requests page: see `PARENT_REQUESTS_GUIDE.md`.

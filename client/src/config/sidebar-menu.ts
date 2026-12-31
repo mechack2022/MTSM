@@ -464,6 +464,10 @@ export const SIDEBAR_MENU: MenuItem[] = [
     path: '/tenant-admin/audit-logs',
     accessScopes: ['TENANT'],
   },
+  { id: 'announcements', label: 'Announcements', icon: 'document', symbol: 'campaign', path: '/announcements', accessScopes: ['ASSIGNED_SCHOOLS', 'LEADERSHIP'] },
+  { id: 'parent-requests', label: 'Parent Requests', icon: 'document', symbol: 'inbox', path: '/parent-requests', accessScopes: ['ASSIGNED_SCHOOLS', 'LEADERSHIP'] },
+  // Not the Registrar or non-teaching staff: only a counsellor among them can be booked, and the email links here
+  { id: 'parent-meetings', label: 'Parent Meetings', icon: 'calendar', symbol: 'event', path: '/meetings', accessScopes: ['ASSIGNED_SCHOOLS', 'LEADERSHIP', 'TEACHING'] },
   { id: 'help', label: 'Help & Support', icon: 'document', symbol: 'support_agent', path: '/help', accessScopes: ['TENANT', 'ASSIGNED_SCHOOLS'] },
   { id: 'teacher-profile', label: 'My Profile', icon: 'staff', path: '/teacher/profile', accessScopes: ['TEACHING', 'LEADERSHIP', 'REGISTRY', 'OWN'] },
 ]

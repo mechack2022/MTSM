@@ -19,6 +19,10 @@ import type { ClassSummary } from '@/lib/result/types'
 import { useReviewWeek } from '@/hooks/use-lesson-notes'
 import { useTimetable } from '@/hooks/use-timetable'
 import { useCalendarSummary } from '@/hooks/use-academic-calendar'
+import { useParentRequests } from '@/hooks/use-requests'
+import { useMeetings } from '@/hooks/use-meetings'
+import { clock, hostName } from '@/lib/meetings/types'
+import { dayOf } from '@/lib/platform/meta'
 import { useApplications } from '@/hooks/use-admissions'
 import { usePendingSubjectProposals } from '@/hooks/use-teacher-subjects'
 import { isoDate, parseIso, type Counts } from '@/lib/attendance/meta'
@@ -113,6 +117,9 @@ export function useSchoolDashboard() {
   const applications = useApplications()
   const proposals = usePendingSubjectProposals()
   const notices = useLeavingNotices()
+  const parents = useParentRequests()
+  const meetings = useMeetings()
+  const tomorrow = dayOf(Date.now() + 86_400_000)
 
   const active = useMemo(() => (arms.data ?? []).filter((a) => a.isActive && !a.deletedAt), [arms.data])
   const dayReady = attendance.data?.day.date === shownDate ? attendance.data : undefined
@@ -235,6 +242,12 @@ export function useSchoolDashboard() {
       add({ key: `accepted-${s}`, sections: [s], priority: 'HIGH', icon: 'person_add', title: `${plural(l.length, 'accepted offer')} to enrol`, body: listed(l.map((a) => `${a.firstName} ${a.lastName}`)), action: 'Open applicants', to: '/admissions-enrollment' }))
     bySection((applications.data ?? []).filter((a) => a.status === 'IN_PROGRESS')).forEach((l, s) =>
       add({ key: `applicants-${s}`, sections: [s], priority: 'LOW', icon: 'assignment_ind', title: `${plural(l.length, 'applicant')} in the admissions pipeline`, body: listed(l.map((a) => `${a.firstName} ${a.lastName}`)), action: 'Open applicants', to: '/admissions-enrollment' }))
+    // An absence or pick-up for today or tomorrow can't wait
+    bySection((parents.data ?? []).filter((r) => r.ourTurn).map((r) => ({ ...r, section: r.section ?? '' }))).forEach((l, s) =>
+      add({ key: `parents-${s}`, sections: s ? [s] : null, priority: l.some((r) => r.from && r.from <= tomorrow) ? 'HIGH' : 'MEDIUM', icon: 'inbox', title: `${plural(l.length, 'parent request')} to answer`, body: listed(l.map((r) => r.title)), action: 'Answer requests', to: '/parent-requests' }))
+    // Teachers answer their own; one for tomorrow that nobody answered is the school's problem
+    bySection((meetings.data ?? []).filter((m) => m.status === 'REQUESTED' && (m.mine || m.date <= tomorrow)).map((m) => ({ ...m, section: m.section ?? '' }))).forEach((l, s) =>
+      add({ key: `meetings-${s}`, sections: s ? [s] : null, priority: l.some((m) => m.date <= tomorrow) ? 'HIGH' : 'MEDIUM', icon: 'event', title: `${plural(l.length, 'parent meeting')} to answer`, body: listed(l.map((m) => `${hostName(m.with)}, ${m.date === tomorrow ? 'tomorrow' : m.date.slice(8) + '/' + m.date.slice(5, 7)} at ${clock(m.time)}`)), action: 'Answer', to: '/meetings' }))
     if (notices.data?.length) add({ key: 'leaving', sections: null, priority: 'MEDIUM', icon: 'logout', title: `${plural(notices.data.length, 'learner')} leaving, says the parent`, body: 'Check and archive the learner, or dismiss the notice', action: 'Open directory', to: '/student-directory' })
     if (proposals.data?.length) add({ key: 'proposals', sections: null, priority: 'LOW', icon: 'school', title: `${plural(proposals.data.length, 'subject request')} from teachers`, body: 'Teachers asked to add subjects they can teach', action: 'Review requests', to: '/teaching-assignments' })
     const clashes = (timetable.data?.problems ?? []).filter((p) => p.kind === 'CLASH')
@@ -242,9 +255,9 @@ export function useSchoolDashboard() {
     if (timetable.data && !timetable.data.publishedAt && timetable.data.term.status !== 'COMPLETED') add({ key: 'unpublished', sections: null, priority: 'MEDIUM', icon: 'calendar_view_week', title: `${timetable.data.term.name} timetable is not published`, body: "Teachers and parents can't see it yet", action: 'Open timetable', to: '/timetable' })
     const rank: Record<Priority, number> = { HIGH: 0, MEDIUM: 1, LOW: 2 }
     return out.sort((a, b) => rank[a.priority] - rank[b.priority])
-  }, [now.data, dayReady, students.data, classes, arms.data, scores.data, waiting.data, waitingWeek, results.data, staffReady, applications.data, notices.data, proposals.data, timetable.data])
+  }, [now.data, dayReady, students.data, classes, arms.data, scores.data, waiting.data, waitingWeek, results.data, staffReady, applications.data, notices.data, proposals.data, timetable.data, parents.data, meetings.data, tomorrow])
 
-  const queries = [students, arms, staff, calendar, now, attendance, staffDay, scores, results, timetable, review, applications, proposals, notices]
+  const queries = [students, arms, staff, calendar, now, attendance, staffDay, scores, results, timetable, review, applications, proposals, notices, parents, meetings]
   const termStart = term ? parseIso(term.startDate) : null
 
   return {

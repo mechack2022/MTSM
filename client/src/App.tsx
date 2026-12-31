@@ -109,6 +109,9 @@ import PlatformDashboardPage from '@/pages/platform-dashboard'
 import PlatformActivityPage from '@/pages/platform-activity'
 import PlatformHelpDeskPage from '@/pages/platform-help-desk'
 import HelpPage from '@/pages/help'
+import AnnouncementsPage from '@/pages/announcements'
+import ParentRequestsPage from '@/pages/parent-requests'
+import MeetingsPage from '@/pages/meetings'
 import TenantConfigSubjectsPage from '@/pages/tenant-config-subjects'
 import TenantConfigSportsHousesPage from '@/pages/tenant-config-sports-houses'
 import TenantConfigFeeTemplatesPage from '@/pages/tenant-config-fee-templates'
@@ -312,6 +315,10 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       />
+      <Route path="/announcements" element={<ProtectedRoute><AnnouncementsPage /></ProtectedRoute>} />
+      <Route path="/meetings" element={<ProtectedRoute><MeetingsPage /></ProtectedRoute>} />
+      <Route path="/parent-requests" element={<ProtectedRoute><ParentRequestsPage /></ProtectedRoute>} />
+      <Route path="/parent-requests/:id" element={<ProtectedRoute><ParentRequestsPage /></ProtectedRoute>} />
       <Route
         path="/help"
         element={

@@ -182,7 +182,9 @@ public final class FamilyDtos {
     public record TraitLine(String name, String group, int value) {}
 
     /** The signed-in guardian's own details (one account for all their schools). */
-    public record MyAccount(String firstName, String lastName, String fullName, String email, String phone, boolean emailVerified) {}
+    /** linkedSince: when a school first linked them to one of their children (open links only). */
+    public record MyAccount(String firstName, String lastName, String fullName, String email, String phone, boolean emailVerified,
+                            LocalDate linkedSince) {}
 
     public record UpdateMyAccount(
             @jakarta.validation.constraints.NotBlank(message = "First name is required") String firstName,

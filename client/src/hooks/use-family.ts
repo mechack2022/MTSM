@@ -8,6 +8,7 @@ import { useSyncExternalStore } from 'react'
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import api from '@/lib/api-client'
+import { useAppStore } from '@/store'
 import type { ChildAttendance, ChildProfile, ChildResults, ChildTimetable, FamilyChild, MyAccount, TransferPack } from '@/lib/family/types'
 
 export const familyKeys = {
@@ -38,6 +39,24 @@ export const useChildResults = (id: string | null | undefined) =>
 
 /** The signed-in guardian's own details. */
 export const useMyAccount = () => useQuery({ queryKey: familyKeys.me, queryFn: () => get<MyAccount>('/family/me'), staleTime: 60_000 })
+
+/** Saves the guardian's own name, phone and email. A new email becomes their login once they confirm it. */
+export function useUpdateMyAccount() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (r: { firstName: string; lastName: string; email: string; phone: string }) => (await api.put<MyAccount>('/family/me', r)).data as MyAccount,
+    onSuccess: (me) => {
+      qc.setQueryData(familyKeys.me, me)
+      qc.invalidateQueries({ queryKey: ['family', 'child'] })
+      // The name in the top bar comes from sign-in; keep it in step until the next one
+      useAppStore.setState((s) => (s.user ? { user: { ...s.user, fullName: me.fullName ?? s.user.fullName } } : {}))
+    },
+  })
+}
+
+/** Every child's profile at once (My Account: other guardians and home address). */
+export const useChildProfiles = (ids: string[]) =>
+  useQueries({ queries: ids.map((id) => ({ queryKey: familyKeys.profile(id), queryFn: () => get<ChildProfile>(`/family/children/${id}`) })) })
 
 /** Every child's attendance, results and calendar at once (the dashboard), in the same cache as each child's own pages. */
 export function useFamilyGlance(ids: string[]) {

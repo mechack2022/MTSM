@@ -155,9 +155,12 @@ public class FamilyService {
         return account(me);
     }
 
-    private static MyAccount account(User u) {
+    private MyAccount account(User u) {
+        LocalDate since = linkRepository.findActiveLinksForGuardian(u.getId()).stream()
+                .map(StudentGuardian::getLinkedAt).filter(java.util.Objects::nonNull)
+                .min(java.util.Comparator.naturalOrder()).map(java.time.LocalDateTime::toLocalDate).orElse(null);
         return new MyAccount(u.getFirstName(), u.getLastName(), u.getFullName(), u.getEmail(), u.getPhone(),
-                Boolean.TRUE.equals(u.getEmailVerified()));
+                Boolean.TRUE.equals(u.getEmailVerified()), since);
     }
 
     // ---- Who is asking ----------------------------------------------------------------------

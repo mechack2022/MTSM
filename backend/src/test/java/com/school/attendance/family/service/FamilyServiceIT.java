@@ -337,6 +337,17 @@ class FamilyServiceIT {
     void myAccountShowsMyOwnDetails() {
         assertThat(family.me().fullName()).isEqualTo("Folake Adeyemi");
         assertThat(family.me().email()).isEqualTo(mother.getEmail());
+        assertThat(family.me().linkedSince()).isNotNull();
+    }
+
+    @Test
+    void savingMyAccountChangesOnlyMyOwnLogin() {
+        family.updateMe(new com.school.attendance.family.dto.FamilyDtos.UpdateMyAccount("Folake", "Bello", "new@example.com", "+2348031234567"));
+        org.mockito.Mockito.verify(guardianAccounts).updateContact(
+                org.mockito.ArgumentMatchers.argThat(u -> u.getId().equals(mother.getId())),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.eq("Folake"), org.mockito.ArgumentMatchers.eq("Bello"),
+                org.mockito.ArgumentMatchers.eq("new@example.com"), org.mockito.ArgumentMatchers.eq("+2348031234567"));
     }
 
     // ---- helpers ----------------------------------------------------------------------------

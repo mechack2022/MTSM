@@ -54,8 +54,6 @@ export const GUARDIAN = {
   since: '2021-09-06',
 }
 
-export const CO_GUARDIAN = { name: 'Mr. Kunle Adeyemi', relationship: 'Father', phone: '0802 555 0177', email: 'kunle.adeyemi@example.com' }
-
 export const TERM = { name: 'First Term', session: '2026/2027', start: '2026-09-07', end: '2026-12-18', nextStarts: '2027-01-11', status: 'Ended' }
 export const TODAY = '2026-12-20'
 
@@ -379,12 +377,6 @@ export const NOTIFICATION_PREFS = [
   { id: 'transport', label: 'Transport', hint: 'Bus delays and route changes', email: false, sms: true, whatsapp: true, push: true },
   { id: 'messages', label: 'Messages from teachers', hint: 'New replies in Messages', email: true, sms: false, whatsapp: false, push: true },
   { id: 'announcements', label: 'Announcements', hint: 'School news and urgent notices', email: true, sms: false, whatsapp: true, push: true },
-]
-
-export const LOGIN_ACTIVITY = [
-  { device: 'iPhone 14 · Safari', place: 'Lagos, Nigeria', when: '2026-12-20T08:12:00', current: true },
-  { device: 'Windows laptop · Chrome', place: 'Lagos, Nigeria', when: '2026-12-18T21:40:00' },
-  { device: 'iPhone 14 · Safari', place: 'Ibadan, Nigeria', when: '2026-12-02T10:05:00' },
 ]
 
 // Keep each child's headline attendance rate in step with the day-by-day record.

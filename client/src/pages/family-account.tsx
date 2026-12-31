@@ -2,34 +2,103 @@
 // PARENT & GUARDIAN - MY ACCOUNT and SETTINGS
 // ============================================================================
 
-import { useState, type ReactNode } from 'react'
-import { Card, Icon, Rise, btn, inputCls, labelCls } from '@/components/attendance/ui'
-import { ChildAvatar, FamilyShell, SampleNotice, Tag, fmt } from '@/components/family/ui'
-import { CHILDREN, CO_GUARDIAN, GUARDIAN, LOGIN_ACTIVITY, NOTIFICATION_PREFS } from '@/lib/family/dummy'
+import { useState, type FormEvent, type ReactNode } from 'react'
+import toast from 'react-hot-toast'
+import { Card, EmptyState, Icon, Rise, btn, inputCls, labelCls } from '@/components/attendance/ui'
+import { ChildAvatar, FamilyShell, LIVE_TONES, SampleNotice, Tag, fmt } from '@/components/family/ui'
+import { PhoneInput } from '@/components/forms/PhoneInput'
+import { useChildProfiles, useFamilyChildren, useMyAccount, useUpdateMyAccount } from '@/hooks/use-family'
+import type { MyAccount } from '@/lib/family/types'
+import { NOTIFICATION_PREFS } from '@/lib/family/dummy'
+import { phoneFieldError } from '@/lib/validations/phone'
+import keycloak from '@/lib/keycloak'
 
 // ================================================================ My Account
 
+const unique = (list: (string | null | undefined)[]) => [...new Set(list.map((x) => x?.trim()).filter((x): x is string => !!x))]
+
+/** The browser and device this page is open on, e.g. "iPhone · Safari". */
+function thisDevice() {
+  const ua = navigator.userAgent
+  const phone = /iPhone|Android.*Mobile/.test(ua)
+  const device = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? (phone ? 'Android phone' : 'Android tablet') : /Windows/.test(ua) ? 'Windows computer' : /Mac OS/.test(ua) ? 'Mac' : 'Computer'
+  const browser = /Edg/.test(ua) ? 'Edge' : /OPR|Opera/.test(ua) ? 'Opera' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'Browser'
+  return { name: `${device} · ${browser}`, phone }
+}
+
 export function FamilyAccountPage() {
-  const [editing, setEditing] = useState(false)
-  const g = GUARDIAN
+  const me = useMyAccount()
+  const children = useFamilyChildren()
+  const failed = me.isError || children.isError
   return (
-    <FamilyShell title="My Account" subtitle="Your details as the school holds them." actions={<SampleNotice />}>
+    <FamilyShell title="My Account" subtitle="Your details as the school holds them.">
+      {failed ? (
+        <Card><EmptyState icon="error" title="We couldn’t load your account" body="Check your connection and try again. If it keeps happening, contact the school." action={<button onClick={() => { me.refetch(); children.refetch() }} className={btn.primary}>Try again</button>} /></Card>
+      ) : !me.data || !children.data ? (
+        <Card className="p-10 flex items-center justify-center text-sm text-slate-500 gap-2"><Icon name="progress_activity" className="animate-spin text-[20px]" />Loading your account…</Card>
+      ) : <Account g={me.data} />}
+    </FamilyShell>
+  )
+}
+
+function Account({ g }: { g: MyAccount }) {
+  const list = useFamilyChildren().data ?? []
+  const profiles = useChildProfiles(list.map((c) => c.id))
+  const save = useUpdateMyAccount()
+  const [form, setForm] = useState<{ firstName: string; lastName: string; email: string; phone: string } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const editing = form !== null
+  const start = () => { setError(null); setForm({ firstName: g.firstName ?? '', lastName: g.lastName ?? '', email: g.email ?? '', phone: g.phone ?? '' }) }
+  const stop = () => { setError(null); setForm(null) }
+  const newEmail = !!form && form.email.trim().toLowerCase() !== (g.email ?? '').toLowerCase()
+
+  const loadingProfiles = profiles.some((p) => p.isLoading)
+  const profilesFailed = profiles.some((p) => p.isError)
+  const addresses = unique(profiles.map((p) => p.data?.about.homeAddress))
+  // The same person on several children is shown once
+  const others = new Map<string, { name: string; relationship: string | null; children: string[] }>()
+  profiles.forEach((p, i) => p.data?.family.guardians.filter((x) => !x.you).forEach((x) => {
+    const key = (x.email ?? x.phone ?? x.name ?? '').toLowerCase()
+    const seen = others.get(key)
+    if (seen) seen.children.push(list[i].firstName)
+    else others.set(key, { name: x.name ?? 'Name not recorded', relationship: x.relationship, children: [list[i].firstName] })
+  }))
+  const relationship = unique(list.map((c) => c.relationship)).join(', ') || 'Parent or guardian'
+  const device = thisDevice()
+  const signedInAt = keycloak.tokenParsed?.auth_time
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (!form) return
+    const r = { firstName: form.firstName.trim(), lastName: form.lastName.trim(), email: form.email.trim(), phone: form.phone }
+    const problem = !r.firstName ? 'Enter your first name.' : !r.lastName ? 'Enter your surname.'
+      : !/^\S+@\S+\.\S+$/.test(r.email) ? 'Enter a valid email address.' : phoneFieldError(r.phone, { required: true })
+    if (problem) return setError(problem)
+    setError(null)
+    save.mutate(r, {
+      onSuccess: () => { setForm(null); toast.success(newEmail ? `Saved. Open the link we sent to ${r.email} to confirm it.` : 'Your details are saved.') },
+      onError: (err) => setError((err as { message?: string }).message || 'Your details could not be saved. Try again.'),
+    })
+  }
+  const changePassword = () => { keycloak.login({ action: 'UPDATE_PASSWORD', redirectUri: window.location.href }).catch(() => toast.error('The password page could not be opened. Try again.')) }
+
+  return (
+    <>
       <Rise>
         <Card className="overflow-hidden">
           <div className="h-28 bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-500 relative">
             <div className="absolute inset-0 opacity-15" style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, white 1px, transparent 0)', backgroundSize: '20px 20px' }} />
           </div>
           <div className="relative px-6 pb-6 -mt-12 flex flex-wrap items-start gap-5">
-            <div className="relative">
-              <span className="w-24 h-24 rounded-full bg-white ring-4 ring-white shadow-md flex items-center justify-center text-3xl font-bold text-blue-700 bg-gradient-to-br from-blue-50 to-indigo-100">{g.firstName[0]}{g.lastName[0]}</span>
-              <button className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-slate-900 text-white flex items-center justify-center ring-2 ring-white" aria-label="Change photo"><Icon name="photo_camera" className="text-[16px]" /></button>
-            </div>
+            <span className="w-24 h-24 rounded-full ring-4 ring-white shadow-md flex items-center justify-center text-3xl font-bold text-blue-700 bg-gradient-to-br from-blue-50 to-indigo-100">{g.firstName?.[0]}{g.lastName?.[0]}</span>
             <div className="flex-1 min-w-[220px] pt-14">
-              <p className="text-2xl font-bold text-slate-900">{g.title} {g.firstName} {g.lastName}</p>
-              <p className="text-sm text-slate-600">{g.relationship} · parent since {fmt.dayYear(g.since)}</p>
-              <div className="flex gap-1.5 mt-2"><Tag cls="bg-teal-50 text-teal-700"><Icon name="verified" className="text-[13px]" />Email verified</Tag><Tag cls="bg-teal-50 text-teal-700"><Icon name="verified" className="text-[13px]" />Phone verified</Tag></div>
+              <p className="text-2xl font-bold text-slate-900">{g.fullName}</p>
+              <p className="text-sm text-slate-600">{relationship}{g.linkedSince && ` · linked since ${fmt.dayYear(g.linkedSince)}`}</p>
+              <div className="flex gap-1.5 mt-2">{g.emailVerified
+                ? <Tag cls="bg-teal-50 text-teal-700"><Icon name="verified" className="text-[13px]" />Email verified</Tag>
+                : <Tag cls="bg-amber-50 text-amber-800"><Icon name="mark_email_unread" className="text-[13px]" />Email not verified: open the link we sent you</Tag>}</div>
             </div>
-            <button onClick={() => setEditing(!editing)} className={(editing ? btn.secondary : btn.primary) + ' mt-14'}><Icon name={editing ? 'close' : 'edit'} className="text-[18px]" />{editing ? 'Cancel' : 'Edit details'}</button>
+            <button onClick={editing ? stop : start} disabled={save.isPending} className={(editing ? btn.secondary : btn.primary) + ' mt-14'}><Icon name={editing ? 'close' : 'edit'} className="text-[18px]" />{editing ? 'Cancel' : 'Edit details'}</button>
           </div>
         </Card>
       </Rise>
@@ -38,28 +107,47 @@ export function FamilyAccountPage() {
         <Rise i={1} className="xl:col-span-2">
           <Card className="p-6">
             <h3 className="text-sm font-bold text-slate-900 mb-5">Contact details</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <Field icon="mail" label="Email" value={g.email} editing={editing} />
-              <Field icon="call" label="Phone" value={g.phone} editing={editing} />
-              <Field icon="phone_android" label="Other phone" value={g.altPhone} editing={editing} />
-              <Field icon="work" label="Occupation" value={`${g.occupation}, ${g.employer}`} editing={editing} />
-              <div className="md:col-span-2"><Field icon="home" label="Home address" value={g.address} editing={editing} /></div>
-            </div>
-            {editing && <div className="mt-6 flex justify-end gap-2"><button className={btn.secondary} onClick={() => setEditing(false)}>Cancel</button><button className={btn.primary} onClick={() => setEditing(false)}><Icon name="save" className="text-[18px]" />Save</button></div>}
-            {!editing && <p className="mt-6 text-xs text-slate-500 flex items-center gap-1.5"><Icon name="info" className="text-[16px]" />Changing your email or phone also changes where the school sends attendance alerts and report cards.</p>}
+            <form onSubmit={submit} noValidate>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                {form ? (
+                  <>
+                    <div><label htmlFor="acc-first" className={labelCls}>First name</label><input id="acc-first" autoComplete="given-name" className={inputCls} value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} /></div>
+                    <div><label htmlFor="acc-last" className={labelCls}>Surname</label><input id="acc-last" autoComplete="family-name" className={inputCls} value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} /></div>
+                    <div><label htmlFor="acc-email" className={labelCls}>Email</label><input id="acc-email" type="email" autoComplete="email" className={inputCls} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
+                    <div><label htmlFor="acc-phone" className={labelCls}>Phone</label><PhoneInput id="acc-phone" required value={form.phone} onChange={(phone) => setForm({ ...form, phone })} className={inputCls} /></div>
+                  </>
+                ) : (
+                  <>
+                    <Field icon="mail" label="Email" value={g.email} />
+                    <Field icon="call" label="Phone" value={g.phone} />
+                  </>
+                )}
+                <div className="md:col-span-2">
+                  <Field icon="home" label="Home address" value={loadingProfiles ? 'Loading…' : addresses.join(' · ') || (profilesFailed ? 'Didn’t load' : null)} />
+                  <p className="text-xs text-slate-500 mt-1 ml-12">From your children’s school records. Ask the school office to change it.</p>
+                </div>
+              </div>
+              {newEmail && <p className="mt-5 rounded-lg bg-amber-50 text-amber-900 text-sm px-4 py-3 flex gap-2"><Icon name="warning" className="text-[18px] shrink-0" /><span>You will sign in with this new email from now on. Check the spelling: we’ll send a link there for you to confirm it. Your password stays the same.</span></p>}
+              {error && <p role="alert" className="mt-5 rounded-lg bg-red-50 text-red-700 text-sm px-4 py-3">{error}</p>}
+              {editing && <div className="mt-6 flex justify-end gap-2"><button type="button" className={btn.secondary} onClick={stop} disabled={save.isPending}>Cancel</button><button type="submit" className={btn.primary} disabled={save.isPending}><Icon name="save" className="text-[18px]" />{save.isPending ? 'Saving…' : 'Save'}</button></div>}
+            </form>
+            {!editing && <p className="mt-6 text-xs text-slate-500 flex items-center gap-1.5"><Icon name="info" className="text-[16px]" />Changing your email also changes how you sign in and where the school sends attendance alerts and report cards.</p>}
           </Card>
         </Rise>
         <div className="flex flex-col gap-5">
           <Rise i={2}>
             <Card className="p-5">
               <p className="text-xs font-bold uppercase text-slate-500 mb-3">Linked children</p>
-              <ul className="flex flex-col gap-3">{CHILDREN.map((c) => <li key={c.id} className="flex items-center gap-3"><ChildAvatar child={c} size="md" /><div className="min-w-0"><p className="text-sm font-semibold text-slate-900">{c.firstName} {c.lastName}</p><p className="text-xs text-slate-500 truncate">{c.arm} · {c.school}</p></div></li>)}</ul>
+              {list.length === 0 ? <p className="text-sm text-slate-500">No children linked to your account yet. Ask the school office.</p>
+                : <ul className="flex flex-col gap-3">{list.map((c, i) => <li key={c.id} className="flex items-center gap-3"><ChildAvatar child={{ ...c, tone: LIVE_TONES[i % LIVE_TONES.length] }} size="md" /><div className="min-w-0"><p className="text-sm font-semibold text-slate-900">{c.firstName} {c.lastName}</p><p className="text-xs text-slate-500 truncate">{[c.classArm, c.schoolName].filter(Boolean).join(' · ')}</p></div></li>)}</ul>}
             </Card>
           </Rise>
           <Rise i={3}>
             <Card className="p-5">
-              <p className="text-xs font-bold uppercase text-slate-500 mb-3">Other guardian</p>
-              <div className="flex items-center gap-3"><span className="w-10 h-10 rounded-full bg-slate-100 text-slate-600 font-bold text-sm flex items-center justify-center">KA</span><div><p className="text-sm font-semibold text-slate-900">{CO_GUARDIAN.name}</p><p className="text-xs text-slate-500">{CO_GUARDIAN.relationship} · has their own login</p></div></div>
+              <p className="text-xs font-bold uppercase text-slate-500 mb-3">{others.size > 1 ? 'Other guardians' : 'Other guardian'}</p>
+              {profilesFailed && <p className="text-sm text-slate-500 mb-2">Some of this didn’t load. <button className="font-semibold text-blue-700" onClick={() => profiles.forEach((p) => p.isError && p.refetch())}>Try again</button></p>}
+              {others.size === 0 ? !profilesFailed && <p className="text-sm text-slate-500">{loadingProfiles ? 'Loading…' : 'Nobody else is linked to your children.'}</p>
+                : <ul className="flex flex-col gap-3">{[...others.entries()].map(([key, o]) => <li key={key} className="flex items-center gap-3"><span className="w-10 h-10 rounded-full bg-slate-100 text-slate-600 font-bold text-sm flex items-center justify-center shrink-0">{o.name.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase()}</span><div className="min-w-0"><p className="text-sm font-semibold text-slate-900">{o.name}</p><p className="text-xs text-slate-500">{[o.relationship, `linked to ${o.children.join(', ')}`].filter(Boolean).join(' · ')}</p></div></li>)}</ul>}
             </Card>
           </Rise>
         </div>
@@ -67,29 +155,23 @@ export function FamilyAccountPage() {
 
       <Rise i={4}>
         <Card>
-          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between"><div><h3 className="text-sm font-bold text-slate-900">Sign-in and security</h3><p className="text-xs text-slate-500">Recent sign-ins to your account</p></div><button className={btn.ghost}><Icon name="key" className="text-[18px]" />Change password</button></div>
-          <ul className="divide-y divide-slate-100">
-            {LOGIN_ACTIVITY.map((l) => (
-              <li key={l.when} className="px-5 py-3 flex items-center gap-4">
-                <span className="w-10 h-10 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center"><Icon name={l.device.startsWith('iPhone') ? 'smartphone' : 'laptop'} className="text-[20px]" /></span>
-                <div className="flex-1"><p className="text-sm font-semibold text-slate-900">{l.device}</p><p className="text-xs text-slate-500">{l.place} · {fmt.weekday(l.when)} at {fmt.time(l.when)}</p></div>
-                {l.current ? <Tag cls="bg-teal-50 text-teal-700"><span className="w-1.5 h-1.5 rounded-full bg-teal-600 att-breathe" />This device</Tag> : <button className="text-xs font-semibold text-slate-500 hover:text-red-600">Sign out</button>}
-              </li>
-            ))}
-          </ul>
+          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between"><div><h3 className="text-sm font-bold text-slate-900">Sign-in and security</h3><p className="text-xs text-slate-500">Where you are signed in now</p></div><button className={btn.ghost} onClick={changePassword}><Icon name="key" className="text-[18px]" />Change password</button></div>
+          <div className="px-5 py-3 flex items-center gap-4">
+            <span className="w-10 h-10 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center"><Icon name={device.phone ? 'smartphone' : 'laptop'} className="text-[20px]" /></span>
+            <div className="flex-1"><p className="text-sm font-semibold text-slate-900">{device.name}</p>{signedInAt && <p className="text-xs text-slate-500">Signed in {new Date(signedInAt * 1000).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>}</div>
+            <Tag cls="bg-teal-50 text-teal-700"><span className="w-1.5 h-1.5 rounded-full bg-teal-600 att-breathe" />This device</Tag>
+          </div>
         </Card>
       </Rise>
-    </FamilyShell>
+    </>
   )
 }
 
-function Field({ icon, label, value, editing }: { icon: string; label: string; value: string; editing: boolean }) {
-  return editing ? (
-    <div><label className={labelCls}>{label}</label><input className={inputCls} defaultValue={value} /></div>
-  ) : (
+function Field({ icon, label, value }: { icon: string; label: string; value: string | null }) {
+  return (
     <div className="flex gap-3">
       <span className="w-9 h-9 rounded-lg bg-slate-50 text-slate-500 flex items-center justify-center shrink-0"><Icon name={icon} className="text-[19px]" /></span>
-      <div className="min-w-0"><p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{label}</p><p className="text-sm font-medium text-slate-900">{value}</p></div>
+      <div className="min-w-0"><p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{label}</p><p className="text-sm font-medium text-slate-900 break-words">{value || 'Not recorded'}</p></div>
     </div>
   )
 }

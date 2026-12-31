@@ -184,4 +184,4 @@ export interface ChildResults { childId: string; terms: ChildTermResult[] }
 
 // ---- The guardian
 
-export interface MyAccount { firstName: string | null; lastName: string | null; fullName: string | null; email: string | null; phone: string | null; emailVerified: boolean }
+export interface MyAccount { firstName: string | null; lastName: string | null; fullName: string | null; email: string | null; phone: string | null; emailVerified: boolean; linkedSince?: string | null }

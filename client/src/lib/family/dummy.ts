@@ -167,24 +167,6 @@ export const REMARKS: Record<ChildId, { classTeacher: string; head: string; head
   dami: { classTeacher: 'Damilola has settled in beautifully. She is cheerful and loves to help.', head: 'A happy and lovely learner.', headName: 'Mr. O. Martins, Head Teacher' },
 }
 
-export const TRAITS = [
-  { name: 'Punctuality', tolu: 5, ife: 4 }, { name: 'Neatness', tolu: 4, ife: 4 }, { name: 'Politeness', tolu: 5, ife: 5 },
-  { name: 'Attentiveness', tolu: 4, ife: 3 }, { name: 'Relationship with others', tolu: 5, ife: 4 }, { name: 'Leadership', tolu: 4, ife: 3 },
-  { name: 'Handwriting', tolu: 4, ife: 4 }, { name: 'Sports', tolu: 3, ife: 5 },
-] as const
-
-export const REPORT_CARDS: { child: ChildId; term: string; session: string; published: string | null; average: number | null; attendance: string }[] = [
-  { child: 'tolu', term: 'First Term', session: '2026/2027', published: '2026-12-17', average: 74.6, attendance: '67 of 70 days' },
-  { child: 'tolu', term: 'Third Term', session: '2025/2026', published: '2026-07-22', average: 71.2, attendance: '58 of 60 days' },
-  { child: 'tolu', term: 'Second Term', session: '2025/2026', published: '2026-04-08', average: 70.9, attendance: '61 of 63 days' },
-  { child: 'tolu', term: 'First Term', session: '2025/2026', published: '2025-12-18', average: 68.4, attendance: '66 of 70 days' },
-  { child: 'ife', term: 'First Term', session: '2026/2027', published: '2026-12-17', average: 81.2, attendance: '64 of 70 days' },
-  { child: 'ife', term: 'Third Term', session: '2025/2026', published: '2026-07-22', average: 83.5, attendance: '57 of 60 days' },
-  { child: 'ife', term: 'Second Term', session: '2025/2026', published: '2026-04-08', average: 82.4, attendance: '60 of 63 days' },
-  { child: 'dami', term: 'First Term', session: '2026/2027', published: '2026-12-17', average: null, attendance: '62 of 70 days' },
-  { child: 'dami', term: 'Third Term', session: '2025/2026', published: '2026-07-22', average: null, attendance: '52 of 60 days' },
-]
-
 // ---------------------------------------------------------------- homework
 
 export type HomeworkStatus = 'DUE' | 'OVERDUE' | 'SUBMITTED' | 'GRADED'

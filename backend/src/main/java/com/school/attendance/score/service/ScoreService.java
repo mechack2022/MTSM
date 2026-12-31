@@ -327,14 +327,16 @@ public class ScoreService {
 
     /** The rules a sheet uses: the term's fixed copy, else the set-up as it is now. */
     public RuleSet rulesOf(SlotRef ref) {
-        UUID school = schemesSchool();
-        Optional<TermRules> fixed = termRules.findBySchoolIdAndTermIdAndSection(school, ref.term().id(), ref.arm().section());
-        if (fixed.isPresent()) {
-            TermRules t = fixed.get();
-            return new RuleSet(t.getMode(), t.getPassMark(), t.getComponents(), t.getBands(), t.getRatingLevels(), true);
-        }
+        Optional<RuleSet> fixed = fixedRules(schemesSchool(), ref.term().id(), ref.arm().section());
+        if (fixed.isPresent()) return fixed.get();
         Scheme s = schemes.effective(ref.arm().section());
         return new RuleSet(s.mode(), s.passMark(), s.components(), s.bands(), s.ratingLevels(), false);
+    }
+
+    /** The rules fixed for a term when its first score was saved, for any school. */
+    public Optional<RuleSet> fixedRules(UUID schoolId, UUID termId, String section) {
+        return termRules.findBySchoolIdAndTermIdAndSection(schoolId, termId, section)
+                .map(t -> new RuleSet(t.getMode(), t.getPassMark(), t.getComponents(), t.getBands(), t.getRatingLevels(), true));
     }
 
     private UUID schemesSchool() {

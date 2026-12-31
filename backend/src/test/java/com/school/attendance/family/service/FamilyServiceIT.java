@@ -300,6 +300,10 @@ class FamilyServiceIT {
         for (Student s : List.of(neighbour, archived, unlinked)) {
             assertThatThrownBy(() -> family.profile(s.getId())).isInstanceOf(ResourceNotFoundException.class);
         }
+        for (Student s : List.of(neighbour, archived, unlinked, mismatched)) {
+            assertThatThrownBy(() -> family.myChild(s.getId())).isInstanceOf(ResourceNotFoundException.class);
+        }
+        assertThat(family.myChild(foreign.getId()).getSchoolId()).isEqualTo(kings);
         assertThatThrownBy(() -> family.profile(UUID.randomUUID())).isInstanceOf(ResourceNotFoundException.class);
     }
 

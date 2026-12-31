@@ -6,14 +6,16 @@
 
 import { useSyncExternalStore } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import toast from 'react-hot-toast'
 import api from '@/lib/api-client'
-import type { ChildAttendance, ChildProfile, ChildTimetable, FamilyChild, TransferPack } from '@/lib/family/types'
+import type { ChildAttendance, ChildProfile, ChildResults, ChildTimetable, FamilyChild, TransferPack } from '@/lib/family/types'
 
 export const familyKeys = {
   children: ['family', 'children'] as const,
   profile: (id: string) => ['family', 'child', id] as const,
   attendance: (id: string) => ['family', 'child', id, 'attendance'] as const,
   timetable: (id: string) => ['family', 'child', id, 'timetable'] as const,
+  results: (id: string) => ['family', 'child', id, 'results'] as const,
 }
 
 const get = async <T,>(url: string) => (await api.get<T>(url)).data as T
@@ -29,6 +31,25 @@ export const useChildAttendance = (id: string | null | undefined) =>
 
 export const useChildTimetable = (id: string | null | undefined) =>
   useQuery({ queryKey: familyKeys.timetable(id ?? ''), queryFn: () => get<ChildTimetable>(`/family/children/${id}/timetable`), enabled: !!id })
+
+export const useChildResults = (id: string | null | undefined) =>
+  useQuery({ queryKey: familyKeys.results(id ?? ''), queryFn: () => get<ChildResults>(`/family/children/${id}/results`), enabled: !!id })
+
+/** Downloads one published report card (PDF). */
+export function useReportCardDownload() {
+  return useMutation({
+    mutationFn: async (c: { childId: string; termId: string; fileName: string }) => {
+      const res = await api.get<Blob>(`/family/children/${c.childId}/results/${c.termId}/report-card`, { responseType: 'blob', timeout: 180_000 } as any)
+      const url = URL.createObjectURL(res.data as Blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = c.fileName
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(url), 10_000)
+    },
+    onError: () => toast.error('The report card could not be downloaded. Try again, or ask the school.'),
+  })
+}
 
 // ---- the chosen (real) child, remembered between visits ------------------------------------
 

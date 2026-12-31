@@ -10,5 +10,7 @@ import java.util.UUID;
 public interface ClassTermResultRepository extends JpaRepository<ClassTermResult, UUID> {
     Optional<ClassTermResult> findByTermIdAndClassArmId(UUID termId, UUID classArmId);
 
+    List<ClassTermResult> findBySchoolIdAndClassArmIdInAndPublishedTrue(UUID schoolId, java.util.Collection<UUID> classArmIds);
+
     List<ClassTermResult> findBySchoolIdAndTermId(UUID schoolId, UUID termId);
 }

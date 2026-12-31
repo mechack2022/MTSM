@@ -190,6 +190,13 @@ public class FamilyService {
                 .toList();
     }
 
+    /** The signed-in guardian's child, for the other parent pages. Anyone else's child is "not found". */
+    @Transactional(readOnly = true)
+    public Student myChild(UUID studentId) {
+        return myChildren(currentGuardian()).stream().filter(k -> k.getId().equals(studentId)).findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Child not found"));
+    }
+
     private Map<UUID, StudentGuardian> myLinks(User me, List<Student> kids) {
         Map<UUID, StudentGuardian> out = new HashMap<>();
         linkRepository.findActiveByStudentIds(ids(kids, Student::getId)).stream()

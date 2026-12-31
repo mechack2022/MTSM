@@ -201,6 +201,7 @@ public final class ActivityCatalog {
             // Family portal
             on("POST /family/children/{studentId}/leaving", Area.FAMILY, "Told the school a child is leaving"),
             on("GET /family/children/{studentId}/transfer-pack", Area.FAMILY, "Downloaded a child's transfer pack"),
+            on("GET /family/children/{studentId}/results/{termId}/report-card", Area.FAMILY, "Downloaded a child's report card"),
             on("PUT /family/me", Area.FAMILY, "Changed their own contact details"),
             // Code sets
             on("POST /application-code-sets", Area.CODE_SETS, "Added a code set"),

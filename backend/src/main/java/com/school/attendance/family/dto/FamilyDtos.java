@@ -158,6 +158,29 @@ public final class FamilyDtos {
                                   LocalDate since, LocalDate upTo, Attendance counts, List<DayMark> marks,
                                   List<ClosedDay> closed, List<LocalDate> notRecorded, List<SiblingRate> family) {}
 
+    // ---- Results & Report Cards
+
+    /** Published terms only, newest first. */
+    public record ChildResults(UUID childId, List<TermResult> terms) {}
+
+    /** mode: SCORES or RATINGS (Early Years). classAverage is the only figure about the class; there are no positions. */
+    public record TermResult(UUID termId, String term, String session, String arm, java.time.LocalDateTime publishedAt, String mode,
+                             List<ScorePart> parts, List<SubjectLine> subjects, java.math.BigDecimal total, java.math.BigDecimal average,
+                             java.math.BigDecimal classAverage, int passed, int taken, int passMark, Attendance attendance,
+                             List<TraitLine> traits, String classTeacher, String classTeacherRemark, String headTitle, String headRemark,
+                             LocalDate nextTermStarts) {}
+
+    /** CA 1 /20, Examination /60 … */
+    public record ScorePart(String code, String name, int max) {}
+
+    /** scores: part code to score; absent: parts they missed (counted as 0); exempt: doesn't take the subject. */
+    public record SubjectLine(String name, String icon, java.util.Map<String, java.math.BigDecimal> scores, List<String> absent, boolean exempt,
+                              java.math.BigDecimal total, String grade, String remark, Boolean passed, java.math.BigDecimal classAverage,
+                              String rating, String comment) {}
+
+    /** value: 1 (poor) to 5 (excellent) */
+    public record TraitLine(String name, String group, int value) {}
+
     /** The signed-in guardian's own details (one account for all their schools). */
     public record MyAccount(String firstName, String lastName, String fullName, String email, String phone, boolean emailVerified) {}
 

@@ -9,8 +9,15 @@ import com.school.attendance.family.dto.FamilyDtos.UpdateMyAccount;
 import com.school.attendance.family.dto.FamilyDtos.TransferPack;
 import com.school.attendance.family.dto.FamilyDtos.LeavingRequest;
 import jakarta.validation.Valid;
+import com.school.attendance.family.dto.FamilyDtos.ChildResults;
+import com.school.attendance.family.service.FamilyResultService;
 import com.school.attendance.family.service.FamilyService;
+import com.school.attendance.result.service.ReportCardService.Pdf;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -29,6 +36,7 @@ public class FamilyController {
     private static final String GUARDIAN = "hasRole('GUARDIAN')";
 
     private final FamilyService service;
+    private final FamilyResultService results;
 
     /** The signed-in guardian's children (the child switcher). */
     @GetMapping("/children")
@@ -56,6 +64,23 @@ public class FamilyController {
     @PreAuthorize(GUARDIAN)
     public ChildAttendance attendance(@PathVariable UUID studentId) {
         return service.attendance(studentId);
+    }
+
+    /** Results & Report Cards: the terms the school has published. */
+    @GetMapping("/children/{studentId}/results")
+    @PreAuthorize(GUARDIAN)
+    public ChildResults results(@PathVariable UUID studentId) {
+        return results.results(studentId);
+    }
+
+    /** One published report card as a PDF. */
+    @GetMapping("/children/{studentId}/results/{termId}/report-card")
+    @PreAuthorize(GUARDIAN)
+    public ResponseEntity<byte[]> reportCard(@PathVariable UUID studentId, @PathVariable UUID termId) {
+        Pdf p = results.reportCard(studentId, termId);
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(p.fileName()).build().toString())
+                .header(HttpHeaders.CACHE_CONTROL, "no-store").body(p.bytes());
     }
 
     /** The child's record from this school, for the parent to take to a new school. */

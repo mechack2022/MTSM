@@ -95,6 +95,9 @@ public final class LessonNoteDtos {
 
     public record TeacherCount(UUID staffId, String name, int expected, int in, int approved, int returned, int late) {}
 
+    /** One teacher's term so far: the notes expected up to this week, and how many of them came in. */
+    public record TeacherTerm(String term, String session, int expected, int in) {}
+
     public record ReviewWeek(TermRef term, List<TermRef> terms, List<Week> weeks, Week week, List<ReviewRow> rows,
                              ReviewTotals totals, List<WeekCount> byWeek, List<TeacherCount> teachers) {}
 }

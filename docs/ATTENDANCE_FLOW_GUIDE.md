@@ -118,6 +118,7 @@ Every change is recorded in the audit log.
    - Keyboard: click a row, then press **P**, **L**, **A** or **E**; **↑ / ↓** move between learners.
    - **Mark all present** resets the whole list.
    - A reason box opens for late, absent and excused. Excused cannot be saved without a reason.
+   - A learner whose day off the school approved (a parent's request) starts as Excused, tagged **Absence approved**. Check it, and choose Present if they came. See `PARENT_REQUESTS_GUIDE.md`.
 4. The bar at the top counts each mark and the rate as you go.
 5. Click **Save register** in the bar at the bottom.
 

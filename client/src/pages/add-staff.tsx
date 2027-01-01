@@ -514,6 +514,9 @@ export default function AddStaffPage() {
                             </button>
                           </p>
                         )}
+                        <p className="text-xs text-[var(--md-sys-color-on-surface-variant,#434655)]">
+                          Principal, Vice Principal, Head Teacher, Bursar and Registrar are appointed by the Tenant Admin.
+                        </p>
                         {roleOptions.data && jobs.length === 0 && <p className="text-xs text-amber-600">No job titles for this section</p>}
                       </div>
 

@@ -189,6 +189,11 @@ public class ResultService {
     // ------------------------------------------------------------------ building a class's result
 
     private ClassResult build(Viewer v, TermRef term, ArmPlan plan, ClassArm arm) {
+        return build(v, term, plan, arm, plan.slots().isEmpty() ? null : scoreService.rulesOf(new SlotRef(term, plan, plan.slots().get(0))));
+    }
+
+    /** With the rules given, for a supervisor viewer, nothing is read from the token: PublishedResults uses it for any school. */
+    public ClassResult build(Viewer v, TermRef term, ArmPlan plan, ClassArm arm, RuleSet rules) {
         List<Student> learners = learners(v, term, arm.getId());
         List<UUID> ids = learners.stream().map(Student::getId).toList();
 
@@ -198,7 +203,6 @@ public class ResultService {
         Map<UUID, Map<UUID, LearnerScore>> rowsBySheet = scores.findBySheetIdIn(sheetBySubject.values().stream().map(ScoreSheet::getId).toList())
                 .stream().collect(Collectors.groupingBy(LearnerScore::getSheetId, Collectors.toMap(LearnerScore::getStudentId, Function.identity())));
 
-        RuleSet rules = plan.slots().isEmpty() ? null : scoreService.rulesOf(new SlotRef(term, plan, plan.slots().get(0)));
         boolean ratings = rules != null && rules.isRatings();
 
         // Each learner's subjects

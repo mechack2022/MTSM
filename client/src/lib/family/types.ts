@@ -132,3 +132,59 @@ export interface ChildTimetable {
   lessons: { day: number; periodId: string; subject: string; code: string | null; teacher: string | null }[]
   events: { date: string; end: string | null; title: string; kind: 'TERM' | 'HOLIDAY' | 'EXAM' | 'EVENT'; detail: string | null }[]
 }
+
+// ---- Results & Report Cards page
+
+export interface ChildTermResult {
+  termId: string
+  term: string
+  session: string
+  arm: string
+  publishedAt: string | null
+  /** RATINGS: Early Years, a rating and a comment per area instead of scores */
+  mode: 'SCORES' | 'RATINGS'
+  parts: { code: string; name: string; max: number }[]
+  subjects: {
+    name: string
+    icon: string | null
+    scores: Record<string, number>
+    /** Parts the child missed; they count as 0 */
+    absent: string[]
+    /** Doesn't take this subject */
+    exempt: boolean
+    total: number | null
+    grade: string | null
+    remark: string | null
+    passed: boolean | null
+    classAverage: number | null
+    rating: string | null
+    comment: string | null
+    teacher?: string | null
+  }[]
+  total: number | null
+  average: number | null
+  classAverage: number | null
+  passed: number
+  taken: number
+  passMark: number
+  attendance: ChildAttendance['counts']
+  traits: { name: string; group: string; value: number }[]
+  classTeacher: string | null
+  classTeacherRemark: string | null
+  /** Principal or Head Teacher */
+  headTitle: string
+  headRemark: string | null
+  nextTermStarts: string | null
+  /** Lowest to highest */
+  ratingLevels?: string[]
+}
+
+/** Terms the school has published, newest first. */
+export interface ChildResults { childId: string; terms: ChildTermResult[] }
+
+// ---- The guardian
+
+/** Settings: the emails a guardian gets from every school */
+export interface EmailChoices { absence: boolean; results: boolean; announcements: boolean; requests: boolean }
+
+export interface MyAccount { firstName: string | null; lastName: string | null; fullName: string | null; email: string | null; phone: string | null; emailVerified: boolean; linkedSince?: string | null }

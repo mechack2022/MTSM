@@ -1,5 +1,15 @@
 package com.school.attendance.family.service;
 
+import com.school.attendance.familyrequest.dto.RequestDtos.Answer;
+import com.school.attendance.familyrequest.dto.RequestDtos.NewRequest;
+import com.school.attendance.familyrequest.service.RequestRules.Status;
+import com.school.attendance.familyrequest.service.RequestRules.Type;
+import com.school.attendance.meeting.service.MeetingRules.Action;
+import com.school.attendance.announcement.dto.AnnouncementDtos.NewAnnouncement;
+import com.school.attendance.announcement.service.AnnouncementMail.Recipient;
+import com.school.attendance.announcement.service.AnnouncementRules.Audience;
+import com.school.attendance.announcement.service.AnnouncementRules.Kind;
+import com.school.attendance.family.dto.FamilyDtos.EmailChoices;
 import com.school.attendance.academiccalendar.entity.AcademicSession;
 import com.school.attendance.academiccalendar.entity.AcademicTerm;
 import com.school.attendance.academiccalendar.entity.SessionStatus;
@@ -64,7 +74,12 @@ import static org.mockito.Mockito.when;
 @ActiveProfiles("test")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({com.school.attendance.academiccalendar.service.CalendarScope.class, FamilyService.class, SchoolDays.class,
-        com.school.attendance.student.service.LeavingNoticeService.class})
+        com.school.attendance.student.service.LeavingNoticeService.class,
+        com.school.attendance.announcement.service.AnnouncementService.class, com.school.attendance.announcement.service.FamilyAnnouncementService.class,
+        com.school.attendance.familyrequest.service.FamilyRequestService.class, com.school.attendance.familyrequest.service.SchoolRequestService.class,
+        com.school.attendance.meeting.service.MeetingPeople.class, com.school.attendance.meeting.service.FamilyMeetingService.class,
+        com.school.attendance.meeting.service.SchoolMeetingService.class,
+        com.school.attendance.school.service.SchoolTiers.class})
 class FamilyServiceIT {
 
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
@@ -87,6 +102,20 @@ class FamilyServiceIT {
     @MockBean CodeSetLookupService codeSets;
     @MockBean StorageService storageService;
     @MockBean GuardianAccountService guardianAccounts;
+    @MockBean com.school.attendance.announcement.service.AnnouncementMail announcementMail;
+    @MockBean com.school.attendance.attendance.service.AttendanceEvents events;
+    @MockBean com.school.attendance.familyrequest.service.RequestMail requestMail;
+    @MockBean com.school.attendance.meeting.service.MeetingMail meetingMail;
+    @Autowired com.school.attendance.meeting.repository.ParentMeetingRepository meetingRows;
+    @Autowired com.school.attendance.meeting.service.FamilyMeetingService familyMeetings;
+    @Autowired com.school.attendance.meeting.service.SchoolMeetingService schoolMeetings;
+    @Autowired com.school.attendance.teaching.repository.TeachingAssignmentRepository teaching;
+    @Autowired com.school.attendance.familyrequest.repository.FamilyRequestRepository requestRows;
+    @Autowired com.school.attendance.familyrequest.service.FamilyRequestService familyRequests;
+    @Autowired com.school.attendance.familyrequest.service.SchoolRequestService schoolRequests;
+    @Autowired com.school.attendance.announcement.service.AnnouncementService announcements;
+    @Autowired com.school.attendance.announcement.service.FamilyAnnouncementService familyAnnouncements;
+    @Autowired com.school.attendance.result.repository.ReportCardDeliveryRepository deliveries;
 
     @Autowired FamilyService family;
     @Autowired AcademicSessionRepository sessions;
@@ -300,6 +329,10 @@ class FamilyServiceIT {
         for (Student s : List.of(neighbour, archived, unlinked)) {
             assertThatThrownBy(() -> family.profile(s.getId())).isInstanceOf(ResourceNotFoundException.class);
         }
+        for (Student s : List.of(neighbour, archived, unlinked, mismatched)) {
+            assertThatThrownBy(() -> family.myChild(s.getId())).isInstanceOf(ResourceNotFoundException.class);
+        }
+        assertThat(family.myChild(foreign.getId()).getSchoolId()).isEqualTo(kings);
         assertThatThrownBy(() -> family.profile(UUID.randomUUID())).isInstanceOf(ResourceNotFoundException.class);
     }
 
@@ -333,6 +366,394 @@ class FamilyServiceIT {
     void myAccountShowsMyOwnDetails() {
         assertThat(family.me().fullName()).isEqualTo("Folake Adeyemi");
         assertThat(family.me().email()).isEqualTo(mother.getEmail());
+        assertThat(family.me().linkedSince()).isNotNull();
+    }
+
+    @Test
+    void savingMyAccountChangesOnlyMyOwnLogin() {
+        family.updateMe(new com.school.attendance.family.dto.FamilyDtos.UpdateMyAccount("Folake", "Bello", "new@example.com", "+2348031234567"));
+        org.mockito.Mockito.verify(guardianAccounts).updateContact(
+                org.mockito.ArgumentMatchers.argThat(u -> u.getId().equals(mother.getId())),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.eq("Folake"), org.mockito.ArgumentMatchers.eq("Bello"),
+                org.mockito.ArgumentMatchers.eq("new@example.com"), org.mockito.ArgumentMatchers.eq("+2348031234567"));
+    }
+
+    // ---- announcements and email choices ----------------------------------------------------
+
+    @Test
+    void anAnnouncementReachesEachParentOnceAndIsReadByThem() {
+        asLeader(college);
+        // Folake (1 child here that counts), Kunle and Chidi's mother; not the archived, unlinked or mismatched learners
+        var reach = announcements.reach(Audience.SCHOOL, null);
+        assertThat(reach.parents()).isEqualTo(3);
+        assertThat(reach.learners()).isEqualTo(2);
+        var sent = announcements.publish(notice(Kind.GENERAL, Audience.SCHOOL, null));
+        assertThat(sent.reach()).isEqualTo(3);
+        assertThat(sent.read()).isZero();
+        assertThat(emailed()).containsExactlyInAnyOrder("folake", "kunle", "ada");
+
+        signIn(mother);
+        var mine = familyAnnouncements.list();
+        assertThat(mine).singleElement().satisfies(a -> {
+            assertThat(a.read()).isFalse();
+            assertThat(a.children()).isEmpty();
+            assertThat(a.schoolName()).isEqualTo("Bright Future College");
+        });
+        familyAnnouncements.markRead(List.of(mine.get(0).id(), UUID.randomUUID()));
+        familyAnnouncements.markRead(List.of(mine.get(0).id()));
+        assertThat(familyAnnouncements.list().get(0).read()).isTrue();
+
+        asLeader(college);
+        assertThat(announcements.list().get(0).read()).isEqualTo(1);
+    }
+
+    @Test
+    void aClassNoticeStaysWithThatClassAndSchool() {
+        asLeader(primary);
+        var sent = announcements.publish(notice(Kind.EVENT, Audience.CLASSES, List.of(ife.getClassArmId().toString())));
+        assertThat(sent.audienceLabels()).containsExactly("Primary 4 Rainbow");
+        assertThatThrownBy(() -> announcements.publish(notice(Kind.EVENT, Audience.CLASSES, List.of(tolu.getClassArmId().toString()))))
+                .hasMessageContaining("not in your school");
+        assertThatThrownBy(() -> announcements.publish(notice(Kind.EVENT, Audience.CLASSES, List.of()))).hasMessageContaining("at least one class");
+
+        signIn(mother);
+        assertThat(familyAnnouncements.list()).singleElement().satisfies(a -> assertThat(a.children()).containsExactly("Ifeoluwa"));
+        signIn(father); // his only child is at the college
+        assertThat(familyAnnouncements.list()).isEmpty();
+        familyAnnouncements.markRead(List.of(sent.id()));
+        asLeader(primary);
+        assertThat(announcements.list().get(0).read()).isZero();
+
+        asLeader(college); // another school's notice can't be touched
+        assertThat(announcements.list()).isEmpty();
+        assertThatThrownBy(() -> announcements.withdraw(sent.id())).isInstanceOf(ResourceNotFoundException.class);
+        asLeader(primary);
+        announcements.withdraw(sent.id());
+        signIn(mother);
+        assertThat(familyAnnouncements.list()).isEmpty();
+    }
+
+    @Test
+    void emailChoicesAreKept_andOnlyImportantNoticesIgnoreThem() {
+        assertThat(family.emailChoices()).isEqualTo(new EmailChoices(true, true, true, true));
+        assertThat(marks.guardianContacts(tolu.getId())).hasSize(2);
+        assertThat(deliveries.guardianEmails(tolu.getId()).get(0)[3]).isNull();
+
+        family.saveEmailChoices(new EmailChoices(false, false, false, false));
+        assertThat(family.emailChoices()).isEqualTo(new EmailChoices(false, false, false, false));
+        assertThat(marks.guardianContacts(tolu.getId())).singleElement().satisfies(c -> assertThat(c[0]).isEqualTo(father.getEmail()));
+        assertThat(deliveries.guardianEmails(tolu.getId()).get(0)[3]).isEqualTo(false);
+        signIn(father);
+        assertThat(family.emailChoices().absence()).isTrue();
+
+        asLeader(college);
+        assertThat(announcements.reach(Audience.SCHOOL, null)).satisfies(r -> {
+            assertThat(r.byEmail()).isEqualTo(2);
+            assertThat(r.emailsOff()).isEqualTo(1);
+        });
+        announcements.publish(notice(Kind.GENERAL, Audience.SCHOOL, null));
+        assertThat(emailed()).containsExactlyInAnyOrder("kunle", "ada");
+        org.mockito.Mockito.clearInvocations(announcementMail);
+        announcements.publish(notice(Kind.URGENT, Audience.SCHOOL, null));
+        assertThat(emailed()).contains("folake");
+    }
+
+    // ---- requests to the school --------------------------------------------------------------
+
+    @Test
+    void aRequestGoesToTheChildsOwnSchool_andTheAnswerComesBack() {
+        var sent = familyRequests.send(ask(ife, Type.LETTER, "Embassy letter for a visa\nWe travel in March.", null, null, null));
+        assertThat(sent.title()).isEqualTo("Embassy letter for a visa");
+        assertThat(sent.status()).isEqualTo(Status.SUBMITTED);
+        org.mockito.Mockito.verify(requestMail).toSchool(any(), any(), any(), org.mockito.ArgumentMatchers.eq("New request"));
+
+        asLeader(college);
+        assertThat(schoolRequests.list()).isEmpty();
+        assertThatThrownBy(() -> schoolRequests.get(sent.id())).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> schoolRequests.answer(sent.id(), new Answer(Status.DECLINED, "No", false))).isInstanceOf(ResourceNotFoundException.class);
+
+        asLeader(primary);
+        assertThat(schoolRequests.list()).singleElement().satisfies(r -> {
+            assertThat(r.ourTurn()).isTrue();
+            assertThat(r.classArm()).isEqualTo("Primary 4 Rainbow");
+            assertThat(r.parent()).isEqualTo("Folake Adeyemi");
+        });
+        schoolRequests.answer(sent.id(), new Answer(null, "Check the fees first", true));
+        assertThat(schoolRequests.list().get(0).ourTurn()).isTrue();
+        // A message on a new request means it is being handled
+        assertThat(schoolRequests.answer(sent.id(), new Answer(null, "Which embassy?", false)).request().status()).isEqualTo(Status.IN_REVIEW);
+        assertThat(schoolRequests.list().get(0).ourTurn()).isFalse();
+
+        signIn(mother);
+        assertThat(familyRequests.list()).singleElement().satisfies(r -> {
+            assertThat(r.unread()).isTrue();
+            assertThat(r.entries()).extracting(e -> e.body()).contains("Which embassy?").doesNotContain("Check the fees first");
+        });
+        familyRequests.seen(sent.id());
+        assertThat(familyRequests.list().get(0).unread()).isFalse();
+        familyRequests.write(sent.id(), "The UK");
+
+        asLeader(primary);
+        assertThat(schoolRequests.list().get(0).ourTurn()).isTrue();
+        assertThatThrownBy(() -> schoolRequests.answer(sent.id(), new Answer(Status.DECLINED, " ", false))).hasMessageContaining("why");
+        assertThat(schoolRequests.answer(sent.id(), new Answer(Status.COMPLETED, "Ready at the office", false)).next()).isEmpty();
+        assertThatThrownBy(() -> schoolRequests.answer(sent.id(), new Answer(Status.APPROVED, null, false))).hasMessageContaining("can't be marked");
+        signIn(mother);
+        assertThatThrownBy(() -> familyRequests.write(sent.id(), "One more")).hasMessageContaining("finished");
+        assertThatThrownBy(() -> familyRequests.cancel(sent.id())).hasMessageContaining("finished");
+    }
+
+    @Test
+    void aRequestStaysWithTheParentWhoSentIt() {
+        var sent = familyRequests.send(ask(tolu, Type.OTHER, "A private matter", null, null, null));
+        for (Student s : List.of(neighbour, unlinked, archived, mismatched)) {
+            assertThatThrownBy(() -> familyRequests.send(ask(s, Type.OTHER, "x", null, null, null))).isInstanceOf(ResourceNotFoundException.class);
+        }
+        signIn(father);
+        assertThat(familyRequests.list()).isEmpty();
+        assertThatThrownBy(() -> familyRequests.cancel(sent.id())).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> familyRequests.seen(sent.id())).isInstanceOf(ResourceNotFoundException.class);
+
+        // Once she is no longer linked, she loses it and the school no longer sees or emails her contacts
+        links.findActiveByStudentId(tolu.getId()).stream().filter(l -> l.getGuardianUserId().equals(mother.getId()))
+                .forEach(l -> { l.setUnlinkedAt(LocalDateTime.now()); links.save(l); });
+        signIn(mother);
+        assertThat(familyRequests.list()).isEmpty();
+        assertThatThrownBy(() -> familyRequests.write(sent.id(), "Hello")).isInstanceOf(ResourceNotFoundException.class);
+        asLeader(college);
+        var d = schoolRequests.answer(sent.id(), new Answer(Status.COMPLETED, "Settled", false));
+        assertThat(d.stillLinked()).isFalse();
+        assertThat(d.parentEmail()).isNull();
+        parentEmails(0);
+    }
+
+    @Test
+    void anAbsenceNeedsRealDates_andCanBeCancelledUntilItIsOver() {
+        assertThatThrownBy(() -> familyRequests.send(ask(tolu, Type.ABSENCE, "Travel", null, null, null))).hasMessageContaining("Choose the date");
+        assertThatThrownBy(() -> familyRequests.send(ask(tolu, Type.ABSENCE, "Travel", today.minusDays(1), today, null))).hasMessageContaining("today or a later day");
+        assertThatThrownBy(() -> familyRequests.send(ask(tolu, Type.ABSENCE, "Travel", today.plusDays(3), today.plusDays(2), null))).hasMessageContaining("before the first day");
+        assertThatThrownBy(() -> familyRequests.send(ask(tolu, Type.ABSENCE, "Travel", today, today.plusDays(60), null))).hasMessageContaining("60 days");
+        assertThatThrownBy(() -> familyRequests.send(ask(tolu, Type.EARLY_PICKUP, "Dentist", today, null, null))).hasMessageContaining("time");
+        assertThat(familyRequests.send(ask(tolu, Type.EARLY_PICKUP, "Dentist", today, null, java.time.LocalTime.of(12, 30))).title()).endsWith("at 12:30");
+
+        var trip = familyRequests.send(ask(tolu, Type.ABSENCE, "Travel", today.plusDays(2), today.plusDays(4), null));
+        asLeader(college);
+        assertThat(schoolRequests.get(trip.id()).next()).doesNotContain(Status.COMPLETED);
+        schoolRequests.answer(trip.id(), new Answer(Status.APPROVED, null, false));
+        parentEmails(1);
+        signIn(mother);
+        assertThat(familyRequests.cancel(trip.id()).status()).isEqualTo(Status.CANCELLED);
+
+        // An approved day that has passed is over
+        var old = familyRequests.send(ask(tolu, Type.ABSENCE, "Clinic", today, today, null));
+        requestRows.findById(old.id()).ifPresent(r -> {
+            r.setStatus("APPROVED");
+            r.setFromDate(today.minusDays(1));
+            r.setToDate(today.minusDays(1));
+            requestRows.saveAndFlush(r);
+        });
+        assertThatThrownBy(() -> familyRequests.cancel(old.id())).hasMessageContaining("finished");
+    }
+
+    @Test
+    void aParentWhoTurnedRequestEmailsOffGetsNone_andTenADayIsTheLimit() {
+        family.saveEmailChoices(new EmailChoices(true, true, true, false));
+        Long id = null;
+        for (int i = 0; i < 10; i++) id = familyRequests.send(ask(tolu, Type.MEAL, "Join the lunch plan", null, null, null)).id();
+        assertThatThrownBy(() -> familyRequests.send(ask(tolu, Type.MEAL, "Again", null, null, null))).hasMessageContaining("10 requests");
+        asLeader(college);
+        schoolRequests.answer(id, new Answer(Status.APPROVED, "Done from Monday", false));
+        parentEmails(0);
+    }
+
+    private NewRequest ask(Student child, Type type, String details, LocalDate from, LocalDate to, java.time.LocalTime time) {
+        return new NewRequest(child.getId(), type, details, from, to, time, null);
+    }
+
+    private void parentEmails(int n) {
+        org.mockito.Mockito.verify(requestMail, org.mockito.Mockito.times(n)).toParent(any(), any(), any(), any(), any(), any(), any());
+    }
+
+    private static NewAnnouncement notice(Kind kind, Audience audience, List<String> targets) {
+        return new NewAnnouncement(kind, "Resumption", "We resume on Monday.", audience, targets, false, true);
+    }
+
+    private void asLeader(UUID school) {
+        when(tenantContext.getCurrentUserId()).thenReturn(Optional.of(UUID.randomUUID().toString()));
+        when(tenantContext.getCurrentTenantId()).thenReturn(Optional.of(tenantId));
+        when(tenantContext.getCurrentSchoolId()).thenReturn(Optional.of(school));
+        when(tenantContext.getAuthentication()).thenReturn(Optional.empty());
+        when(tenantContext.getCurrentUsername()).thenReturn(Optional.of("Head"));
+    }
+
+    /** First names the last announcement was emailed to, lower case. */
+    @SuppressWarnings("unchecked")
+    private List<String> emailed() {
+        org.mockito.ArgumentCaptor<List<Recipient>> to = org.mockito.ArgumentCaptor.forClass(List.class);
+        org.mockito.Mockito.verify(announcementMail).send(any(), any(), any(), any(), any(), to.capture());
+        return to.getValue().stream().map(r -> r.firstName().toLowerCase()).toList();
+    }
+
+    // ---- meetings ------------------------------------------------------------------------------
+
+    @Test
+    void aParentMeetsTheirChildsTeachers_onlyWhenTheyAreFree() {
+        Staff ngozi = ngozi();
+        AcademicTerm term = terms.findAll().get(0);
+        // Somebody at the same school who doesn't teach her
+        Staff other = staff.save(Staff.builder().schoolId(college).tenantId(tenantId).email("musa@school.ng").firstName("Musa").lastName("Garba")
+                .schoolSection(SchoolSection.JUNIOR_SECONDARY).primaryRole(StaffRole.SUBJECT_TEACHER).trcnVerified(false).accountProvisioned(true).build());
+        assertThat(familyMeetings.people(tolu.getId())).extracting(p -> p.name() + ": " + p.role())
+                .containsExactly("Ngozi Okeke: Class teacher", "The school’s leaders: School office");
+        assertThatThrownBy(() -> familyMeetings.times(tolu.getId(), other.getId())).hasMessageContaining("can’t book this person");
+        teaching.save(com.school.attendance.teaching.entity.TeachingAssignment.builder().tenantId(tenantId).schoolId(college).sessionId(term.getSessionId())
+                .termId(term.getId()).classArmId(tolu.getClassArmId()).subjectId(UUID.randomUUID()).staffId(other.getId()).build());
+        assertThat(familyMeetings.people(tolu.getId())).extracting(p -> p.name()).contains("Musa Garba");
+
+        // Half-hours in the staff day, school days only, from tomorrow
+        var days = familyMeetings.times(tolu.getId(), ngozi.getId());
+        assertThat(days).hasSize(8).allMatch(d -> d.date().isAfter(today) && schoolDays.calendar(tenantId, college).day(d.date()).schoolDay());
+        assertThat(days.get(0).times()).startsWith(at(7, 30)).endsWith(at(15, 30)).hasSize(17);
+
+        // A lesson 09:15 to 09:55 that weekday takes both half-hours it touches
+        var day = days.get(0);
+        var period = ttPeriods.save(com.school.attendance.timetable.entity.TimetablePeriod.builder().tenantId(tenantId).schoolId(college)
+                .schoolSection(SchoolSection.JUNIOR_SECONDARY).sequence(1).label("Period 1").startTime(at(9, 15)).endTime(at(9, 55)).kind("LESSON").build());
+        ttLessons.save(com.school.attendance.timetable.entity.TimetableLesson.builder().tenantId(tenantId).schoolId(college).termId(term.getId())
+                .classArmId(tolu.getClassArmId()).dayOfWeek(day.date().getDayOfWeek().getValue()).periodId(period.getId()).subjectId(UUID.randomUUID())
+                .staffId(ngozi.getId()).locked(false).build());
+        assertThat(familyMeetings.times(tolu.getId(), ngozi.getId()).get(0).times()).doesNotContain(at(9, 0), at(9, 30)).contains(at(8, 30), at(10, 0));
+        assertThat(familyMeetings.times(tolu.getId(), other.getId()).get(0).times()).contains(at(9, 0));
+        assertThatThrownBy(() -> familyMeetings.ask(meet(tolu, ngozi, day.date(), at(9, 0)))).hasMessageContaining("no longer free");
+        assertThatThrownBy(() -> familyMeetings.ask(meet(tolu, ngozi, today, at(10, 0)))).hasMessageContaining("no longer free");
+        assertThatThrownBy(() -> familyMeetings.ask(meet(tolu, ngozi, day.date(), at(10, 10)))).hasMessageContaining("no longer free");
+
+        // Once asked for, neither another parent nor the same one elsewhere can take it; the other teacher is still free for others
+        familyMeetings.ask(meet(tolu, ngozi, day.date(), at(10, 0)));
+        assertThatThrownBy(() -> familyMeetings.ask(meet(tolu, other, day.date(), at(10, 0)))).hasMessageContaining("no longer free");
+        signIn(father);
+        assertThat(familyMeetings.list()).isEmpty();
+        assertThatThrownBy(() -> familyMeetings.ask(meet(tolu, ngozi, day.date(), at(10, 0)))).hasMessageContaining("no longer free");
+        familyMeetings.ask(meet(tolu, other, day.date(), at(10, 0)));
+        assertThatThrownBy(() -> familyMeetings.people(ife.getId())).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void theTeacherAndTheParentAgreeATime() {
+        Staff ngozi = ngozi();
+        var days = familyMeetings.times(tolu.getId(), ngozi.getId());
+        LocalDate day = days.get(0).date(), later = days.get(1).date();
+        Long id = familyMeetings.ask(meet(tolu, ngozi, day, at(14, 0))).id();
+        org.mockito.Mockito.verify(meetingMail).toSchool(any(), org.mockito.ArgumentMatchers.eq("ngozi@school.ng"), org.mockito.ArgumentMatchers.eq("Meeting request"), any());
+
+        // Another teacher, and a leader of another school, never see it
+        asStaff(UUID.randomUUID());
+        assertThat(schoolMeetings.list()).isEmpty();
+        assertThatThrownBy(() -> schoolMeetings.answer(id, does(Action.CONFIRM, null, null))).isInstanceOf(ResourceNotFoundException.class);
+        asHead(primary);
+        assertThatThrownBy(() -> schoolMeetings.times(id)).isInstanceOf(ResourceNotFoundException.class);
+
+        asStaff(ngozi.getUserId());
+        assertThat(schoolMeetings.list()).singleElement().satisfies(m -> {
+            assertThat(m.mine()).isTrue();
+            assertThat(m.parent()).isEqualTo("Folake Adeyemi");
+            assertThat(m.actions()).containsExactly(Action.CONFIRM, Action.SUGGEST, Action.DECLINE);
+        });
+        assertThatThrownBy(() -> schoolMeetings.answer(id, does(Action.DECLINE, null, null))).hasMessageContaining("why");
+        assertThatThrownBy(() -> schoolMeetings.answer(id, does(Action.NOTES, null, "Went well"))).hasMessageContaining("has changed");
+        schoolMeetings.answer(id, new com.school.attendance.meeting.dto.MeetingDtos.Answer(Action.SUGGEST, later, at(15, 0), "Room 4", "I have a staff meeting"));
+
+        signIn(mother);
+        assertThat(familyMeetings.list()).singleElement().satisfies(m -> {
+            assertThat(m.status()).isEqualTo(com.school.attendance.meeting.service.MeetingRules.Status.PROPOSED);
+            assertThat(m.date()).isEqualTo(later);
+            assertThat(m.schoolMessage()).isEqualTo("I have a staff meeting");
+        });
+        assertThat(familyMeetings.accept(id).status()).isEqualTo(com.school.attendance.meeting.service.MeetingRules.Status.CONFIRMED);
+        assertThatThrownBy(() -> familyMeetings.accept(id)).hasMessageContaining("no suggested time");
+        // Changing it frees the old time and the teacher has to agree again
+        assertThat(familyMeetings.change(id, new com.school.attendance.meeting.dto.MeetingDtos.NewTime(day, at(14, 0))).status()).isEqualTo(com.school.attendance.meeting.service.MeetingRules.Status.REQUESTED);
+        assertThat(familyMeetings.times(tolu.getId(), ngozi.getId()).get(1).times()).contains(at(15, 0));
+
+        // The Principal can answer for her, and she is told
+        asHead(college);
+        assertThat(schoolMeetings.answer(id, does(Action.CONFIRM, "Room 4", null)).mine()).isFalse();
+        org.mockito.Mockito.verify(meetingMail).toSchool(any(), org.mockito.ArgumentMatchers.eq("ngozi@school.ng"), org.mockito.ArgumentMatchers.eq("Your meeting with a parent"), any());
+
+        // Held: notes, and nothing else
+        meetingRows.findById(id).ifPresent(m -> { m.setDate(today.minusDays(1)); meetingRows.saveAndFlush(m); });
+        asStaff(ngozi.getUserId());
+        assertThat(schoolMeetings.list().get(0).status()).isEqualTo(com.school.attendance.meeting.service.MeetingRules.Status.DONE);
+        assertThatThrownBy(() -> schoolMeetings.answer(id, does(Action.CANCEL, null, "Ill"))).hasMessageContaining("has changed");
+        schoolMeetings.answer(id, does(Action.NOTES, null, "She will read every evening."));
+        signIn(mother);
+        assertThat(familyMeetings.list().get(0).notes()).isEqualTo("She will read every evening.");
+        assertThatThrownBy(() -> familyMeetings.cancel(id)).hasMessageContaining("over or was cancelled");
+        signIn(father);
+        assertThatThrownBy(() -> familyMeetings.cancel(id)).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void meetingsWithTheLeaders_videoLinks_limitsAndEmailChoices() {
+        var days = familyMeetings.times(tolu.getId(), null);
+        var video = familyMeetings.ask(new com.school.attendance.meeting.dto.MeetingDtos.NewMeeting(tolu.getId(), null, days.get(0).date(), at(9, 0),
+                com.school.attendance.meeting.service.MeetingRules.Mode.VIDEO, "Fees"));
+        assertThat(video.with()).isEqualTo("The school’s leaders");
+        org.mockito.Mockito.verify(meetingMail).toSchool(any(), org.mockito.ArgumentMatchers.isNull(), any(), any());
+        for (int i = 1; i < 5; i++) familyMeetings.ask(meet(tolu, null, days.get(i).date(), at(9, 0)));
+        assertThatThrownBy(() -> familyMeetings.ask(meet(tolu, null, days.get(6).date(), at(9, 0)))).hasMessageContaining("5 meetings");
+        family.saveEmailChoices(new EmailChoices(true, true, true, false));
+
+        // A teacher doesn't see the leaders' meetings
+        asStaff(ngozi().getUserId());
+        assertThat(schoolMeetings.list()).isEmpty();
+        asHead(college);
+        assertThat(schoolMeetings.list()).hasSize(5).allMatch(m -> m.mine());
+        for (String bad : new String[]{null, "meet.google.com/abc", "http://x.ng", "javascript:alert(1)"}) {
+            assertThatThrownBy(() -> schoolMeetings.answer(video.id(), does(Action.CONFIRM, bad, null))).hasMessageContaining("https://");
+        }
+        schoolMeetings.answer(video.id(), does(Action.CONFIRM, "https://meet.google.com/abc", null));
+        schoolMeetings.answer(video.id(), does(Action.CANCEL, null, "The Principal is travelling"));
+        org.mockito.Mockito.verify(meetingMail, org.mockito.Mockito.never()).toParent(any(), any(), any(), any(), any(), any(), any());
+
+        signIn(mother);
+        assertThat(familyMeetings.list().get(0)).satisfies(m -> {
+            assertThat(m.status()).isEqualTo(com.school.attendance.meeting.service.MeetingRules.Status.CANCELLED);
+            assertThat(m.endedBySchool()).isTrue();
+        });
+        // An unanswered one whose time has come is over
+        Long late = familyMeetings.list().get(1).id();
+        meetingRows.findById(late).ifPresent(m -> { m.setDate(today.minusDays(1)); meetingRows.saveAndFlush(m); });
+        assertThat(familyMeetings.list()).filteredOn(m -> m.id().equals(late)).singleElement().satisfies(m -> assertThat(m.status()).isEqualTo(com.school.attendance.meeting.service.MeetingRules.Status.MISSED));
+    }
+
+    private Staff ngozi() {
+        return staff.findByEmailAndDeletedAtIsNull("ngozi@school.ng").orElseThrow();
+    }
+
+    private static java.time.LocalTime at(int h, int m) {
+        return java.time.LocalTime.of(h, m);
+    }
+
+    private static com.school.attendance.meeting.dto.MeetingDtos.NewMeeting meet(Student child, Staff with, LocalDate day, java.time.LocalTime time) {
+        return new com.school.attendance.meeting.dto.MeetingDtos.NewMeeting(child.getId(), with == null ? null : with.getId(), day, time,
+                com.school.attendance.meeting.service.MeetingRules.Mode.IN_PERSON, "Her reading");
+    }
+
+    private static com.school.attendance.meeting.dto.MeetingDtos.Answer does(Action action, String place, String message) {
+        return new com.school.attendance.meeting.dto.MeetingDtos.Answer(action, null, null, place, message);
+    }
+
+    private void asStaff(UUID login) {
+        asLeader(college);
+        when(tenantContext.getCurrentUserId()).thenReturn(Optional.of(login.toString()));
+        when(tenantContext.hasRole(any())).thenReturn(false);
+    }
+
+    private void asHead(UUID school) {
+        asLeader(school);
+        when(tenantContext.hasRole("PRINCIPAL")).thenReturn(true);
     }
 
     // ---- helpers ----------------------------------------------------------------------------

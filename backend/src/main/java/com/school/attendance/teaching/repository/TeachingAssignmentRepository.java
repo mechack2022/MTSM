@@ -13,6 +13,8 @@ public interface TeachingAssignmentRepository extends JpaRepository<TeachingAssi
 
     List<TeachingAssignment> findBySchoolIdAndTermIdAndStaffId(UUID schoolId, UUID termId, UUID staffId);
 
+    List<TeachingAssignment> findBySchoolIdAndStaffId(UUID schoolId, UUID staffId);
+
     Optional<TeachingAssignment> findByTermIdAndClassArmIdAndSubjectId(UUID termId, UUID classArmId, UUID subjectId);
 
     long countBySchoolIdAndTermId(UUID schoolId, UUID termId);

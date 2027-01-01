@@ -639,6 +639,9 @@ function ReportCardsTab({ r }: { r: ClassResult }) {
           {last && last.noEmail.length > 0 && (
             <p className="px-5 py-2 text-xs text-amber-800 bg-amber-50 border-b border-amber-100">No guardian email for: {last.noEmail.join(', ')}. Add one on the learner's profile, or print their card.</p>
           )}
+          {!!last?.optedOut?.length && (
+            <p className="px-5 py-2 text-xs text-slate-600 bg-slate-50 border-b border-slate-100">Not emailed because the guardian turned these emails off: {last.optedOut.join(', ')}. They can open the card in the parent pages.</p>
+          )}
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>

@@ -105,6 +105,13 @@ import TenantConfigOverviewPage from '@/pages/tenant-config-overview'
 import TenantConfigAcademicCalendarPage from '@/pages/tenant-config-academic-calendar'
 import TenantConfigCodeSetsPage from '@/pages/tenant-config-code-sets'
 import PlatformCodeSetsPage from '@/pages/platform-code-sets'
+import PlatformDashboardPage from '@/pages/platform-dashboard'
+import PlatformActivityPage from '@/pages/platform-activity'
+import PlatformHelpDeskPage from '@/pages/platform-help-desk'
+import HelpPage from '@/pages/help'
+import AnnouncementsPage from '@/pages/announcements'
+import ParentRequestsPage from '@/pages/parent-requests'
+import MeetingsPage from '@/pages/meetings'
 import TenantConfigSubjectsPage from '@/pages/tenant-config-subjects'
 import TenantConfigSportsHousesPage from '@/pages/tenant-config-sports-houses'
 import TenantConfigFeeTemplatesPage from '@/pages/tenant-config-fee-templates'
@@ -273,6 +280,58 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <DashboardPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/platform"
+        element={
+          <ProtectedRoute>
+            <PlatformDashboardPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/platform/activity"
+        element={
+          <ProtectedRoute>
+            <PlatformActivityPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/platform/help-desk"
+        element={
+          <ProtectedRoute>
+            <PlatformHelpDeskPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/platform/help-desk/:id"
+        element={
+          <ProtectedRoute>
+            <PlatformHelpDeskPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route path="/announcements" element={<ProtectedRoute><AnnouncementsPage /></ProtectedRoute>} />
+      <Route path="/meetings" element={<ProtectedRoute><MeetingsPage /></ProtectedRoute>} />
+      <Route path="/parent-requests" element={<ProtectedRoute><ParentRequestsPage /></ProtectedRoute>} />
+      <Route path="/parent-requests/:id" element={<ProtectedRoute><ParentRequestsPage /></ProtectedRoute>} />
+      <Route
+        path="/help"
+        element={
+          <ProtectedRoute>
+            <HelpPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/help/:id"
+        element={
+          <ProtectedRoute>
+            <HelpPage />
           </ProtectedRoute>
         }
       />

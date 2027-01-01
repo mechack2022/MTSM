@@ -15,6 +15,7 @@ import java.util.UUID;
 @AllArgsConstructor
 public class AuditLogResponse {
     private UUID id;
+    private UUID schoolId;
     private String timestamp;
     private String date;
     private String userName;

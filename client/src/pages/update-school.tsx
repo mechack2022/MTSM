@@ -6,6 +6,7 @@
 
 import { useState, useEffect, useMemo } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { useTenantDashboard } from '@/hooks'
 import { useReferenceData } from '@/hooks/use-locations'
 import toast from 'react-hot-toast'
@@ -22,6 +23,7 @@ import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
 
 export default function UpdateSchoolPage() {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const { schoolId } = useParams()
   const { data: dashboard, isLoading } = useTenantDashboard()
 
@@ -145,6 +147,7 @@ export default function UpdateSchoolPage() {
 
       // Call API to update school
       await api.put(`/schools/${schoolId}`, updateData)
+      queryClient.invalidateQueries({ queryKey: ['tenant', 'dashboard'] })
 
       toast.success(`${formatOrgName(schoolName)} updated successfully!`)
 

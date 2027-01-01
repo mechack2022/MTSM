@@ -2,51 +2,63 @@
 // PARENT & GUARDIAN - ACADEMICS
 // ============================================================================
 // Academic Performance, Assignments & Homework, Timetable & Calendar,
-// Results & Report Cards. Timetable & Calendar is real (/family/children/{id}/timetable); the others are sample data for now. No positions, ever: a child is
+// Results & Report Cards. Performance, Timetable and Results are real
+// (/family/children/{id}/results and /timetable); Homework is sample data for now. No positions, ever: a child is
 // compared with the class average, never ranked.
 // ============================================================================
 
 import { useMemo, useState, type ReactNode } from 'react'
 import { Card, CountUp, EmptyState, Icon, Rise } from '@/components/attendance/ui'
-import { useChildTimetable, useChosenChild } from '@/hooks/use-family'
-import type { ChildTimetable, FamilyChild } from '@/lib/family/types'
+import { useChildResults, useChildTimetable, useChosenChild, useReportCardDownload } from '@/hooks/use-family'
+import type { ChildTermResult, ChildTimetable, FamilyChild } from '@/lib/family/types'
 import { dayGroups } from '@/lib/timetable/types'
 import { TablePager, usePagination } from '@/components/table/TablePager'
-import { Bar, ChildAvatar, ChildBanner, Dots, FamilyShell, LiveChildSwitcher, SampleNotice, TONE, Tag, daysFrom, fmt, termLabel, useChild } from '@/components/family/ui'
+import { Bar, ChildAvatar, ChildBanner, Dots, FamilyShell, LIVE_TONES, LiveChildSwitcher, SampleNotice, TONE, Tag, daysFrom, fmt } from '@/components/family/ui'
 import {
-  AVERAGE_TREND, CHILDREN, EARLY_YEARS, HOMEWORK, REMARKS, REPORT_CARDS, SCORES, TERM, TODAY, TRAITS,
-  childById, type Child, type ChildId, type EventKind, type HomeworkStatus,
+  CHILDREN, HOMEWORK, TODAY,
+  childById, type ChildId, type EventKind, type HomeworkStatus, type Tone,
 } from '@/lib/family/dummy'
-
-const scoresOf = (id: ChildId) => (id === 'dami' ? null : SCORES[id])
-const RATING = {
-  Exceeding: { cls: 'bg-teal-50 text-teal-700 ring-teal-200', icon: 'star', n: 3 },
-  Expected: { cls: 'bg-blue-50 text-blue-700 ring-blue-200', icon: 'check_circle', n: 2 },
-  Emerging: { cls: 'bg-amber-50 text-amber-800 ring-amber-200', icon: 'spa', n: 1 },
-} as const
 
 // ================================================================ Academic Performance
 
+const one = (n: number) => Math.round(n * 10) / 10
+/** "First Term", "2026/2027" → "1st 26/27" */
+const shortTerm = (r: ChildTermResult) => `${({ First: '1st', Second: '2nd', Third: '3rd' } as Record<string, string>)[r.term.split(' ')[0]] ?? r.term} ${r.session.replace(/\b20(\d\d)/g, '$1')}`
+
 export function FamilyPerformancePage() {
-  const [child] = useChild()
-  const scores = scoresOf(child.id)
+  const { children, list, child, choose } = useChosenChild()
+  const q = useChildResults(child?.id)
+  const latest = q.data?.terms[0]
+  const tone = child ? LIVE_TONES[list.indexOf(child) % LIVE_TONES.length] : 'blue'
   return (
-    <FamilyShell title="Academic Performance" perChild subtitle={`How ${child.firstName} is doing, subject by subject, compared with the class average.`}>
-      {scores ? <Performance child={child} /> : <EarlyYears child={child} />}
+    <FamilyShell title="Academic Performance" switcher={child ? <LiveChildSwitcher list={list} value={child.id} onChange={choose} /> : null}
+      subtitle={child ? `How ${child.firstName} is doing, subject by subject${latest?.mode === 'RATINGS' ? '' : ', compared with the class average'}.` : undefined}>
+      {children.isLoading || (child && q.isLoading) ? (
+        <Card className="p-10 flex items-center justify-center text-sm text-slate-500 gap-2"><Icon name="progress_activity" className="animate-spin text-[20px]" />Loading the results…</Card>
+      ) : children.isError || q.isError ? (
+        <Card><EmptyState icon="error" title="We couldn’t load the results" body="Check your connection and try again. If it keeps happening, contact the school." action={<button onClick={() => { children.refetch(); q.refetch() }} className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-semibold">Try again</button>} /></Card>
+      ) : !child ? (
+        <Card><EmptyState icon="family_restroom" title="No children linked to your account yet" body="The school links children to your account using the email and phone number on their records. Ask the school office." /></Card>
+      ) : !latest ? (
+        <Card><EmptyState icon="trending_up" title={`No results for ${child.firstName} yet`} body={`${child.firstName}’s progress shows here once ${child.schoolName ?? 'the school'} publishes a term’s results.`} /></Card>
+      ) : latest.mode === 'SCORES' ? <Performance key={child.id} child={child} tone={tone} terms={q.data!.terms} /> : <EarlyYears child={child} tone={tone} r={latest} />}
     </FamilyShell>
   )
 }
 
-function Performance({ child }: { child: Child }) {
-  const scores = scoresOf(child.id)!
-  const trend = AVERAGE_TREND[child.id as Exclude<ChildId, 'dami'>]
-  const t = TONE[child.tone]
-  const avg = child.average!
-  const delta = +(avg - (child.previousAverage ?? avg)).toFixed(1)
+function Performance({ child, tone, terms }: { child: FamilyChild; tone: Tone; terms: ChildTermResult[] }) {
+  const r = terms[0]
+  const scores = r.subjects.flatMap((s) => (s.exempt || s.total === null ? [] : [{ ...s, total: s.total }]))
+  // Terms scored out of 100, oldest first; the last six keep the chart readable
+  const scored = terms.filter((x) => x.mode === 'SCORES' && x.average !== null)
+  const trend = scored.slice(0, 6).reverse().map((x) => ({ term: shortTerm(x), average: x.average!, classAverage: x.classAverage ?? x.average! }))
+  const t = TONE[tone]
+  const before = r.average === null ? undefined : scored[1]
+  const delta = before ? one(r.average! - before.average!) : null
   const sorted = [...scores].sort((a, b) => b.total - a.total)
   const best = sorted.slice(0, 3)
-  const work = [...scores].sort((a, b) => a.total - b.total).slice(0, 3)
-  const above = scores.filter((s) => s.total > s.classAverage).length
+  const work = sorted.slice(3).reverse().slice(0, 3) // never a subject already under "Doing best in"
+  const above = scores.filter((s) => s.classAverage !== null && s.total > s.classAverage).length
   const [hover, setHover] = useState<string | null>(null)
 
   return (
@@ -56,19 +68,21 @@ function Performance({ child }: { child: Child }) {
           <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr]">
             <div className={`bg-gradient-to-br ${t.grad} text-white p-6 flex flex-col gap-4`}>
               <div className="flex items-center gap-3">
-                <ChildAvatar child={child} size="lg" ring />
-                <div><p className="font-bold text-lg">{child.firstName}</p><p className="text-white/80 text-sm">{child.arm}</p></div>
+                <ChildAvatar child={{ ...child, tone }} size="lg" ring />
+                <div><p className="font-bold text-lg">{child.firstName}</p><p className="text-white/80 text-sm">{r.arm}</p></div>
               </div>
               <div>
-                <p className="text-white/80 text-xs font-semibold uppercase tracking-wider">{termLabel} average</p>
-                <p className="text-6xl font-bold tabular-nums leading-none mt-1"><CountUp value={Math.round(avg)} />%</p>
+                <p className="text-white/80 text-xs font-semibold uppercase tracking-wider">{r.term} {r.session} average</p>
+                <p className="text-6xl font-bold tabular-nums leading-none mt-1"><CountUp value={r.average === null ? null : Math.round(r.average)} />{r.average !== null && '%'}</p>
                 <p className="mt-2 text-sm font-semibold">
-                  <span className="px-2 py-0.5 rounded-full bg-white/20">{delta >= 0 ? '▲' : '▼'} {Math.abs(delta)} points</span>
-                  <span className="text-white/80 font-normal"> on last term</span>
+                  {delta === null ? <span className="text-white/80 font-normal">The first term with results</span> : <>
+                    <span className="px-2 py-0.5 rounded-full bg-white/20">{delta >= 0 ? '▲' : '▼'} {Math.abs(delta)} points</span>
+                    <span className="text-white/80 font-normal"> on {before!.term}</span>
+                  </>}
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-2 text-sm mt-auto">
-                <div className="rounded-lg bg-white/15 px-3 py-2"><p className="text-white/70 text-[11px] uppercase font-semibold">Class average</p><p className="font-bold">{trend[trend.length - 1]!.classAverage}%</p></div>
+                <div className="rounded-lg bg-white/15 px-3 py-2"><p className="text-white/70 text-[11px] uppercase font-semibold">Class average</p><p className="font-bold">{r.classAverage === null ? '–' : `${num(r.classAverage)}%`}</p></div>
                 <div className="rounded-lg bg-white/15 px-3 py-2"><p className="text-white/70 text-[11px] uppercase font-semibold">Above class</p><p className="font-bold">{above} of {scores.length}</p></div>
               </div>
             </div>
@@ -80,7 +94,7 @@ function Performance({ child }: { child: Child }) {
                   <span className="flex items-center gap-1.5"><span className="w-4 h-0.5 rounded bg-slate-400" style={{ backgroundImage: 'repeating-linear-gradient(90deg,#94a3b8 0 4px,transparent 4px 7px)' }} />Class average</span>
                 </div>
               </div>
-              <TrendLine points={trend} hex={t.hex} />
+              {trend.length > 0 && <TrendLine points={trend} hex={t.hex} />}
             </div>
           </div>
         </Card>
@@ -98,25 +112,25 @@ function Performance({ child }: { child: Child }) {
             </div>
             <ul className="px-5 py-3 flex flex-col">
               {sorted.map((s) => {
-                const diff = s.total - s.classAverage
+                const diff = s.classAverage === null ? null : one(s.total - s.classAverage)
                 return (
-                  <li key={s.subject} onMouseEnter={() => setHover(s.subject)} onMouseLeave={() => setHover(null)}
+                  <li key={s.name} onMouseEnter={() => setHover(s.name)} onMouseLeave={() => setHover(null)}
                     className="grid grid-cols-[28px_minmax(140px,190px)_1fr_92px] items-center gap-3 py-2 rounded-lg hover:bg-slate-50 px-1">
-                    <Icon name={s.icon} className="text-[20px] text-slate-400" />
-                    <div className="min-w-0"><p className="text-sm font-semibold text-slate-800 truncate">{s.subject}</p><p className="text-[11px] text-slate-400 truncate">{s.teacher}</p></div>
+                    <Icon name={s.icon || 'menu_book'} className="text-[20px] text-slate-400" />
+                    <div className="min-w-0"><p className="text-sm font-semibold text-slate-800 truncate">{s.name}</p><p className="text-[11px] text-slate-400 truncate">{s.teacher ?? ''}</p></div>
                     <div className="relative h-6 flex items-center">
                       <span className="absolute inset-x-0 h-2.5 rounded-full bg-slate-100" />
                       <span className="absolute left-0 h-2.5 rounded-full transition-[width] duration-700" style={{ width: `${s.total}%`, background: t.hex }} />
-                      <span className="absolute w-0.5 h-5 bg-slate-700 rounded" style={{ left: `${s.classAverage}%` }} title={`Class average ${s.classAverage}`} />
-                      {hover === s.subject && (
-                        <span className="absolute -top-8 z-10 px-2 py-1 rounded-md bg-slate-900 text-white text-[11px] whitespace-nowrap shadow" style={{ left: `calc(${s.total}% - 60px)` }}>
-                          CA {s.ca}/40 · Exam {s.exam}/60 · class {s.classAverage}
+                      {s.classAverage !== null && <span className="absolute w-0.5 h-5 bg-slate-700 rounded" style={{ left: `${s.classAverage}%` }} title={`Class average ${num(s.classAverage)}`} />}
+                      {hover === s.name && (
+                        <span className="absolute -top-8 z-10 px-2 py-1 rounded-md bg-slate-900 text-white text-[11px] whitespace-nowrap shadow" style={{ left: `max(0px, calc(${s.total}% - 60px))` }}>
+                          {r.parts.map((p) => `${p.name} ${s.absent.includes(p.code) ? 'absent' : `${num(s.scores[p.code])}/${p.max}`}`).join(' · ')} · class {num(s.classAverage)}
                         </span>
                       )}
                     </div>
                     <div className="text-right">
-                      <p className="text-sm font-bold text-slate-900 tabular-nums">{s.total}<span className="text-slate-400 font-normal text-xs"> {s.grade}</span></p>
-                      <p className={`text-[11px] font-semibold tabular-nums ${diff >= 0 ? 'text-teal-700' : 'text-red-600'}`}>{diff >= 0 ? '+' : ''}{diff} vs class</p>
+                      <p className="text-sm font-bold text-slate-900 tabular-nums">{num(s.total)}<span className="text-slate-400 font-normal text-xs"> {s.grade}</span></p>
+                      {diff !== null && <p className={`text-[11px] font-semibold tabular-nums ${diff >= 0 ? 'text-teal-700' : 'text-red-600'}`}>{diff >= 0 ? '+' : ''}{diff} vs class</p>}
                     </div>
                   </li>
                 )
@@ -131,36 +145,36 @@ function Performance({ child }: { child: Child }) {
               <p className="text-xs font-bold uppercase text-slate-500 mb-3 flex items-center gap-1.5"><Icon name="emoji_events" className="text-[18px] text-amber-500" />Doing best in</p>
               <ul className="flex flex-col gap-2.5">
                 {best.map((s, i) => (
-                  <li key={s.subject} className="flex items-center gap-3">
-                    <span className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold ${i === 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`}><Icon name={s.icon} className="text-[18px]" /></span>
-                    <span className="flex-1 text-sm font-medium text-slate-800">{s.subject}</span>
-                    <b className="text-sm tabular-nums">{s.total}</b>
+                  <li key={s.name} className="flex items-center gap-3">
+                    <span className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold ${i === 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`}><Icon name={s.icon || 'menu_book'} className="text-[18px]" /></span>
+                    <span className="flex-1 text-sm font-medium text-slate-800">{s.name}</span>
+                    <b className="text-sm tabular-nums">{num(s.total)}</b>
                   </li>
                 ))}
               </ul>
             </Card>
           </Rise>
-          <Rise i={3}>
+          {work.length > 0 && <Rise i={3}>
             <Card className="p-5">
               <p className="text-xs font-bold uppercase text-slate-500 mb-3 flex items-center gap-1.5"><Icon name="trending_up" className="text-[18px] text-blue-600" />Room to grow</p>
               <ul className="flex flex-col gap-3">
                 {work.map((s) => (
-                  <li key={s.subject}>
-                    <div className="flex justify-between text-sm"><span className="font-medium text-slate-800">{s.subject}</span><b className="tabular-nums">{s.total}</b></div>
+                  <li key={s.name}>
+                    <div className="flex justify-between text-sm"><span className="font-medium text-slate-800">{s.name}</span><b className="tabular-nums">{num(s.total)}</b></div>
                     <Bar value={s.total} tone="bg-amber-500" className="h-1.5 mt-1" />
-                    <p className="text-[11px] text-slate-500 mt-1">{s.total < s.classAverage ? `${s.classAverage - s.total} below the class average` : 'Close to the class average'} · {s.teacher}</p>
+                    <p className="text-[11px] text-slate-500 mt-1">{[s.classAverage === null ? null : s.total < s.classAverage ? `${one(s.classAverage - s.total)} below the class average` : s.total - s.classAverage <= 3 ? 'Close to the class average' : 'Above the class average', s.teacher].filter(Boolean).join(' · ')}</p>
                   </li>
                 ))}
               </ul>
             </Card>
-          </Rise>
-          <Rise i={4}>
+          </Rise>}
+          {r.classTeacherRemark && <Rise i={4}>
             <Card className="p-5 bg-gradient-to-br from-slate-50 to-white">
               <Icon name="format_quote" className="text-[28px] text-slate-300" />
-              <p className="text-sm text-slate-700 italic -mt-1">{REMARKS[child.id].classTeacher}</p>
-              <p className="text-xs text-slate-500 mt-2 font-semibold">{child.classTeacher}, class teacher</p>
+              <p className="text-sm text-slate-700 italic -mt-1">{r.classTeacherRemark}</p>
+              <p className="text-xs text-slate-500 mt-2 font-semibold">{r.classTeacher ? `${r.classTeacher}, class teacher` : 'Class teacher'}</p>
             </Card>
-          </Rise>
+          </Rise>}
         </div>
       </div>
     </>
@@ -171,14 +185,21 @@ function Performance({ child }: { child: Child }) {
 function TrendLine({ points, hex }: { points: { term: string; average: number; classAverage: number }[]; hex: string }) {
   const [hi, setHi] = useState<number | null>(null)
   const W = 640, H = 200, L = 34, R = 70, T = 14, B = 28
-  const lo = 50, top = 100
+  // From 50 while every average is above it, else the whole scale
+  const lo = points.some((p) => Math.min(p.average, p.classAverage) < 50) ? 0 : 50, top = 100
+  const grid = lo ? [50, 60, 70, 80, 90, 100] : [0, 20, 40, 60, 80, 100]
+  const last = points[points.length - 1]!
   const x = (i: number) => L + (i * (W - L - R)) / Math.max(1, points.length - 1)
   const y = (v: number) => T + ((top - v) / (top - lo)) * (H - T - B)
+  // The two end labels, kept apart when the averages are close
+  const gap = Math.abs(y(last.average) - y(last.classAverage))
+  const push = gap < 14 ? (14 - gap) / 2 : 0
+  const up = last.average >= last.classAverage ? -push : push
   const path = (k: 'average' | 'classAverage') => points.map((p, i) => `${i ? 'L' : 'M'}${x(i)},${y(p[k])}`).join(' ')
   return (
     <div className="relative">
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label={`Term averages: ${points.map((p) => `${p.term} ${p.average}%`).join(', ')}`}>
-        {[50, 60, 70, 80, 90, 100].map((g) => (
+        {grid.map((g) => (
           <g key={g}>
             <line x1={L} x2={W - R} y1={y(g)} y2={y(g)} stroke="#e2e8f0" strokeWidth={1} />
             <text x={L - 8} y={y(g) + 4} textAnchor="end" className="fill-slate-400 text-[10px]">{g}</text>
@@ -189,8 +210,8 @@ function TrendLine({ points, hex }: { points: { term: string; average: number; c
         <path d={`${path('average')} L${x(points.length - 1)},${y(lo)} L${x(0)},${y(lo)} Z`} fill={hex} opacity={0.08} />
         <path d={path('average')} fill="none" stroke={hex} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
         {points.map((p, i) => <circle key={i} cx={x(i)} cy={y(p.average)} r={hi === i ? 6 : 4.5} fill={hex} stroke="white" strokeWidth={2} />)}
-        <text x={x(points.length - 1) + 10} y={y(points[points.length - 1]!.average) + 4} className="fill-slate-800 text-[12px] font-bold">{points[points.length - 1]!.average}%</text>
-        <text x={x(points.length - 1) + 10} y={y(points[points.length - 1]!.classAverage) + 4} className="fill-slate-500 text-[11px]">class {points[points.length - 1]!.classAverage}</text>
+        <text x={x(points.length - 1) + 10} y={y(last.average) + 4 + up} className="fill-slate-800 text-[12px] font-bold">{num(last.average)}%</text>
+        <text x={x(points.length - 1) + 10} y={y(last.classAverage) + 4 - up} className="fill-slate-500 text-[11px]">class {num(last.classAverage)}</text>
         {hi !== null && <line x1={x(hi)} x2={x(hi)} y1={T} y2={H - B} stroke="#cbd5e1" strokeWidth={1} />}
         {points.map((_, i) => (
           <rect key={i} x={x(i) - (W - L - R) / (2 * Math.max(1, points.length - 1))} y={0} width={(W - L - R) / Math.max(1, points.length - 1)} height={H} fill="transparent"
@@ -200,38 +221,47 @@ function TrendLine({ points, hex }: { points: { term: string; average: number; c
       {hi !== null && (
         <div className="absolute pointer-events-none px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs shadow-lg" style={{ left: `${(x(hi) / W) * 100}%`, top: 0, transform: 'translateX(-50%)' }}>
           <p className="font-semibold">{points[hi].term}</p>
-          <p>Average {points[hi].average}% · class {points[hi].classAverage}%</p>
+          <p>Average {num(points[hi].average)}% · class {num(points[hi].classAverage)}%</p>
         </div>
       )}
     </div>
   )
 }
 
-function EarlyYears({ child }: { child: Child }) {
-  const counts = { Exceeding: 0, Expected: 0, Emerging: 0 }
-  EARLY_YEARS.forEach((e) => counts[e.rating]++)
+/** How a rating looks, by its place on the school's scale (lowest first). */
+function ratingLook(rating: string | null, levels: string[]) {
+  const n = rating ? levels.indexOf(rating) + 1 : 0
+  if (n > 0 && n === levels.length) return { n, cls: 'bg-teal-50 text-teal-700 ring-teal-200', icon: 'star' }
+  if (n === 1) return { n, cls: 'bg-amber-50 text-amber-800 ring-amber-200', icon: 'spa' }
+  return { n, cls: 'bg-blue-50 text-blue-700 ring-blue-200', icon: 'check_circle' }
+}
+
+function EarlyYears({ child, tone, r: result }: { child: FamilyChild; tone: Tone; r: ChildTermResult }) {
+  const areas = result.subjects.filter((s) => !s.exempt)
+  const levels = result.ratingLevels ?? []
+  const counts = [...levels].reverse().map((l) => ({ l, n: areas.filter((a) => a.rating === l).length })).filter((c) => c.n > 0)
   return (
     <>
-      <Rise><ChildBanner child={child} right={<Tag cls="bg-rose-50 text-rose-700">Early Years · rated, not scored</Tag>}>
+      <Rise><ChildBanner child={{ ...child, tone, arm: result.arm, school: child.schoolName ?? '' }} right={<Tag cls="bg-rose-50 text-rose-700">Early Years · rated, not scored</Tag>}>
         <div className="flex gap-4 mt-2 text-sm">
-          {(Object.keys(counts) as (keyof typeof counts)[]).map((k) => <span key={k} className="flex items-center gap-1.5"><Icon name={RATING[k].icon} className="text-[18px] text-slate-400" /><b>{counts[k]}</b> {k.toLowerCase()}</span>)}
+          {counts.map((c) => <span key={c.l} className="flex items-center gap-1.5"><Icon name={ratingLook(c.l, levels).icon} className="text-[18px] text-slate-400" /><b>{c.n}</b> {c.l.toLowerCase()}</span>)}
         </div>
       </ChildBanner></Rise>
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-        {EARLY_YEARS.map((e, i) => {
-          const r = RATING[e.rating]
+        {areas.map((e, i) => {
+          const r = ratingLook(e.rating, levels)
           return (
-            <Rise key={e.area} i={i + 1}>
+            <Rise key={e.name} i={i + 1}>
               <Card className="p-5 h-full flex flex-col gap-3">
                 <div className="flex items-center gap-3">
-                  <span className="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center"><Icon name={e.icon} className="text-[22px]" /></span>
-                  <p className="font-semibold text-slate-900 flex-1">{e.area}</p>
+                  <span className="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center"><Icon name={e.icon || 'child_care'} className="text-[22px]" /></span>
+                  <p className="font-semibold text-slate-900 flex-1">{e.name}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className={`px-2.5 py-1 rounded-full text-xs font-bold ring-1 flex items-center gap-1 ${r.cls}`}><Icon name={r.icon} className="text-[14px]" />{e.rating}</span>
-                  <span className="flex gap-1 ml-auto">{[1, 2, 3].map((n) => <span key={n} className={`w-6 h-1.5 rounded-full ${n <= r.n ? 'bg-rose-500' : 'bg-slate-200'}`} />)}</span>
+                  <span className={`px-2.5 py-1 rounded-full text-xs font-bold ring-1 flex items-center gap-1 ${r.cls}`}><Icon name={r.icon} className="text-[14px]" />{e.rating ?? 'Not rated'}</span>
+                  <span className="flex gap-1 ml-auto">{levels.map((_, i) => i + 1).map((n) => <span key={n} className={`w-6 h-1.5 rounded-full ${n <= r.n ? 'bg-rose-500' : 'bg-slate-200'}`} />)}</span>
                 </div>
-                <p className="text-sm text-slate-600">{e.comment}</p>
+                {e.comment && <p className="text-sm text-slate-600">{e.comment}</p>}
               </Card>
             </Rise>
           )
@@ -511,118 +541,153 @@ function MonthCalendar({ child, t }: { child: FamilyChild; t: ChildTimetable }) 
 
 // ================================================================ Results & Report Cards
 
+type TermResult = ChildTermResult
+const num = (n: number | null | undefined) => (n == null ? '–' : Number.isInteger(n) ? String(n) : n.toFixed(1))
+const gradeCls = (s: TermResult['subjects'][number]) => s.passed === false ? 'bg-red-50 text-red-700' : (s.total ?? 0) >= 75 ? 'bg-teal-50 text-teal-700' : (s.total ?? 0) >= 60 ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-800'
+
 export function FamilyResultsPage() {
-  const [child] = useChild()
-  const cards = REPORT_CARDS.filter((r) => r.child === child.id)
-  const latest = cards[0]
-  const scores = scoresOf(child.id)
-  const pager = usePagination(scores ?? [], { pageSize: 20, resetOn: [child.id] })
-  const totals = useMemo(() => scores && { ca: scores.reduce((a, s) => a + s.ca, 0), exam: scores.reduce((a, s) => a + s.exam, 0) }, [scores])
-
+  const { children, list, child, choose } = useChosenChild()
+  const q = useChildResults(child?.id)
+  const switcher = child ? <LiveChildSwitcher list={list} value={child.id} onChange={choose} /> : null
   return (
-    <FamilyShell title="Results & Report Cards" perChild subtitle="Report cards appear here once the school publishes them.">
-      <div className="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-5">
-        <div className="flex flex-col gap-5 min-w-0">
-          <Rise>
-            <Card className="overflow-hidden">
-              <div className="px-6 py-5 bg-gradient-to-r from-slate-900 to-slate-700 text-white flex flex-wrap items-center gap-5">
-                <span className="w-12 h-12 rounded-xl bg-white/10 ring-1 ring-white/20 flex items-center justify-center"><Icon name="workspace_premium" className="text-[26px] text-amber-300" /></span>
-                <div className="flex-1 min-w-[200px]">
-                  <p className="text-xs uppercase tracking-wider text-slate-300 font-semibold">Report card · {latest.term} {latest.session}</p>
-                  <p className="text-lg font-bold">{child.firstName} {child.lastName} · {child.arm}</p>
-                  <p className="text-xs text-slate-300">Published {fmt.dayYear(latest.published!)} · attendance {latest.attendance}</p>
-                </div>
-                {latest.average !== null && <div className="text-right"><p className="text-xs text-slate-300 uppercase font-semibold">Average</p><p className="text-3xl font-bold tabular-nums">{latest.average}%</p></div>}
-                <button className="px-4 py-2.5 rounded-lg bg-white text-slate-900 text-sm font-semibold hover:bg-slate-100 flex items-center gap-2"><Icon name="download" className="text-[18px]" />Download PDF</button>
-              </div>
-              {scores ? (
-                <>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
-                        <tr><th className="text-left px-5 py-2.5">Subject</th><th className="px-3 py-2.5 text-right">CA /40</th><th className="px-3 py-2.5 text-right">Exam /60</th><th className="px-3 py-2.5 text-right">Total</th><th className="px-3 py-2.5">Grade</th><th className="px-3 py-2.5 text-right">Class avg.</th><th className="text-left px-5 py-2.5">Remark</th></tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {pager.pageRows.map((s) => (
-                          <tr key={s.subject} className="hover:bg-slate-50/60">
-                            <td className="px-5 py-2.5"><span className="flex items-center gap-2.5 font-medium text-slate-800"><Icon name={s.icon} className="text-[18px] text-slate-400" />{s.subject}</span></td>
-                            <td className="px-3 py-2.5 text-right tabular-nums text-slate-600">{s.ca}</td>
-                            <td className="px-3 py-2.5 text-right tabular-nums text-slate-600">{s.exam}</td>
-                            <td className="px-3 py-2.5 text-right tabular-nums font-bold text-slate-900">{s.total}</td>
-                            <td className="px-3 py-2.5 text-center"><span className={`inline-block w-9 py-0.5 rounded-md text-xs font-bold ${s.total >= 75 ? 'bg-teal-50 text-teal-700' : s.total >= 60 ? 'bg-blue-50 text-blue-700' : s.total >= 50 ? 'bg-amber-50 text-amber-800' : 'bg-red-50 text-red-700'}`}>{s.grade}</span></td>
-                            <td className="px-3 py-2.5 text-right tabular-nums text-slate-500">{s.classAverage}</td>
-                            <td className="px-5 py-2.5 text-slate-600">{s.remark}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                      <tfoot className="bg-slate-50 font-semibold text-slate-700">
-                        <tr><td className="px-5 py-2.5">Total</td><td className="px-3 py-2.5 text-right tabular-nums">{totals!.ca}</td><td className="px-3 py-2.5 text-right tabular-nums">{totals!.exam}</td><td className="px-3 py-2.5 text-right tabular-nums">{totals!.ca + totals!.exam}</td><td colSpan={3} className="px-5 py-2.5 text-slate-500 font-normal">out of {scores.length * 100}</td></tr>
-                      </tfoot>
-                    </table>
-                  </div>
-                  <TablePager pager={pager} noun="subjects" />
-                </>
-              ) : (
-                <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {EARLY_YEARS.map((e) => <div key={e.area} className="flex items-center gap-3 rounded-lg bg-slate-50 px-3 py-2.5"><Icon name={e.icon} className="text-rose-500 text-[20px]" /><span className="flex-1 text-sm font-medium text-slate-800">{e.area}</span><span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ring-1 ${RATING[e.rating].cls}`}>{e.rating}</span></div>)}
-                </div>
-              )}
-            </Card>
-          </Rise>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {child.id !== 'dami' && (
-              <Rise i={1}>
-                <Card className="p-5 h-full">
-                  <p className="text-xs font-bold uppercase text-slate-500 mb-3">Character and skills</p>
-                  <ul className="flex flex-col gap-2.5">
-                    {TRAITS.map((tr) => (
-                      <li key={tr.name} className="flex items-center justify-between text-sm"><span className="text-slate-700">{tr.name}</span><Dots value={tr[child.id as 'tolu' | 'ife']} tone={TONE[child.tone].bg} /></li>
-                    ))}
-                  </ul>
-                </Card>
-              </Rise>
-            )}
-            <Rise i={2} className={child.id === 'dami' ? 'md:col-span-2' : ''}>
-              <Card className="p-5 h-full flex flex-col gap-4">
-                <p className="text-xs font-bold uppercase text-slate-500">Remarks</p>
-                <div className="rounded-lg bg-blue-50/60 p-4"><p className="text-sm text-slate-800 italic">“{REMARKS[child.id].classTeacher}”</p><p className="text-xs text-slate-500 mt-2 font-semibold">{child.classTeacher}, class teacher</p></div>
-                <div className="rounded-lg bg-amber-50/60 p-4"><p className="text-sm text-slate-800 italic">“{REMARKS[child.id].head}”</p><p className="text-xs text-slate-500 mt-2 font-semibold">{REMARKS[child.id].headName}</p></div>
-                <p className="text-xs text-slate-500 flex items-center gap-1.5"><Icon name="event" className="text-[16px]" />Next term begins {fmt.long(TERM.nextStarts)}</p>
-              </Card>
-            </Rise>
-          </div>
-        </div>
-
-        <Rise i={1}>
-          <Card className="sticky top-20">
-            <div className="px-5 py-4 border-b border-slate-100"><h3 className="text-sm font-bold text-slate-900">All report cards</h3><p className="text-xs text-slate-500">{cards.length} terms for {child.firstName}</p></div>
-            <ol className="p-3 flex flex-col gap-1">
-              {cards.map((r, i) => (
-                <li key={r.term + r.session} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 ${i === 0 ? 'bg-blue-50 ring-1 ring-blue-200' : 'hover:bg-slate-50'}`}>
-                  <span className={`w-9 h-9 rounded-lg flex items-center justify-center ${i === 0 ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-500'}`}><Icon name="description" className="text-[18px]" /></span>
-                  <div className="flex-1 min-w-0"><p className="text-sm font-semibold text-slate-900">{r.term}</p><p className="text-[11px] text-slate-500">{r.session} · {r.average === null ? 'ratings' : `${r.average}%`}</p></div>
-                  <button className="w-8 h-8 rounded-lg hover:bg-white text-slate-500 hover:text-blue-700 flex items-center justify-center" aria-label={`Download ${r.term} ${r.session}`}><Icon name="download" className="text-[18px]" /></button>
-                </li>
-              ))}
-            </ol>
-            {child.average !== null && (
-              <div className="px-5 pb-5">
-                <p className="text-[11px] font-semibold uppercase text-slate-500 mb-2">Average by term</p>
-                <div className="flex items-end gap-2 h-24">
-                  {[...cards].reverse().map((r) => (
-                    <div key={r.term + r.session} className="flex-1 flex flex-col items-center gap-1" title={`${r.term} ${r.session}: ${r.average}%`}>
-                      <span className="text-[10px] font-bold text-slate-600 tabular-nums">{Math.round(r.average!)}</span>
-                      <span className="w-full rounded-t-[4px] att-grow" style={{ height: `${((r.average! - 30) / 70) * 72}px`, background: TONE[child.tone].hex }} />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </Card>
-        </Rise>
-      </div>
+    <FamilyShell title="Results & Report Cards" switcher={switcher} subtitle="Report cards appear here once the school publishes them.">
+      {children.isLoading || (child && q.isLoading) ? (
+        <Card className="p-10 flex items-center justify-center text-sm text-slate-500 gap-2"><Icon name="progress_activity" className="animate-spin text-[20px]" />Loading the results…</Card>
+      ) : children.isError || q.isError ? (
+        <Card><EmptyState icon="error" title="We couldn’t load the results" body="Check your connection and try again. If it keeps happening, contact the school." action={<button onClick={() => { children.refetch(); q.refetch() }} className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-semibold">Try again</button>} /></Card>
+      ) : !child || !q.data ? (
+        <Card><EmptyState icon="family_restroom" title="No children linked to your account yet" body="The school links children to your account using the email and phone number on their records. Ask the school office." /></Card>
+      ) : q.data.terms.length === 0 ? (
+        <Card><EmptyState icon="workspace_premium" title={`No results for ${child.firstName} yet`} body={`${child.schoolName ?? 'The school'} hasn’t published any results for ${child.firstName}. They show here as soon as it does.`} /></Card>
+      ) : <Results key={child.id} child={child} tone={LIVE_TONES[list.indexOf(child) % LIVE_TONES.length]} terms={q.data.terms} />}
     </FamilyShell>
   )
 }
 
+function Results({ child, tone, terms }: { child: FamilyChild; tone: Tone; terms: TermResult[] }) {
+  const [termId, setTermId] = useState(terms[0].termId)
+  const r = terms.find((t) => t.termId === termId) ?? terms[0]
+  const download = useReportCardDownload()
+  const save = (t: TermResult) => download.mutate({ childId: child.id, termId: t.termId, fileName: `${child.firstName}-${child.lastName}-${t.term}-${t.session}`.replace(/[^A-Za-z0-9]+/g, '-') + '-report-card.pdf' })
+  const making = (t: TermResult) => download.isPending && download.variables?.termId === t.termId
+  const pager = usePagination(r.subjects, { pageSize: 20, resetOn: [r.termId] })
+  const scored = terms.filter((t) => t.average !== null)
+  const a = r.attendance
+  const columns = r.parts.length + 5
+
+  return (
+    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px] gap-5">
+      <div className="flex flex-col gap-5 min-w-0">
+        <Rise>
+          <Card className="overflow-hidden">
+            <div className="px-6 py-5 bg-gradient-to-r from-slate-900 to-slate-700 text-white flex flex-wrap items-center gap-5">
+              <span className="w-12 h-12 rounded-xl bg-white/10 ring-1 ring-white/20 flex items-center justify-center"><Icon name="workspace_premium" className="text-[26px] text-amber-300" /></span>
+              <div className="flex-1 min-w-[200px]">
+                <p className="text-xs uppercase tracking-wider text-slate-300 font-semibold">Report card · {r.term} {r.session}</p>
+                <p className="text-lg font-bold">{child.firstName} {child.lastName} · {r.arm}</p>
+                <p className="text-xs text-slate-300">{[r.publishedAt && `Published ${fmt.dayYear(r.publishedAt)}`, a.marked > 0 && `attendance ${a.present + a.late} of ${a.marked} days`].filter(Boolean).join(' · ')}</p>
+              </div>
+              {r.average !== null && <div className="text-right"><p className="text-xs text-slate-300 uppercase font-semibold">Average</p><p className="text-3xl font-bold tabular-nums">{num(r.average)}%</p>{r.classAverage !== null && <p className="text-xs text-slate-300">Class average {num(r.classAverage)}%</p>}</div>}
+              <button onClick={() => save(r)} disabled={download.isPending} className="px-4 py-2.5 rounded-lg bg-white text-slate-900 text-sm font-semibold hover:bg-slate-100 flex items-center gap-2 disabled:opacity-70"><Icon name={making(r) ? 'progress_activity' : 'download'} className={`text-[18px] ${making(r) ? 'animate-spin' : ''}`} />{making(r) ? 'Preparing…' : 'Download PDF'}</button>
+            </div>
+            {r.mode === 'SCORES' ? (
+              <>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+                      <tr><th className="text-left px-5 py-2.5">Subject</th>{r.parts.map((p) => <th key={p.code} className="px-3 py-2.5 text-right min-w-[72px]">{p.name}<span className="block font-normal">/{p.max}</span></th>)}<th className="px-3 py-2.5 text-right">Total</th><th className="px-3 py-2.5">Grade</th><th className="px-3 py-2.5 text-right whitespace-nowrap">Class avg.</th><th className="text-left px-5 py-2.5">Remark</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {pager.pageRows.map((s) => (
+                        <tr key={s.name} className="hover:bg-slate-50/60">
+                          <td className="px-5 py-2.5 min-w-[220px]"><span className="flex items-center gap-2.5 font-medium text-slate-800"><Icon name={s.icon || 'menu_book'} className="text-[18px] text-slate-400" />{s.name}</span></td>
+                          {s.exempt ? <td colSpan={columns - 1} className="px-3 py-2.5 text-slate-500">Doesn’t take this subject</td> : <>
+                            {r.parts.map((p) => <td key={p.code} className="px-3 py-2.5 text-right tabular-nums text-slate-600">{s.absent.includes(p.code) ? <span className="text-xs font-semibold text-red-700">Absent</span> : num(s.scores[p.code])}</td>)}
+                            <td className="px-3 py-2.5 text-right tabular-nums font-bold text-slate-900">{num(s.total)}</td>
+                            <td className="px-3 py-2.5 text-center">{s.grade ? <span className={`inline-block w-9 py-0.5 rounded-md text-xs font-bold ${gradeCls(s)}`}>{s.grade}</span> : '–'}</td>
+                            <td className="px-3 py-2.5 text-right tabular-nums text-slate-500">{num(s.classAverage)}</td>
+                            <td className="px-5 py-2.5 text-slate-600">{s.remark}</td>
+                          </>}
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot className="bg-slate-50 font-semibold text-slate-700">
+                      <tr><td className="px-5 py-2.5" colSpan={r.parts.length + 1}>Total</td><td className="px-3 py-2.5 text-right tabular-nums">{num(r.total)}</td><td colSpan={3} className="px-5 py-2.5 text-slate-500 font-normal">out of {r.taken * 100} · passed {r.passed} of {r.taken} subjects (pass mark {r.passMark})</td></tr>
+                    </tfoot>
+                  </table>
+                </div>
+                <TablePager pager={pager} noun="subjects" />
+              </>
+            ) : (
+              <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-3">
+                {r.subjects.filter((s) => !s.exempt).map((s) => (
+                  <div key={s.name} className="flex items-start gap-3 rounded-lg bg-slate-50 px-3 py-2.5"><Icon name={s.icon || 'child_care'} className="text-rose-500 text-[20px]" />
+                    <span className="flex-1 min-w-0"><span className="block text-sm font-medium text-slate-800">{s.name}</span>{s.comment && <span className="block text-xs text-slate-600 mt-0.5">{s.comment}</span>}</span>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold ring-1 bg-blue-50 text-blue-700 ring-blue-200 whitespace-nowrap">{s.rating ?? 'Not rated'}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        </Rise>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          {r.traits.length > 0 && (
+            <Rise i={1}>
+              <Card className="p-5 h-full">
+                <p className="text-xs font-bold uppercase text-slate-500 mb-3">Character and skills</p>
+                <ul className="flex flex-col gap-2.5">
+                  {r.traits.map((tr) => (
+                    <li key={tr.name} className="flex items-center justify-between text-sm"><span className="text-slate-700">{tr.name}</span><Dots value={tr.value} tone={TONE[tone].bg} /></li>
+                  ))}
+                </ul>
+                <p className="text-xs text-slate-500 mt-4">5 dots is excellent, 1 is poor.</p>
+              </Card>
+            </Rise>
+          )}
+          <Rise i={2} className={r.traits.length === 0 ? 'md:col-span-2' : ''}>
+            <Card className="p-5 h-full flex flex-col gap-4">
+              <p className="text-xs font-bold uppercase text-slate-500">Remarks</p>
+              {r.classTeacherRemark && <div className="rounded-lg bg-blue-50/60 p-4"><p className="text-sm text-slate-800 italic">“{r.classTeacherRemark}”</p><p className="text-xs text-slate-500 mt-2 font-semibold">{r.classTeacher ? `${r.classTeacher}, class teacher` : 'Class teacher'}</p></div>}
+              {r.headRemark && <div className="rounded-lg bg-amber-50/60 p-4"><p className="text-sm text-slate-800 italic">“{r.headRemark}”</p><p className="text-xs text-slate-500 mt-2 font-semibold">{r.headTitle}</p></div>}
+              {r.nextTermStarts && <p className="text-xs text-slate-500 flex items-center gap-1.5"><Icon name="event" className="text-[16px]" />Next term {r.nextTermStarts <= todayIso() ? 'began' : 'begins'} {fmt.long(r.nextTermStarts)}</p>}
+            </Card>
+          </Rise>
+        </div>
+      </div>
+
+      <Rise i={1}>
+        <Card className="sticky top-20">
+          <div className="px-5 py-4 border-b border-slate-100"><h3 className="text-sm font-bold text-slate-900">All report cards</h3><p className="text-xs text-slate-500">{terms.length} {terms.length === 1 ? 'term' : 'terms'} for {child.firstName}</p></div>
+          <ol className="p-3 flex flex-col gap-1">
+            {terms.map((t) => {
+              const on = t.termId === r.termId
+              return (
+                <li key={t.termId} className={`flex items-center gap-1 rounded-lg pr-3 ${on ? 'bg-blue-50 ring-1 ring-blue-200' : 'hover:bg-slate-50'}`}>
+                  <button onClick={() => setTermId(t.termId)} aria-current={on ? 'true' : undefined} className="flex-1 min-w-0 flex items-center gap-3 px-3 py-2.5 text-left">
+                    <span className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${on ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-500'}`}><Icon name="description" className="text-[18px]" /></span>
+                    <span className="min-w-0"><span className="block text-sm font-semibold text-slate-900">{t.term}</span><span className="block text-[11px] text-slate-500">{t.session} · {t.average === null ? 'ratings' : `${num(t.average)}%`}</span></span>
+                  </button>
+                  <button onClick={() => save(t)} disabled={download.isPending} className="w-8 h-8 rounded-lg hover:bg-white text-slate-500 hover:text-blue-700 flex items-center justify-center disabled:opacity-60" aria-label={`Download ${t.term} ${t.session}`}><Icon name={making(t) ? 'progress_activity' : 'download'} className={`text-[18px] ${making(t) ? 'animate-spin' : ''}`} /></button>
+                </li>
+              )
+            })}
+          </ol>
+          {scored.length > 1 && (
+            <div className="px-5 pb-5">
+              <p className="text-[11px] font-semibold uppercase text-slate-500 mb-2">Average by term</p>
+              <div className="flex items-end gap-2 h-24">
+                {[...scored].reverse().slice(-6).map((t) => (
+                  <div key={t.termId} className="flex-1 flex flex-col items-center gap-1" title={`${t.term} ${t.session}: ${num(t.average)}%`}>
+                    <span className="text-[10px] font-bold text-slate-600 tabular-nums">{Math.round(t.average!)}</span>
+                    <span className="w-full max-w-12 rounded-t-[4px] att-grow" style={{ height: `${(t.average! / 100) * 72}px`, background: TONE[tone].hex }} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </Card>
+      </Rise>
+    </div>
+  )
+}

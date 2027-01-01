@@ -61,6 +61,11 @@ public class StaffController {
             return ResponseEntity.badRequest().body(error);
         }
 
+        if (request.getPrimaryRole().isSeniorOffice()) {
+            throw new com.school.attendance.common.exception.BusinessException(
+                    request.getPrimaryRole().getDisplayName() + " " + StaffRole.SENIOR_OFFICE_NOTE);
+        }
+
         StaffResponse response = staffService.createStaff(
                 UUID.fromString(schoolId),
                 UUID.fromString(tenantId),
@@ -315,7 +320,7 @@ public class StaffController {
     }
 
     @PostMapping("/activate-account")
-    @PreAuthorize("hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER', 'TEACHER', 'STAFF', 'SUBJECT_TEACHER', 'CLASS_TEACHER')")
+    @PreAuthorize("hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER', 'REGISTRAR', 'TEACHER', 'STAFF', 'SUBJECT_TEACHER', 'CLASS_TEACHER')")
     public ResponseEntity<StaffResponse> activateAccount(
             @org.springframework.security.core.annotation.AuthenticationPrincipal Jwt jwt) {
         log.info("Staff activation request - JWT claims: {}", jwt.getClaims());

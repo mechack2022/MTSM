@@ -58,6 +58,7 @@ public class StudentAttendanceService {
     private final SchoolDays schoolDays;
     private final AttendanceEvents events;
     private final com.school.attendance.student.repository.LearnerPlacementRepository placements;
+    private final com.school.attendance.familyrequest.repository.FamilyRequestRepository familyRequests;
 
     /**
      * The signed-in person. {@code userId} is the login id (Keycloak subject), which staff
@@ -174,12 +175,17 @@ public class StudentAttendanceService {
         Map<UUID, Counts> termRates = rows.isEmpty() || term.isEmpty() ? Map.of()
                 : countsBy(marks.countByStudent(v.schoolId(), rows.stream().map(Student::getId).toList(), term.get().start(), min(min(term.get().end(), date), today)));
 
+        // Both parents may have asked for the same day
+        Map<UUID, ApprovedAway> away = rows.isEmpty() ? Map.of()
+                : familyRequests.approvedAbsences(v.schoolId(), rows.stream().map(Student::getId).toList(), date).stream()
+                        .collect(Collectors.toMap(r -> r.getStudentId(), r -> new ApprovedAway(r.getId(), r.getFromDate(), r.getToDate()), (a, b) -> a));
+
         List<RegisterRow> out = rows.stream().map(s -> {
             StudentMark m = saved.get(s.getId());
             Counts c = termRates.get(s.getId());
             return new RegisterRow(s.getId(), s.getFirstName(), s.getLastName(), s.getAdmissionNumber(), s.getGender(),
                     m == null ? null : m.getStatus(), m == null ? null : m.getReason(), c == null ? null : c.rate(),
-                    m != null && m.getGuardianNotifiedAt() != null);
+                    m != null && m.getGuardianNotifiedAt() != null, away.get(s.getId()));
         }).toList();
 
         StudentRegister r = reg.orElse(null);

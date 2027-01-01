@@ -57,6 +57,10 @@ const RULES: Rule[] = [
 
   // Platform admin
   ['/tenants', SYSTEM],
+  ['/platform', SYSTEM],
+  ['/platform/activity', SYSTEM],
+  ['/platform/help-desk', SYSTEM],
+  ['/platform/help-desk/:id', SYSTEM],
   ['/platform/code-sets', SYSTEM],
   ['/create-tenant', SYSTEM],
   ['/update-tenant/:id', SYSTEM],
@@ -64,6 +68,10 @@ const RULES: Rule[] = [
   // Tenant admin
   ['/tenant-admin/*', TENANT],
   ['/tenant-config/*', TENANT],
+
+  // Help & Support: school and tenant admins write to the platform admin
+  ['/help', [...ADMIN, ...TENANT]],
+  ['/help/:id', [...ADMIN, ...TENANT]],
 
   // School admin and school leaders
   ['/school-overview', ['LEADERSHIP']],
@@ -91,6 +99,9 @@ const RULES: Rule[] = [
   ['/enroll-student', ADMIN_LEADERS],
   ['/direct-enrolments', [...ADMIN_LEADERS, ...TENANT]],
   ['/student-attendance', ADMIN_LEADERS],
+  ['/announcements', ADMIN_LEADERS],
+  ['/parent-requests', ADMIN_LEADERS],
+  ['/parent-requests/:id', ADMIN_LEADERS],
   ['/lesson-notes/review', ADMIN_LEADERS],
   ['/lesson-notes/template', ADMIN_LEADERS],
   ['/classes-sections', ADMIN],
@@ -114,6 +125,7 @@ const RULES: Rule[] = [
   ['/scheme-of-work', CLASSROOM],
   ['/scheme-of-work/:termId/:className/:subjectId', CLASSROOM],
   ['/staff-attendance', ALL_STAFF],
+  ['/meetings', ALL_STAFF],
 
   // Admissions
   ['/admissions-enrollment', ADMISSIONS],

@@ -78,6 +78,7 @@ public class FamilyService {
     private final com.school.attendance.timetable.repository.TimetableRunRepository timetableRuns;
     private final com.school.attendance.timetable.repository.TimetableLessonRepository timetableLessons;
     private final com.school.attendance.timetable.repository.TimetablePeriodRepository timetablePeriods;
+    private final com.school.attendance.family.repository.GuardianSettingsRepository settings;
     private final com.school.attendance.subject.repository.SubjectRepository subjectRepository;
 
     /** The signed-in guardian's children, oldest first. The parent pages call this first, so it also records the first sign-in. */
@@ -155,9 +156,28 @@ public class FamilyService {
         return account(me);
     }
 
-    private static MyAccount account(User u) {
+    private MyAccount account(User u) {
+        LocalDate since = linkRepository.findActiveLinksForGuardian(u.getId()).stream()
+                .map(StudentGuardian::getLinkedAt).filter(java.util.Objects::nonNull)
+                .min(java.util.Comparator.naturalOrder()).map(java.time.LocalDateTime::toLocalDate).orElse(null);
         return new MyAccount(u.getFirstName(), u.getLastName(), u.getFullName(), u.getEmail(), u.getPhone(),
-                Boolean.TRUE.equals(u.getEmailVerified()));
+                Boolean.TRUE.equals(u.getEmailVerified()), since);
+    }
+
+    /** Which emails they want, from every school. Until they choose, all of them. */
+    @Transactional(readOnly = true)
+    public EmailChoices emailChoices() {
+        return settings.findById(myUserId())
+                .map(s -> new EmailChoices(s.isAbsenceEmails(), s.isResultEmails(), s.isAnnouncementEmails(), s.wantsRequestEmails()))
+                .orElse(new EmailChoices(true, true, true, true));
+    }
+
+    @Transactional
+    public EmailChoices saveEmailChoices(EmailChoices c) {
+        settings.save(com.school.attendance.family.entity.GuardianSettings.builder().userId(myUserId())
+                .absenceEmails(c.absence()).resultEmails(c.results()).announcementEmails(c.announcements()).requestEmails(c.requests())
+                .updatedAt(java.time.Instant.now()).build());
+        return c;
     }
 
     // ---- Who is asking ----------------------------------------------------------------------
@@ -188,6 +208,25 @@ public class FamilyService {
                 })
                 .sorted(Comparator.comparing(Student::getDateOfBirth).thenComparing(Student::getFirstName))
                 .toList();
+    }
+
+    /** The signed-in guardian's child, for the other parent pages. Anyone else's child is "not found". */
+    @Transactional(readOnly = true)
+    public Student myChild(UUID studentId) {
+        return myChildren(currentGuardian()).stream().filter(k -> k.getId().equals(studentId)).findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Child not found"));
+    }
+
+    /** The signed-in guardian's children, for the other parent pages. */
+    @Transactional(readOnly = true)
+    public List<Student> myChildren() {
+        return myChildren(currentGuardian());
+    }
+
+    /** The signed-in guardian's users.id */
+    @Transactional(readOnly = true)
+    public UUID myUserId() {
+        return currentGuardian().getId();
     }
 
     private Map<UUID, StudentGuardian> myLinks(User me, List<Student> kids) {

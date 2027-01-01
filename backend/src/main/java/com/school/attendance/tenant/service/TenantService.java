@@ -24,8 +24,11 @@ import com.school.attendance.tenant.dto.TenantResponse;
 import com.school.attendance.tenant.dto.UpdateTenantRequest;
 import com.school.attendance.tenant.entity.Tenant;
 import com.school.attendance.tenant.repository.TenantRepository;
+import com.school.attendance.user.entity.AccessRole;
+import com.school.attendance.user.entity.Staff;
 import com.school.attendance.user.entity.User;
 import com.school.attendance.user.entity.UserRole;
+import com.school.attendance.user.repository.StaffRepository;
 import com.school.attendance.user.repository.UserRepository;
 import com.school.attendance.user.repository.UserRoleRepository;
 import lombok.RequiredArgsConstructor;
@@ -38,7 +41,9 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -55,6 +60,7 @@ public class TenantService {
     private final LocalGovernmentRepository localGovernmentRepository;
     private final UserRepository userRepository;
     private final UserRoleRepository userRoleRepository;
+    private final StaffRepository staffRepository;
 
     @Transactional
     public CreateTenantResponse createTenant(CreateTenantRequest request) {
@@ -516,11 +522,25 @@ public class TenantService {
         // Get all schools for this tenant
         List<School> schools = schoolRepository.findAllByTenantId(tenantId);
 
+        // Staff still working at a school that is still open; schools.current_teachers is never kept up to date
+        Set<UUID> schoolIds = schools.stream().map(School::getId).collect(Collectors.toSet());
+        List<Staff> working = staffRepository.findByTenantIdAndDeletedAtIsNull(tenantId).stream()
+                .filter(s -> schoolIds.contains(s.getSchoolId()))
+                .filter(s -> "ACTIVE".equals(s.getEmploymentStatus()) || "ON_LEAVE".equals(s.getEmploymentStatus()))
+                .toList();
+        List<Staff> teachers = working.stream().filter(s -> accessOf(s) == AccessRole.TEACHER).toList();
+        Map<UUID, Long> teachersBySchool = teachers.stream()
+                .collect(Collectors.groupingBy(Staff::getSchoolId, Collectors.counting()));
+        int teachersOnLeave = (int) teachers.stream().filter(s -> "ON_LEAVE".equals(s.getEmploymentStatus())).count();
+        int schoolLeaders = (int) working.stream()
+                .filter(s -> accessOf(s) == AccessRole.PRINCIPAL || accessOf(s) == AccessRole.HEAD_TEACHER).count();
+
         // Convert schools to response DTOs
         List<SchoolResponse> schoolResponses = schools.stream()
                 .map(school -> {
                     User schoolHeadUser = userRepository.findById(school.getSchoolHeadUserId()).orElse(null);
-                    return SchoolResponse.from(school, schoolHeadUser);
+                    return SchoolResponse.from(school, schoolHeadUser)
+                            .withTeachers(teachersBySchool.getOrDefault(school.getId(), 0L).intValue());
                 })
                 .toList();
 
@@ -541,9 +561,7 @@ public class TenantService {
                 .mapToInt(School::getCurrentStudents)
                 .sum();
 
-        int totalCurrentTeachers = schools.stream()
-                .mapToInt(School::getCurrentTeachers)
-                .sum();
+        int totalCurrentTeachers = teachers.size();
 
         int availableSeats = totalSeatCapacity - totalCurrentStudents;
 
@@ -566,6 +584,8 @@ public class TenantService {
                 .availableSeats(availableSeats)
                 .occupancyRate(Math.round(occupancyRate * 100.0) / 100.0) // Round to 2 decimal places
                 .totalCurrentTeachers(totalCurrentTeachers)
+                .teachersOnLeave(teachersOnLeave)
+                .schoolLeaders(schoolLeaders)
                 .remainingQuota(remainingQuota)
                 .quotaUsageRate(Math.round(quotaUsageRate * 100.0) / 100.0) // Round to 2 decimal places
                 .build();
@@ -578,6 +598,11 @@ public class TenantService {
                 tenant.getName(), tenant.getCode(), totalSchools, totalCurrentStudents, totalCurrentTeachers);
 
         return TenantDashboardResponse.from(tenant, contactUser, schoolResponses, statistics);
+    }
+
+    /** What a staff member does in the app; staff added before it was recorded go by their job title. */
+    private static AccessRole accessOf(Staff staff) {
+        return staff.getAccessRole() != null ? AccessRole.valueOf(staff.getAccessRole()) : AccessRole.defaultFor(staff.getPrimaryRole());
     }
 
     private TenantResponse toTenantResponse(Tenant tenant) {

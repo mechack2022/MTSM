@@ -67,4 +67,12 @@ public record SchoolResponse(
             school.getUpdatedAt()
         );
     }
+
+    /** The same school with its teachers counted from the staff records. */
+    public SchoolResponse withTeachers(int teachers) {
+        return new SchoolResponse(id, tenantId, name, campusCode, topology, educationalTiers, stateId,
+            stateName, localGovernmentId, localGovernmentName, physicalAddress, schoolHeadUserId,
+            schoolHeadName, schoolHeadEmail, schoolHeadPhone, seatCapacity,
+            currentStudents, teachers, status, createdAt, updatedAt);
+    }
 }

@@ -9,6 +9,7 @@ import com.school.attendance.attendance.service.AttendanceEvents;
 import com.school.attendance.attendance.service.StudentAttendanceService.Viewer;
 import com.school.attendance.audit.enums.AuditLogCategory;
 import com.school.attendance.common.exception.BusinessException;
+import com.school.attendance.common.exception.ResourceNotFoundException;
 import com.school.attendance.email.service.EmailService;
 import com.school.attendance.result.dto.ResultDtos.ClassResult;
 import com.school.attendance.result.dto.ResultDtos.LearnerResult;
@@ -44,6 +45,7 @@ public class ReportCardService {
     static final long MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 
     private final ResultService results;
+    private final PublishedResults published;
     private final SchoolRepository schools;
     private final StudentRepository students;
     private final StorageService storage;
@@ -62,7 +64,8 @@ public class ReportCardService {
 
     public record EmailRequest(List<UUID> studentIds) {}
 
-    public record EmailResult(int sent, int failed, List<String> noEmail, List<String> failures, Deliveries deliveries) {}
+    /** optedOut: learners whose main guardian turned report card emails off; they open it in the app. */
+    public record EmailResult(int sent, int failed, List<String> noEmail, List<String> optedOut, List<String> failures, Deliveries deliveries) {}
 
     // ------------------------------------------------------------------ PDFs
 
@@ -74,10 +77,24 @@ public class ReportCardService {
         if (who.isEmpty()) throw new BusinessException(studentId == null ? "There are no learners in this class." : "That learner is not in this class.");
         if (r.subjects().isEmpty()) throw new BusinessException("This class takes no subjects, so there is no report card yet.");
         byte[] bytes = render(v, r, who);
-        String base = (r.armName() + " " + r.term().name() + " " + r.term().session()).replaceAll("[^A-Za-z0-9]+", "-");
-        String name = studentId == null ? base + "-report-cards.pdf"
-                : base + "-" + who.get(0).name().replaceAll("[^A-Za-z0-9]+", "-") + ".pdf";
+        String name = studentId == null ? baseName(r) + "-report-cards.pdf" : learnerFile(r, who.get(0));
         return new Pdf(name, bytes);
+    }
+
+    /** One learner's published card, for their parent (the caller checks it is their child). Not published = not found. */
+    @Transactional(readOnly = true)
+    public Pdf publishedPdf(Student s, UUID termId) {
+        ClassResult r = published.of(s, termId).orElseThrow(() -> new ResourceNotFoundException("Report card not found"));
+        LearnerResult l = r.learners().stream().filter(x -> x.studentId().equals(s.getId())).findFirst().orElseThrow();
+        return new Pdf(learnerFile(r, l), render(new Viewer(s.getTenantId(), s.getSchoolId(), null, null, null, false), r, List.of(l)));
+    }
+
+    private static String baseName(ClassResult r) {
+        return (r.armName() + " " + r.term().name() + " " + r.term().session()).replaceAll("[^A-Za-z0-9]+", "-");
+    }
+
+    private static String learnerFile(ClassResult r, LearnerResult l) {
+        return baseName(r) + "-" + l.name().replaceAll("[^A-Za-z0-9]+", "-") + ".pdf";
     }
 
     // ------------------------------------------------------------------ email
@@ -98,12 +115,17 @@ public class ReportCardService {
 
         int sent = 0;
         List<String> noEmail = new ArrayList<>();
+        List<String> optedOut = new ArrayList<>();
         List<String> failures = new ArrayList<>();
         for (LearnerResult l : r.learners()) {
             if (only != null && !only.contains(l.studentId())) continue;
             List<Object[]> contacts = deliveries.guardianEmails(l.studentId());
             if (contacts.isEmpty()) {
                 noEmail.add(l.name());
+                continue;
+            }
+            if (Boolean.FALSE.equals(contacts.get(0)[3])) {
+                optedOut.add(l.name());
                 continue;
             }
             String to = (String) contacts.get(0)[0];
@@ -133,10 +155,10 @@ public class ReportCardService {
         }
         if (sent + failures.size() > 0) {
             events.audit(v.tenantId(), v.schoolId(), r.armId(), r.armName() + " · " + r.term().name(), "Report cards", "Report cards emailed",
-                    sent + " sent, " + failures.size() + " failed, " + noEmail.size() + " without a guardian email (" + r.armName() + ", "
+                    sent + " sent, " + failures.size() + " failed, " + noEmail.size() + " without a guardian email, " + optedOut.size() + " turned these emails off (" + r.armName() + ", "
                             + r.term().name() + " " + r.term().session() + ").", v.userId(), v.name(), v.role(), AuditLogCategory.AUDIT_TRAIL);
         }
-        return new EmailResult(sent, failures.size(), noEmail, failures, deliveries(v, r));
+        return new EmailResult(sent, failures.size(), noEmail, optedOut, failures, deliveries(v, r));
     }
 
     private Deliveries deliveries(Viewer v, ClassResult r) {
@@ -170,7 +192,7 @@ public class ReportCardService {
             if (photo != null && "image/webp".equals(mime(photo))) photo = null; // the PDF renderer can't draw WebP: initials instead
             cards.add(new ReportCardHtml.Card(l, photo, photo == null ? null : mime(photo)));
         }
-        String html = ReportCardHtml.document(s, r, cards, nextTermStarts(v, r.term().end()), !r.published());
+        String html = ReportCardHtml.document(s, r, cards, nextTermStarts(v.tenantId(), v.schoolId(), r.term().end()), !r.published());
         try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             PdfRendererBuilder b = new PdfRendererBuilder();
             b.useFastMode();
@@ -185,8 +207,8 @@ public class ReportCardService {
     }
 
     /** The first day of the next term in the calendar (this session's next term, else the next session's first). */
-    LocalDate nextTermStarts(Viewer v, LocalDate after) {
-        List<AcademicSession> all = calendarScope.sessionsFor(v.tenantId(), v.schoolId());
+    public LocalDate nextTermStarts(UUID tenantId, UUID schoolId, LocalDate after) {
+        List<AcademicSession> all = calendarScope.sessionsFor(tenantId, schoolId);
         if (all.isEmpty()) return null;
         return terms.findBySessionIdInOrderBySequenceAsc(all.stream().map(AcademicSession::getId).toList()).stream()
                 .map(AcademicTerm::getStartDate).filter(d -> d != null && d.isAfter(after)).min(Comparator.naturalOrder()).orElse(null);

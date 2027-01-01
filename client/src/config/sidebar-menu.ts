@@ -104,7 +104,7 @@ export const SIDEBAR_MENU: MenuItem[] = [
   {
     id: 'family-communication', label: 'Communication', icon: 'document', heading: true, accessScopes: ['FAMILY'],
     children: [
-      { id: 'family-messages', label: 'Messages', icon: 'document', symbol: 'forum', path: '/family/messages', badge: 2 },
+      { id: 'family-messages', label: 'Messages', icon: 'document', symbol: 'forum', path: '/family/messages' },
       { id: 'family-announcements', label: 'Announcements', icon: 'document', symbol: 'campaign', path: '/family/announcements' },
       { id: 'family-meetings', label: 'Meetings & Appointments', icon: 'calendar', symbol: 'event', path: '/family/meetings' },
       { id: 'family-requests', label: 'Requests & Applications', icon: 'document', symbol: 'inbox', path: '/family/requests' },
@@ -119,6 +119,9 @@ export const SIDEBAR_MENU: MenuItem[] = [
   },
 
   // ========== PLATFORM ADMIN ==========
+  { id: 'platform-dashboard', label: 'Platform Dashboard', icon: 'dashboard', symbol: 'space_dashboard', path: '/platform', accessScopes: ['SYSTEM'] },
+  { id: 'platform-activity', label: 'Platform Activity', icon: 'document', symbol: 'history', path: '/platform/activity', accessScopes: ['SYSTEM'] },
+  { id: 'platform-help-desk', label: 'Help Desk', icon: 'document', symbol: 'support_agent', path: '/platform/help-desk', accessScopes: ['SYSTEM'] },
   { id: 'platform-tenants', label: 'Tenants', icon: 'schools', symbol: 'domain', path: '/tenants', accessScopes: ['SYSTEM'] },
   { id: 'platform-create-tenant', label: 'Create Tenant', icon: 'userAdd', symbol: 'add_business', path: '/create-tenant', accessScopes: ['SYSTEM'] },
   { id: 'platform-code-sets', label: 'General Code Sets', icon: 'database', symbol: 'public', path: '/platform/code-sets', accessScopes: ['SYSTEM'] },
@@ -461,5 +464,10 @@ export const SIDEBAR_MENU: MenuItem[] = [
     path: '/tenant-admin/audit-logs',
     accessScopes: ['TENANT'],
   },
+  { id: 'announcements', label: 'Announcements', icon: 'document', symbol: 'campaign', path: '/announcements', accessScopes: ['ASSIGNED_SCHOOLS', 'LEADERSHIP'] },
+  { id: 'parent-requests', label: 'Parent Requests', icon: 'document', symbol: 'inbox', path: '/parent-requests', accessScopes: ['ASSIGNED_SCHOOLS', 'LEADERSHIP'] },
+  // Not the Registrar or non-teaching staff: only a counsellor among them can be booked, and the email links here
+  { id: 'parent-meetings', label: 'Parent Meetings', icon: 'calendar', symbol: 'event', path: '/meetings', accessScopes: ['ASSIGNED_SCHOOLS', 'LEADERSHIP', 'TEACHING'] },
+  { id: 'help', label: 'Help & Support', icon: 'document', symbol: 'support_agent', path: '/help', accessScopes: ['TENANT', 'ASSIGNED_SCHOOLS'] },
   { id: 'teacher-profile', label: 'My Profile', icon: 'staff', path: '/teacher/profile', accessScopes: ['TEACHING', 'LEADERSHIP', 'REGISTRY', 'OWN'] },
 ]

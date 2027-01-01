@@ -57,7 +57,7 @@ import static org.mockito.Mockito.when;
 @DataJpaTest
 @ActiveProfiles("test")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({com.school.attendance.school.service.SchoolTiers.class, com.school.attendance.academiccalendar.service.CalendarScope.class, ReportCardService.class, ResultService.class, ScoreService.class, TeachingAssignmentService.class, com.school.attendance.student.service.LearnerPlacements.class, ClassSubjectService.class, SubjectService.class, AssessmentSchemeService.class, com.school.attendance.teaching.service.TeacherSubjectService.class})
+@Import({com.school.attendance.school.service.SchoolTiers.class, com.school.attendance.academiccalendar.service.CalendarScope.class, ReportCardService.class, PublishedResults.class, com.school.attendance.family.service.FamilyResultService.class, ResultService.class, ScoreService.class, TeachingAssignmentService.class, com.school.attendance.student.service.LearnerPlacements.class, ClassSubjectService.class, SubjectService.class, AssessmentSchemeService.class, com.school.attendance.teaching.service.TeacherSubjectService.class})
 class ReportCardServiceIT {
 
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
@@ -79,6 +79,8 @@ class ReportCardServiceIT {
     @MockBean AttendanceEvents events;
     @Autowired ResultService results;
     @Autowired ReportCardService cards;
+    @Autowired com.school.attendance.family.service.FamilyResultService familyResults;
+    @MockBean com.school.attendance.family.service.FamilyService family;
     @Autowired com.school.attendance.user.repository.UserRepository users;
     @Autowired com.school.attendance.student.repository.StudentGuardianRepository links;
     @MockBean com.school.attendance.email.service.EmailService email;
@@ -238,6 +240,46 @@ class ReportCardServiceIT {
                 .isInstanceOf(BusinessException.class).hasMessageContaining("Publish");
         results.publish(asHead, now.getId(), jss2a.getId());
         assertThat(text(cards.pdf(asHead, now.getId(), jss2a.getId(), null).bytes())).doesNotContain("PREVIEW");
+    }
+
+    @Test
+    void aParentSeesTheirChildsResultsOncePublished_withoutTheSchoolInTheirToken() throws Exception {
+        scoreAndSubmitAll();
+        remarkAll();
+        when(family.myChild(kemi.getId())).thenReturn(kemi);
+        assertThat(familyResults.results(kemi.getId()).terms()).isEmpty();
+        assertThatThrownBy(() -> familyResults.reportCard(kemi.getId(), now.getId()))
+                .isInstanceOf(com.school.attendance.common.exception.ResourceNotFoundException.class);
+
+        ClassResult schoolSide = results.publish(asHead, now.getId(), jss2a.getId());
+        LearnerResult hers = schoolSide.learners().stream().filter(l -> l.studentId().equals(kemi.getId())).findFirst().orElseThrow();
+        // A parent's token: no school, and perhaps another tenant
+        when(ctx.getCurrentSchoolId()).thenReturn(Optional.empty());
+        when(ctx.getCurrentTenantId()).thenReturn(Optional.of(UUID.randomUUID()));
+
+        var terms = familyResults.results(kemi.getId()).terms();
+        assertThat(terms).hasSize(1);
+        var t = terms.get(0);
+        assertThat(t.term()).isEqualTo("First Term");
+        assertThat(t.subjects()).extracting(x -> x.name()).containsExactlyElementsOf(schoolSide.subjects().stream().map(SubjectColumn::name).toList());
+        assertThat(t.subjects()).allSatisfy(x -> assertThat(x.total()).isEqualByComparingTo("70"));
+        assertThat(t.average()).isEqualByComparingTo(hers.average());
+        assertThat(t.classAverage()).isEqualByComparingTo(schoolSide.classAverage());
+        assertThat(t.subjects()).allSatisfy(x -> assertThat(x.teacher()).isEqualTo("Ada Teacher"));
+        assertThat(t.classTeacher()).isEqualTo("Bola Teacher");
+        assertThat(t.classTeacherRemark()).isEqualTo("A diligent learner.");
+        assertThat(t.traits()).singleElement().satisfies(x -> assertThat(x.value()).isEqualTo(5));
+        assertThat(t.nextTermStarts()).isEqualTo(next.getStartDate());
+
+        var pdf = familyResults.reportCard(kemi.getId(), now.getId());
+        assertThat(pages(pdf.bytes())).isEqualTo(1);
+        assertThat(text(pdf.bytes())).contains("A diligent learner.").doesNotContain("PREVIEW").doesNotContain("Tolu");
+
+        // Unpublished for a correction: gone from the parent's page again
+        when(ctx.getCurrentSchoolId()).thenReturn(Optional.of(school));
+        when(ctx.getCurrentTenantId()).thenReturn(Optional.of(tenant));
+        results.unpublish(asHead, now.getId(), jss2a.getId(), "A score was wrong");
+        assertThat(familyResults.results(kemi.getId()).terms()).isEmpty();
     }
 
     @Test

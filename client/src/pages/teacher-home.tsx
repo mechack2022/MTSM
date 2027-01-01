@@ -10,6 +10,8 @@ import { useNavigate } from 'react-router-dom'
 import { useTeacherHome } from '@/hooks/use-teacher'
 import { useMyAttendance } from '@/hooks/use-staff-attendance'
 import { useAttendanceOverview } from '@/hooks/use-attendance'
+import { useMeetings } from '@/hooks/use-meetings'
+import { clock } from '@/lib/meetings/types'
 import { SECTION_LABEL, errorText } from '@/lib/admissions/meta'
 import { isoDate, longDate, rateTone, shortDay, type ArmCard } from '@/lib/attendance/meta'
 import type { TermInfo } from '@/lib/teacher/types'
@@ -30,6 +32,7 @@ export default function TeacherHomePage() {
   const h = home.data
   const leads = (h?.classes.length ?? 0) > 0
   const overview = useAttendanceOverview(today)
+  const meetings = (useMeetings().data ?? []).filter((m) => m.mine)
   const arms = leads ? overview.data?.arms ?? [] : []
 
   const todo: { icon: string; text: string; action?: () => void; label?: string }[] = []
@@ -40,6 +43,11 @@ export default function TeacherHomePage() {
         todo.push({ icon: 'fact_check', text: `Take today's register for ${a.name}`, action: () => navigate(`/student-attendance/register/${a.armId}`), label: 'Take register' })
   const waiting = me.data?.requests.filter((r) => r.status === 'PENDING').length ?? 0
   if (waiting > 0) todo.push({ icon: 'hourglass_top', text: `${waiting} correction request${waiting === 1 ? '' : 's'} waiting for an answer`, action: () => navigate('/staff-attendance'), label: 'View' })
+  const asked = meetings.filter((m) => m.status === 'REQUESTED').length
+  if (asked > 0) todo.push({ icon: 'event', text: `${asked} parent${asked === 1 ? ' asks' : 's ask'} to meet you`, action: () => navigate('/meetings'), label: 'Answer' })
+  for (const m of meetings)
+    if (m.status === 'CONFIRMED' && m.date === today)
+      todo.push({ icon: 'groups', text: `Meet ${formatPersonName(m.parent)} at ${clock(m.time)}`, action: () => navigate(`/meetings?open=${m.id}`), label: 'View' })
 
   return (
     <AttendanceShell

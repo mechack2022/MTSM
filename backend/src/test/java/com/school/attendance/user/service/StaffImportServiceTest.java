@@ -128,6 +128,15 @@ class StaffImportServiceTest {
     }
 
     @Test
+    void seniorOfficesAreLeftToTheTenantAdmin() {
+        String file = "First name,Last name,Email,Section,Job title\nAda,Eze,ada@example.com,Senior Secondary,Principal\n"
+                + "Bayo,Ojo,bayo@example.com,Senior Secondary,Bursar\n";
+        var r = service.run(school, tenant, user, "Admin", file.getBytes(StandardCharsets.UTF_8), true, false, true);
+        assertThat(r.rows()).allSatisfy(row -> assertThat(row.problems()).anyMatch(p -> p.contains("The Tenant Admin appoints it")));
+        verify(staffService, org.mockito.Mockito.never()).createStaff(any(), any(), any(), any(), anyBoolean());
+    }
+
+    @Test
     void onlyTheSchoolAdminGivesLeadershipAccess() {
         String file = "First name,Last name,Email,Section,Job title,App access\nAda,Eze,ada@example.com,Senior Secondary,Principal,\n";
         var r = service.run(school, tenant, user, "Head", file.getBytes(StandardCharsets.UTF_8), false, false, false);

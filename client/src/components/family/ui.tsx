@@ -119,7 +119,7 @@ export function SectionTitle({ icon, title, right }: { icon: string; title: stri
 }
 
 /** Hero banner for a child: gradient band with avatar and key facts. */
-export function ChildBanner({ child, right, children }: { child: Child; right?: ReactNode; children?: ReactNode }) {
+export function ChildBanner({ child, right, children }: { child: Pick<Child, 'firstName' | 'lastName' | 'otherName' | 'tone' | 'arm' | 'school' | 'admissionNumber'>; right?: ReactNode; children?: ReactNode }) {
   const t = TONE[child.tone]
   return (
     <Card className="overflow-hidden">

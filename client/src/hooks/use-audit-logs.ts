@@ -5,6 +5,7 @@ import { queryKeys } from '@/lib/query-client'
 
 export interface AuditLog {
   id: string
+  schoolId?: string
   timestamp: string
   date: string
   userName: string

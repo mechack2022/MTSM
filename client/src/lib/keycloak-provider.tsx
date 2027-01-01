@@ -109,7 +109,7 @@ export function KeycloakProvider({ children }: KeycloakProviderProps) {
             }
           }
 
-          if (['TEACHER', 'SUBJECT_TEACHER', 'CLASS_TEACHER', 'HEAD_TEACHER'].includes(role)) {
+          if (['TEACHER', 'SUBJECT_TEACHER', 'CLASS_TEACHER', 'HEAD_TEACHER', 'PRINCIPAL', 'REGISTRAR', 'STAFF'].includes(role)) {
             try {
               await api.post('/staff/activate-account')
               console.log('Staff account activation triggered for first login')

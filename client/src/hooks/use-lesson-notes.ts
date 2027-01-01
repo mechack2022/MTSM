@@ -103,6 +103,15 @@ export function useNoteAction() {
   })
 }
 
+/** One teacher's term so far: notes expected up to this week, and how many came in. */
+export function useTeacherNotes(staffId: string) {
+  return useQuery({
+    queryKey: ['lesson-notes', 'staff-term', staffId],
+    queryFn: async () => (await api.get<{ term: string; session: string; expected: number; in: number }>(`${B}/staff/${staffId}/term`)).data!,
+    retry: false,
+  })
+}
+
 export function useReviewWeek(termId: string | null, week: number | null) {
   return useQuery({
     queryKey: ['lesson-notes', 'review', termId ?? 'default', week ?? 'current'],

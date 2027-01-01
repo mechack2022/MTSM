@@ -37,6 +37,9 @@ public interface StaffRepository extends JpaRepository<Staff, UUID> {
 
     boolean existsByStaffNumberAndDeletedAtIsNull(String staffNumber);
 
+    /** Deleted staff too: their number stays taken. */
+    boolean existsByStaffNumber(String staffNumber);
+
     @Query("SELECT s FROM Staff s WHERE s.schoolId = :schoolId AND s.deletedAt IS NULL " +
            "AND (LOWER(s.firstName) LIKE LOWER(CONCAT('%', :searchTerm, '%')) " +
            "OR LOWER(s.lastName) LIKE LOWER(CONCAT('%', :searchTerm, '%')) " +

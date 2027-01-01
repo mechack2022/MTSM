@@ -55,7 +55,7 @@ public class StaffService {
         return createStaff(schoolId, tenantId, createdBy, request, true);
     }
 
-    /** {@code byAdmin}: the School Admin is adding. Only they give School Admin, Principal or Head Teacher access. */
+    /** {@code byAdmin}: the School Admin, or the Tenant Admin appointing a leader, is adding. Only they give School Admin, Principal or Head Teacher access. */
     @Transactional
     public StaffResponse createStaff(UUID schoolId, UUID tenantId, UUID createdBy, CreateStaffRequest request, boolean byAdmin) {
         // Phones are stored as +234XXXXXXXXXX
@@ -243,6 +243,9 @@ public class StaffService {
             staff.setEmail(request.getEmail());
         }
 
+        if (request.getPrimaryRole() != null && request.getPrimaryRole() != staff.getPrimaryRole() && request.getPrimaryRole().isSeniorOffice()) {
+            throw new BusinessException(request.getPrimaryRole().getDisplayName() + " " + StaffRole.SENIOR_OFFICE_NOTE);
+        }
         if (request.getFirstName() != null) staff.setFirstName(request.getFirstName());
         if (request.getLastName() != null) staff.setLastName(request.getLastName());
         if (request.getPhone() != null) staff.setPhone(request.getPhone());
@@ -274,8 +277,18 @@ public class StaffService {
 
         if (request.getDepartment() != null) staff.setDepartment(request.getDepartment());
         if (request.getHighestQualification() != null) staff.setHighestQualification(request.getHighestQualification());
-        if (request.getTrcnLicenseNumber() != null) staff.setTrcnLicenseNumber(request.getTrcnLicenseNumber());
-        if (request.getTrcnVerified() != null) staff.setTrcnVerified(request.getTrcnVerified());
+        if (request.getTrcnLicenseNumber() != null) {
+            String number = request.getTrcnLicenseNumber().trim();
+            // A tick belongs to the number that was checked, so a new number starts unchecked
+            if (!number.equals(staff.getTrcnLicenseNumber())) staff.setTrcnVerified(false);
+            staff.setTrcnLicenseNumber(number.isEmpty() ? null : number);
+        }
+        if (request.getTrcnVerified() != null) {
+            if (request.getTrcnVerified() && (staff.getTrcnLicenseNumber() == null || staff.getTrcnLicenseNumber().isBlank())) {
+                throw new BusinessException("Enter the TRCN number before marking it as verified.");
+            }
+            staff.setTrcnVerified(request.getTrcnVerified());
+        }
         if (request.getDateOfBirth() != null) staff.setDateOfBirth(request.getDateOfBirth());
         if (request.getGender() != null) staff.setGender(request.getGender());
         if (request.getNextOfKin() != null) staff.setNextOfKin(request.getNextOfKin());
@@ -352,8 +365,9 @@ public class StaffService {
     }
 
     @Transactional(readOnly = true)
+    /** The job titles a school can give. Senior offices are the tenant admin's (Staff & Appointees). */
     public List<StaffRole> getRolesForSection(SchoolSection section) {
-        return StaffRole.getRolesForTier(section.getTierName());
+        return StaffRole.getRolesForTier(section.getTierName()).stream().filter(r -> !r.isSeniorOffice()).toList();
     }
 
     @Transactional
@@ -414,7 +428,12 @@ public class StaffService {
         long count = staffRepository.countBySchoolId(schoolId);
         String sectionCode = section.getCode();
         String schoolCode = schoolId.toString().substring(0, 8).toUpperCase();
-        return String.format("%s-%s-%05d", schoolCode, sectionCode, count + 1);
+        // Someone deleted, or moved to another school, leaves the count lower than the last number given
+        String number;
+        do {
+            number = String.format("%s-%s-%05d", schoolCode, sectionCode, ++count);
+        } while (staffRepository.existsByStaffNumber(number));
+        return number;
     }
 
     private void releaseClass(Staff staff, String why, UUID by) {
@@ -425,7 +444,7 @@ public class StaffService {
         java.util.Set<String> roles = auth == null ? java.util.Set.of()
                 : auth.getAuthorities().stream().map(a -> a.getAuthority()).collect(java.util.stream.Collectors.toSet());
         String role = roles.contains("ROLE_SCHOOL_ADMIN") ? "SCHOOL_ADMIN" : roles.contains("ROLE_PRINCIPAL") ? "PRINCIPAL"
-                : roles.contains("ROLE_HEAD_TEACHER") ? "HEAD_TEACHER" : "SCHOOL_ADMIN";
+                : roles.contains("ROLE_HEAD_TEACHER") ? "HEAD_TEACHER" : roles.contains("ROLE_TENANT_ADMIN") ? "TENANT_ADMIN" : "SCHOOL_ADMIN";
         List<String> released = service.releaseLeader(staff, why, new com.school.attendance.classmanagement.dto.ArmActor(by, name, role));
         if (!released.isEmpty()) log.info("{} no longer leads {}", staff.getFullName(), released);
     }

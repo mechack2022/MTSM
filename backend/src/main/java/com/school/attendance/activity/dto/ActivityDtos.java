@@ -16,6 +16,9 @@ public final class ActivityDtos {
                       String area, String areaLabel, String action, String target, String outcome, boolean important, String note,
                       List<Detail> details, String ip, String device, Integer durationMs, String source) {}
 
+    /** One thing a staff member did in the school, for their profile: no address, device or details. */
+    public record StaffAction(Instant at, String area, String action, String target) {}
+
     public record ActivityPage(List<Row> rows, long total, int page, int size) {}
 
     public record Option(String id, String label) {}

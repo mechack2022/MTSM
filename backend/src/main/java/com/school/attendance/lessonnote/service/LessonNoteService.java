@@ -462,6 +462,22 @@ public class LessonNoteService {
         return new ReviewWeek(term, teaching.allTerms(), weeks, w, list, t, byWeek, teachers);
     }
 
+    /** For a staff profile: the notes this teacher owes for the weeks that have started, and how many were submitted. */
+    @Transactional(readOnly = true)
+    public TeacherTerm teacherTerm(Viewer v, UUID staffId) {
+        requireSupervisor(v);
+        staffRepository.findByIdAndDeletedAtIsNull(staffId).filter(s -> s.getSchoolId().equals(v.schoolId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Staff not found"));
+        TermRef term = term(null);
+        Set<String> taught = pairs(arms(term), staffId).keySet();
+        Set<Integer> due = weeks(v, term).stream().filter(w -> w.schoolDays() > 0 && (w.current() || w.past()))
+                .map(Week::number).collect(Collectors.toSet());
+        int in = (int) notes.findByTermIdAndStaffId(term.id(), staffId).stream()
+                .filter(n -> n.getStatus() != Status.DRAFT && due.contains(n.getWeek()) && taught.contains(n.getClassName() + "|" + n.getSubjectId()))
+                .count();
+        return new TeacherTerm(term.name(), term.session(), taught.size() * due.size(), in);
+    }
+
     @Transactional
     public Note approve(Viewer v, UUID id, ReviewRequest req) {
         requireSupervisor(v);

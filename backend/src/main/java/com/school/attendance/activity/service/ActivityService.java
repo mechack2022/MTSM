@@ -18,9 +18,11 @@ import com.school.attendance.activity.dto.ActivityDtos.Row;
 import com.school.attendance.activity.dto.ActivityDtos.SchoolOption;
 import com.school.attendance.activity.dto.ActivityDtos.SchoolPulse;
 import com.school.attendance.activity.dto.ActivityDtos.SchoolSize;
+import com.school.attendance.activity.dto.ActivityDtos.StaffAction;
 import com.school.attendance.activity.dto.ActivityDtos.Today;
 import com.school.attendance.activity.dto.ActivityDtos.Totals;
 import com.school.attendance.activity.service.ActivityRecorder.Detail;
+import com.school.attendance.common.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -42,7 +44,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** Reads the activity log across every tenant. Only for the platform admin (see ActivityController). */
+/**
+ * Reads the activity log across every tenant. Only for the platform admin (see ActivityController), except
+ * {@link #ofStaff}, which a school's leaders see on a profile (StaffActivityController).
+ */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -62,6 +67,22 @@ public class ActivityService {
 
     private final NamedParameterJdbcTemplate jdbc;
     private final ObjectMapper json;
+
+    /**
+     * The latest things a staff member did as staff of this school. Left out: what they did as a parent, their
+     * messages to the help desk, and anything refused or failed.
+     */
+    public List<StaffAction> ofStaff(UUID schoolId, UUID staffId) {
+        MapSqlParameterSource args = new MapSqlParameterSource("staff", staffId).addValue("school", schoolId);
+        if (count("select count(*) from staff where id = :staff and school_id = :school and deleted_at is null", args) == 0) {
+            throw new ResourceNotFoundException("Staff not found");
+        }
+        return jdbc.query("select a.happened_at, a.area, a.action, a.target from platform_activities a"
+                + " join staff p on p.id = :staff and a.user_id = cast(p.user_id as varchar)"
+                + " where a.school_id = :school and a.outcome = 'DONE' and a.area <> 'SUPPORT' and a.user_role not in ('GUARDIAN', 'STUDENT')"
+                + NEWEST + " limit 8", args, (rs, i) -> new StaffAction(rs.getTimestamp("happened_at").toInstant(),
+                rs.getString("area"), rs.getString("action"), rs.getString("target")));
+    }
 
     /** show: all, attention, refused or errors */
     public record Search(String text, UUID tenantId, UUID schoolId, String area, String show, LocalDate from, LocalDate to) {}

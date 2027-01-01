@@ -125,6 +125,12 @@ public class LessonNoteController {
         return service.review(AttendanceViewers.of(jwt), termId, week);
     }
 
+    @GetMapping("/staff/{staffId}/term")
+    @PreAuthorize(LEADERS)
+    public TeacherTerm teacherTerm(@PathVariable UUID staffId, @AuthenticationPrincipal Jwt jwt) {
+        return service.teacherTerm(AttendanceViewers.of(jwt), staffId);
+    }
+
     @PostMapping("/{id}/approve")
     @PreAuthorize(LEADERS)
     public Note approve(@PathVariable UUID id, @RequestBody(required = false) ReviewRequest req, @AuthenticationPrincipal Jwt jwt) {

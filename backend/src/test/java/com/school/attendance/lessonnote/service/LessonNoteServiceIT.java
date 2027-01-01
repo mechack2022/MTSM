@@ -277,6 +277,26 @@ class LessonNoteServiceIT {
     }
 
     @Test
+    void aProfileCountsTheNotesOwedSoFar() {
+        int subjectsTaught = lessons.mine(asAda, now.getId()).lines().size();
+        long started = lessons.mine(asAda, now.getId()).weeks().stream().filter(w -> w.schoolDays() > 0 && (w.current() || w.past())).count();
+        TeacherTerm before = lessons.teacherTerm(asHead, ada.getId());
+        assertThat(before.expected()).isEqualTo((int) (subjectsTaught * started)).isPositive();
+        assertThat(before.in()).isZero();
+        lessons.saveNote(asAda, now.getId(), JSS2, maths, 1, new NoteRequest("Draft only", null, full()));
+        assertThat(lessons.teacherTerm(asHead, ada.getId()).in()).isZero();
+        lessons.submit(asAda, now.getId(), JSS2, maths, 1, new NoteRequest("Fractions", null, full()));
+        // A week that hasn't started isn't owed yet, so a note sent early doesn't count either
+        lessons.submit(asAda, now.getId(), JSS2, maths, 8, new NoteRequest("Early", null, full()));
+        assertThat(lessons.teacherTerm(asHead, ada.getId()).in()).isEqualTo(1);
+        assertThat(lessons.teacherTerm(asHead, bola.getId()).expected()).isZero();
+        assertThatThrownBy(() -> lessons.teacherTerm(asAda, ada.getId())).isInstanceOf(BusinessException.class);
+        Viewer elsewhere = new Viewer(tenant, UUID.randomUUID(), UUID.randomUUID(), "Other Head", "HEAD_TEACHER", true);
+        assertThatThrownBy(() -> lessons.teacherTerm(elsewhere, ada.getId()))
+                .isInstanceOf(com.school.attendance.common.exception.ResourceNotFoundException.class);
+    }
+
+    @Test
     void aTemplateChangeLeavesStartedNotesAlone() {
         int week = 1;
         lessons.saveNote(asAda, now.getId(), JSS2, maths, week, new NoteRequest("Numbers", null, Map.of("OBJECTIVES", "Count")));

@@ -334,6 +334,25 @@ class AppointeeServiceIT {
     }
 
     @Test
+    void aTrcnTickBelongsToTheNumberThatWasChecked() {
+        Staff tobi = person(north, "Tobi", StaffRole.ENGLISH_TEACHER, "TEACHER", true);
+        tobi.setTrcnLicenseNumber(null);
+        assertThatThrownBy(() -> trcn(tobi, null, true)).isInstanceOf(BusinessException.class).hasMessageContaining("TRCN number");
+        trcn(tobi, " TRCN/1 ", true);
+        assertThat(tobi.getTrcnLicenseNumber()).isEqualTo("TRCN/1");
+        assertThat(tobi.getTrcnVerified()).isTrue();
+        trcn(tobi, "TRCN/1", null);
+        assertThat(tobi.getTrcnVerified()).isTrue();
+        trcn(tobi, "TRCN/2", null);
+        assertThat(tobi.getTrcnVerified()).isFalse();
+    }
+
+    private void trcn(Staff s, String number, Boolean verified) {
+        staffService.updateStaff(s.getId(), north.getId(), UUID.randomUUID(),
+                com.school.attendance.user.dto.UpdateStaffRequest.builder().trcnLicenseNumber(number).trcnVerified(verified).build());
+    }
+
+    @Test
     void suspendingStopsTheLoginAndRestoringOpensIt() {
         Staff musa = person(north, "Musa", StaffRole.PRINCIPAL, "PRINCIPAL", true);
         String login = musa.getUserId().toString();

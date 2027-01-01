@@ -15,6 +15,9 @@ For the platform (super) admin only. Tenant and school admins can't open these p
 
 **Not recorded:** what was typed in a form (so no passwords or medical details), ordinary page views, each answer saved during an entrance test, requests with an expired sign-in, and Keycloak sign-ins or failed sign-ins (planned).
 
+## What a school sees
+A school's leaders (School Admin, Principal, Head Teacher) see a staff member's last 8 actions on their staff dossier: what was done, to what, and when. Only work done in that school shows. Help desk messages, things the person did as a parent, refused or failed actions, addresses and devices never show there.
+
 ## Outcomes
 | Shown as | Meaning |
 |---|---|

@@ -11,11 +11,13 @@
 
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useStaffById, useUpdateStaff } from '@/hooks/use-staff'
+import { useStaffById, useStaffLogin, useStaffLoginAction, useUpdateStaff } from '@/hooks/use-staff'
 import toast from 'react-hot-toast'
 import { CodeSetLabel, CodeSetSelect } from '@/components/code-sets/CodeSetField'
+import type { UpdateStaffRequest } from '@/types/staff'
 import { PhoneInput } from '@/components/forms/PhoneInput'
 import { StaffAccessCard } from '@/components/staff/StaffAccessCard'
+import { QuickStatsCard, RecentActivityCard, ResponsibilitiesCard, TeachingWorkloadCard } from '@/components/staff/DossierCards'
 import { TeacherSubjectsCard } from '@/components/staff/TeacherSubjectsCard'
 
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -26,23 +28,63 @@ export default function EditStaffPage() {
   const navigate = useNavigate()
   const { staffId } = useParams<{ staffId: string }>()
   const [isEditing, setIsEditing] = useState(false)
+  const [draft, setDraft] = useState({ firstName: '', lastName: '', email: '', phone: '', dateOfBirth: '', gender: '', trcnLicenseNumber: '' })
+  const [trcnVerified, setTrcnVerified] = useState(false)
+  const [askReset, setAskReset] = useState(false)
 
   const { data: staffData, isLoading } = useStaffById(staffId || null)
   const updateStaff = useUpdateStaff()
 
-  const handleUpdateEmploymentStatus = async (newStatus: string) => {
-    if (!staffData) return
+  const login = useStaffLogin(staffId || null)
+  const loginAction = useStaffLoginAction(staffId || '')
+  const hasLogin = login.data?.state === 'ACTIVE' || login.data?.state === 'DISABLED'
 
-    try {
-      await updateStaff.mutateAsync({
-        id: staffData.id,
-        data: { employmentStatus: newStatus }
-      })
-      toast.success(`Staff status updated to ${newStatus}`)
-    } catch (error) {
-      toast.error('Failed to update staff status')
-    }
+  // useUpdateStaff says how each save went
+  const handleUpdateEmploymentStatus = (newStatus: NonNullable<UpdateStaffRequest['employmentStatus']>) => {
+    if (staffData) updateStaff.mutate({ id: staffData.id, data: { employmentStatus: newStatus } })
   }
+
+  const startEditing = () => {
+    if (!staffData) return
+    setDraft({
+      firstName: staffData.firstName,
+      lastName: staffData.lastName,
+      email: staffData.email,
+      phone: staffData.phone ?? '',
+      dateOfBirth: staffData.dateOfBirth ?? '',
+      gender: staffData.gender ?? '',
+      trcnLicenseNumber: staffData.trcnLicenseNumber ?? '',
+    })
+    setTrcnVerified(!!staffData.trcnVerified)
+    setIsEditing(true)
+  }
+
+  const saveChanges = () => {
+    if (!staffData) return
+    const d = { ...draft, firstName: draft.firstName.trim(), lastName: draft.lastName.trim(), email: draft.email.trim(), trcnLicenseNumber: draft.trcnLicenseNumber.trim() }
+    if (!d.firstName || !d.lastName) return toast.error('Enter their first and last name')
+    if (!d.email) return toast.error('Enter their email address')
+    // Send only what changed
+    const data: UpdateStaffRequest = {}
+    for (const key of Object.keys(d) as (keyof typeof d)[]) {
+      if (d[key] === (staffData[key] ?? '')) continue
+      if (!d[key]) return toast.error('A detail already on record can be changed but not left empty')
+      data[key] = d[key]
+    }
+    // A new number starts unchecked on the server, so its tick is always sent with it
+    if (trcnVerified !== !!staffData.trcnVerified || data.trcnLicenseNumber) data.trcnVerified = trcnVerified
+    if (!Object.keys(data).length) return setIsEditing(false)
+    updateStaff.mutate({ id: staffData.id, data }, { onSuccess: () => setIsEditing(false) })
+  }
+
+  const resetPassword = () =>
+    loginAction.mutate({ kind: 'resend' }, {
+      onSuccess: (res) => {
+        setAskReset(false)
+        if (res.invitationSent === false) toast.error('The new password is set, but the email did not go out. Check the email settings, then try again.')
+        else toast.success('A new temporary password has been emailed to them')
+      },
+    })
 
   if (isLoading) {
     return (
@@ -104,18 +146,28 @@ export default function EditStaffPage() {
                     </span>
                   </div>
                   <p className="text-sm text-[var(--md-sys-color-on-surface-variant,#44474e)]">
-                    Staff Number: {staffData.staffNumber} · <CodeSetLabel codeSet="STAFF_DEPARTMENT" value={staffData.department} fallback="General" />
+                    Staff Number: {staffData.staffNumber} · <CodeSetLabel codeSet="STAFF_DEPARTMENT" value={staffData.department} fallback={staffData.department || 'Department not recorded'} />
                   </p>
                 </div>
                 <div className="flex gap-2">
+                  {isEditing && (
+                    <button
+                      onClick={() => setIsEditing(false)}
+                      disabled={updateStaff.isPending}
+                      className="px-4 py-2.5 rounded-lg border border-gray-300 text-gray-700 font-semibold text-sm hover:bg-gray-50 transition-all disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+                  )}
                   <button
-                    onClick={() => setIsEditing(!isEditing)}
-                    className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--md-sys-color-primary,#1976d2)] hover:bg-blue-700 text-white font-semibold text-sm transition-all shadow-md hover:shadow-lg"
+                    onClick={isEditing ? saveChanges : startEditing}
+                    disabled={updateStaff.isPending}
+                    className="disabled:opacity-60 flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--md-sys-color-primary,#1976d2)] hover:bg-blue-700 text-white font-semibold text-sm transition-all shadow-md hover:shadow-lg"
                   >
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                     </svg>
-                    {isEditing ? 'Save Changes' : 'Edit Dossier'}
+                    {!isEditing ? 'Edit Dossier' : updateStaff.isPending ? 'Saving…' : 'Save Changes'}
                   </button>
                 </div>
               </div>
@@ -136,7 +188,7 @@ export default function EditStaffPage() {
                       alt={formatPersonName(staffData.fullName)}
                       className="w-32 h-32 rounded-full object-cover border-4 border-blue-100"
                     />
-                    <button className="flex items-center gap-2 px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-medium transition-all">
+                    <button disabled title="Staff photos are not stored yet" className="disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 px-4 py-2 rounded-lg bg-gray-100 text-gray-700 text-sm font-medium transition-all">
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
                       </svg>
@@ -156,11 +208,24 @@ export default function EditStaffPage() {
                         Full Name
                       </label>
                       {isEditing ? (
-                        <input
-                          type="text"
-                          defaultValue={staffData.fullName}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-                        />
+                        <div className="grid grid-cols-2 gap-2">
+                          <input
+                            type="text"
+                            aria-label="First name"
+                            placeholder="First name"
+                            value={draft.firstName}
+                            onChange={(e) => setDraft({ ...draft, firstName: e.target.value })}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                          />
+                          <input
+                            type="text"
+                            aria-label="Last name"
+                            placeholder="Last name"
+                            value={draft.lastName}
+                            onChange={(e) => setDraft({ ...draft, lastName: e.target.value })}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                          />
+                        </div>
                       ) : (
                         <p className="text-sm font-medium text-gray-900">{formatPersonName(staffData.fullName)}</p>
                       )}
@@ -170,14 +235,18 @@ export default function EditStaffPage() {
                       <label className="text-xs font-semibold text-gray-600 uppercase block mb-1">
                         Email Address
                       </label>
-                      {isEditing ? (
+                      {isEditing && !staffData.userId ? (
                         <input
                           type="email"
-                          defaultValue={staffData.email}
+                          value={draft.email}
+                          onChange={(e) => setDraft({ ...draft, email: e.target.value })}
                           className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                         />
                       ) : (
-                        <p className="text-sm font-medium text-gray-900">{staffData.email}</p>
+                        <p className="text-sm font-medium text-gray-900 break-all">{staffData.email}</p>
+                      )}
+                      {isEditing && staffData.userId && (
+                        <p className="text-xs text-gray-500 mt-1">They sign in with this email, so it can't be changed here.</p>
                       )}
                     </div>
 
@@ -189,10 +258,11 @@ export default function EditStaffPage() {
                         <PhoneInput
                           name="phone"
                           defaultValue={staffData.phone}
+                          onChange={(phone) => setDraft((d) => ({ ...d, phone }))}
                           className="w-full pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                         />
                       ) : (
-                        <p className="text-sm font-medium text-gray-900">{staffData.phone}</p>
+                        <p className="text-sm font-medium text-gray-900">{staffData.phone || 'Not provided'}</p>
                       )}
                     </div>
 
@@ -203,16 +273,15 @@ export default function EditStaffPage() {
                       {isEditing ? (
                         <input
                           type="date"
-                          defaultValue={staffData.dateOfBirth}
+                          value={draft.dateOfBirth}
+                          onChange={(e) => setDraft({ ...draft, dateOfBirth: e.target.value })}
                           className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                         />
                       ) : (
                         <p className="text-sm font-medium text-gray-900">
-                          {new Date(staffData.dateOfBirth).toLocaleDateString('en-GB', {
-                            day: 'numeric',
-                            month: 'long',
-                            year: 'numeric',
-                          })}
+                          {staffData.dateOfBirth
+                            ? new Date(staffData.dateOfBirth).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+                            : 'Not provided'}
                         </p>
                       )}
                     </div>
@@ -225,7 +294,8 @@ export default function EditStaffPage() {
                         <CodeSetSelect
                           codeSet="GENDER"
                           name="gender"
-                          defaultValue={staffData.gender ?? ''}
+                          value={draft.gender}
+                          onChange={(gender) => setDraft((d) => ({ ...d, gender }))}
                           includeRetired
                           placeholder="Select gender"
                           className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
@@ -256,7 +326,7 @@ export default function EditStaffPage() {
                         Emergency Contact
                       </label>
                       <p className="text-sm font-medium text-gray-900">
-                        {staffData.nextOfKin?.phone || staffData.phone || 'Not provided'}
+                        {staffData.nextOfKin?.phone || 'Not provided'}
                       </p>
                     </div>
                   </div>
@@ -282,7 +352,7 @@ export default function EditStaffPage() {
                         Department
                       </label>
                       <p className="text-sm font-medium text-gray-900">
-                        <CodeSetLabel codeSet="STAFF_DEPARTMENT" value={staffData.department} fallback="General" />
+                        <CodeSetLabel codeSet="STAFF_DEPARTMENT" value={staffData.department} fallback={staffData.department || 'Not recorded'} />
                       </p>
                     </div>
                     <div>
@@ -296,7 +366,7 @@ export default function EditStaffPage() {
                               month: 'long',
                               year: 'numeric',
                             })
-                          : 'Pending activation'}
+                          : 'Not recorded'}
                       </p>
                     </div>
                     <div>
@@ -304,104 +374,14 @@ export default function EditStaffPage() {
                         Employment Type
                       </label>
                       <p className="text-sm font-medium text-gray-900">
-                        <CodeSetLabel codeSet="EMPLOYMENT_TYPE" value={staffData.employmentType} fallback="Full Time" />
+                        <CodeSetLabel codeSet="EMPLOYMENT_TYPE" value={staffData.employmentType} fallback={staffData.employmentType || 'Not recorded'} />
                       </p>
                     </div>
                   </div>
                 </div>
 
-                {/* Teaching Schedule & Workload */}
-                <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
-                  <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-sm font-bold text-[var(--md-sys-color-on-surface,#1a1c1e)] uppercase tracking-wide">
-                      Teaching Schedule & Workload
-                    </h3>
-                    <span className="text-xs font-semibold text-gray-600">Current Term</span>
-                  </div>
-
-                  {/* Workload Meter */}
-                  <div className="mb-6 p-4 bg-blue-50 rounded-lg">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-sm font-semibold text-gray-700">Weekly Workload</span>
-                      <span className="text-lg font-bold text-blue-600">18/24 hours</span>
-                    </div>
-                    <div className="w-full bg-gray-200 rounded-full h-3">
-                      <div className="bg-blue-600 h-3 rounded-full" style={{ width: '75%' }}></div>
-                    </div>
-                    <p className="text-xs text-gray-600 mt-2">75% capacity · 6 hours available</p>
-                  </div>
-
-                  {/* Class Assignments */}
-                  <div className="space-y-3">
-                    <h4 className="text-xs font-semibold text-gray-600 uppercase">Class Assignments</h4>
-
-                    <div className="p-3 border border-gray-200 rounded-lg hover:border-blue-300 transition-all">
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-sm font-semibold text-gray-900">SSS 3 Physics</span>
-                        <span className="text-xs font-bold text-blue-600">6 hrs/week</span>
-                      </div>
-                      <p className="text-xs text-gray-600">Monday, Wednesday, Friday · 8:00 AM - 10:00 AM</p>
-                    </div>
-
-                    <div className="p-3 border border-gray-200 rounded-lg hover:border-blue-300 transition-all">
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-sm font-semibold text-gray-900">SSS 2 Physics</span>
-                        <span className="text-xs font-bold text-blue-600">5 hrs/week</span>
-                      </div>
-                      <p className="text-xs text-gray-600">Tuesday, Thursday · 10:30 AM - 1:00 PM</p>
-                    </div>
-
-                    <div className="p-3 border border-gray-200 rounded-lg hover:border-blue-300 transition-all">
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-sm font-semibold text-gray-900">SSS 1 Intro to Engineering</span>
-                        <span className="text-xs font-bold text-blue-600">4 hrs/week</span>
-                      </div>
-                      <p className="text-xs text-gray-600">Wednesday, Friday · 2:00 PM - 4:00 PM</p>
-                    </div>
-
-                    <div className="p-3 border border-gray-200 rounded-lg hover:border-blue-300 transition-all">
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-sm font-semibold text-gray-900">STEM Club (Extra-curricular)</span>
-                        <span className="text-xs font-bold text-purple-600">3 hrs/week</span>
-                      </div>
-                      <p className="text-xs text-gray-600">Thursday · 3:00 PM - 6:00 PM</p>
-                    </div>
-                  </div>
-
-                  <button className="mt-4 w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-gray-300 text-gray-700 text-sm font-medium hover:bg-gray-50 transition-all">
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                    </svg>
-                    Modify Teaching Assignment
-                  </button>
-                </div>
-
-                {/* Additional Responsibilities */}
-                <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
-                  <h3 className="text-sm font-bold text-[var(--md-sys-color-on-surface,#1a1c1e)] uppercase tracking-wide mb-4">
-                    Additional Responsibilities
-                  </h3>
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2">
-                      <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                      </svg>
-                      <span className="text-sm text-gray-700">STEM Club Coordinator</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                      </svg>
-                      <span className="text-sm text-gray-700">Science Department Deputy HOD</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                      </svg>
-                      <span className="text-sm text-gray-700">Examination Oversight Committee</span>
-                    </div>
-                  </div>
-                </div>
+                <TeachingWorkloadCard staffId={staffData.id} />
+                <ResponsibilitiesCard staffId={staffData.id} />
               </div>
 
               {/* Column 3: Credentials & Administrative Actions (3 cols) */}
@@ -428,33 +408,59 @@ export default function EditStaffPage() {
                         <span className={`text-xs font-bold uppercase ${
                           staffData.trcnVerified ? 'text-green-700' : 'text-amber-700'
                         }`}>
-                          {staffData.trcnVerified ? 'TRCN Verified' : 'TRCN Pending'}
+                          {staffData.trcnVerified ? 'TRCN Verified' : 'TRCN Not Verified'}
                         </span>
                       </div>
                       <p className="text-sm font-semibold text-gray-900 mb-0.5">
                         {staffData.trcnLicenseNumber || 'Not provided'}
                       </p>
                       <p className="text-xs text-gray-600">
-                        {staffData.trcnVerified ? 'Lagos State MoE Verified' : 'Verification in progress'}
+                        {staffData.trcnVerified ? 'Marked as verified by the school' : staffData.trcnLicenseNumber ? 'Number given, not checked yet' : 'No TRCN number on record'}
                       </p>
+                      {isEditing && (
+                        <div className="mt-3 space-y-2">
+                          <input
+                            type="text"
+                            aria-label="TRCN number"
+                            placeholder="TRCN number"
+                            value={draft.trcnLicenseNumber}
+                            onChange={(e) => {
+                              // A tick belongs to the number that was checked
+                              setDraft({ ...draft, trcnLicenseNumber: e.target.value })
+                              setTrcnVerified(false)
+                            }}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                          />
+                          <label className="flex items-start gap-2 text-xs text-gray-700">
+                            <input
+                              type="checkbox"
+                              checked={trcnVerified}
+                              disabled={!draft.trcnLicenseNumber.trim()}
+                              onChange={(e) => setTrcnVerified(e.target.checked)}
+                              className="mt-0.5"
+                            />
+                            We have checked this number with TRCN
+                          </label>
+                        </div>
+                      )}
                     </div>
 
                     <div className="space-y-2">
-                      <button className="w-full flex items-center justify-between px-3 py-2 rounded-lg border border-gray-300 hover:border-blue-400 hover:bg-blue-50 transition-all">
+                      <button disabled title="Certificates are not stored yet" className="disabled:opacity-50 disabled:cursor-not-allowed w-full flex items-center justify-between px-3 py-2 rounded-lg border border-gray-300">
                         <span className="text-xs font-medium text-gray-700">View TRCN Certificate</span>
                         <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                         </svg>
                       </button>
 
-                      <button className="w-full flex items-center justify-between px-3 py-2 rounded-lg border border-gray-300 hover:border-blue-400 hover:bg-blue-50 transition-all">
+                      <button disabled title="Certificates are not stored yet" className="disabled:opacity-50 disabled:cursor-not-allowed w-full flex items-center justify-between px-3 py-2 rounded-lg border border-gray-300">
                         <span className="text-xs font-medium text-gray-700">View Police Clearance</span>
                         <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                         </svg>
                       </button>
 
-                      <button className="w-full flex items-center justify-between px-3 py-2 rounded-lg border border-gray-300 hover:border-blue-400 hover:bg-blue-50 transition-all">
+                      <button disabled title="Certificates are not stored yet" className="disabled:opacity-50 disabled:cursor-not-allowed w-full flex items-center justify-between px-3 py-2 rounded-lg border border-gray-300">
                         <span className="text-xs font-medium text-gray-700">Medical Fitness Certificate</span>
                         <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
@@ -471,14 +477,41 @@ export default function EditStaffPage() {
                   </h3>
 
                   <div className="space-y-2">
-                    <button className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg bg-white hover:bg-purple-50 text-left transition-all border border-transparent hover:border-purple-200">
+                    <button
+                      onClick={() => setAskReset(true)}
+                      disabled={!hasLogin || loginAction.isPending}
+                      title={login.data && !hasLogin ? 'They have no login yet' : undefined}
+                      className="disabled:opacity-50 w-full flex items-center gap-3 px-3 py-2.5 rounded-lg bg-white hover:bg-purple-50 text-left transition-all border border-transparent hover:border-purple-200">
                       <svg className="w-4 h-4 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
                       </svg>
                       <span className="text-sm font-medium text-gray-900">Reset Portal Password</span>
                     </button>
+                    {askReset && (
+                      <div className="rounded-lg border border-purple-200 bg-white p-3">
+                        <p className="text-xs text-gray-700">
+                          This emails a new temporary password to <b className="break-all">{staffData.email}</b>. Their current password stops working.
+                        </p>
+                        <div className="mt-2 flex gap-2">
+                          <button
+                            onClick={resetPassword}
+                            disabled={loginAction.isPending}
+                            className="flex-1 px-3 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold disabled:opacity-50"
+                          >
+                            {loginAction.isPending ? 'Working…' : 'Confirm'}
+                          </button>
+                          <button
+                            onClick={() => setAskReset(false)}
+                            disabled={loginAction.isPending}
+                            className="px-3 py-2 rounded-lg border border-gray-300 text-sm text-gray-700 hover:bg-gray-50"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
-                    <button className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg bg-white hover:bg-purple-50 text-left transition-all border border-transparent hover:border-purple-200">
+                    <button disabled title="ID badges are not available yet" className="disabled:opacity-50 disabled:cursor-not-allowed w-full flex items-center gap-3 px-3 py-2.5 rounded-lg bg-white text-left transition-all border border-transparent hover:border-purple-200">
                       <svg className="w-4 h-4 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2" />
                       </svg>
@@ -537,76 +570,11 @@ export default function EditStaffPage() {
                   </div>
                 </div>
 
-                {/* Quick Stats */}
-                <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
-                  <h3 className="text-sm font-bold text-[var(--md-sys-color-on-surface,#1a1c1e)] uppercase tracking-wide mb-4">
-                    Quick Stats
-                  </h3>
-                  <div className="space-y-3">
-                    <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-xs text-gray-600">Attendance Rate</span>
-                        <span className="text-sm font-bold text-green-600">98.5%</span>
-                      </div>
-                      <div className="w-full bg-gray-200 rounded-full h-2">
-                        <div className="bg-green-600 h-2 rounded-full" style={{ width: '98.5%' }}></div>
-                      </div>
-                    </div>
-                    <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-xs text-gray-600">Lesson Plans (Current Term)</span>
-                        <span className="text-sm font-bold text-blue-600">24/24</span>
-                      </div>
-                      <div className="w-full bg-gray-200 rounded-full h-2">
-                        <div className="bg-blue-600 h-2 rounded-full" style={{ width: '100%' }}></div>
-                      </div>
-                    </div>
-                    <div className="pt-2 border-t border-gray-200">
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="text-gray-600">Leave Days Remaining</span>
-                        <span className="font-bold text-gray-900">18 days</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                <QuickStatsCard staffId={staffData.id} />
               </div>
             </div>
 
-            {/* Activity Log */}
-            <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
-              <h3 className="text-sm font-bold text-[var(--md-sys-color-on-surface,#1a1c1e)] uppercase tracking-wide mb-4">
-                Recent Activity Log
-              </h3>
-              <div className="space-y-3">
-                <div className="flex items-start gap-3 p-3 rounded-lg hover:bg-gray-50 transition-all">
-                  <div className="w-2 h-2 rounded-full bg-blue-600 mt-1.5"></div>
-                  <div className="flex-1">
-                    <p className="text-sm text-gray-900">
-                      <span className="font-semibold">Lesson plan submitted</span> for SSS 3 Physics (Week 8)
-                    </p>
-                    <p className="text-xs text-gray-500">2 hours ago</p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-3 p-3 rounded-lg hover:bg-gray-50 transition-all">
-                  <div className="w-2 h-2 rounded-full bg-green-600 mt-1.5"></div>
-                  <div className="flex-1">
-                    <p className="text-sm text-gray-900">
-                      <span className="font-semibold">Attendance marked</span> for all assigned classes
-                    </p>
-                    <p className="text-xs text-gray-500">5 hours ago</p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-3 p-3 rounded-lg hover:bg-gray-50 transition-all">
-                  <div className="w-2 h-2 rounded-full bg-purple-600 mt-1.5"></div>
-                  <div className="flex-1">
-                    <p className="text-sm text-gray-900">
-                      <span className="font-semibold">Grade submissions</span> completed for SSS 2 Mid-term Assessment
-                    </p>
-                    <p className="text-xs text-gray-500">Yesterday at 4:32 PM</p>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <RecentActivityCard staffId={staffData.id} />
           </div>
         </main>
         <PageFooter />

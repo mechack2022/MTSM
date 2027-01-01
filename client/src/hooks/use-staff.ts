@@ -213,6 +213,15 @@ export function useStaffLogin(staffId: string | null) {
   })
 }
 
+export interface StaffAction { at: string; area: string; action: string; target: string | null }
+
+/** The latest things they did in the school, newest first */
+export const useStaffActivity = (staffId: string) =>
+  useQuery({
+    queryKey: ['staff', staffId, 'activity'],
+    queryFn: async () => (await api.get<StaffAction[]>(`/staff/${staffId}/activity`)).data!,
+  })
+
 /** Create a login, resend its email, or change the app access */
 export function useStaffLoginAction(staffId: string) {
   const queryClient = useQueryClient()

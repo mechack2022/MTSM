@@ -277,8 +277,18 @@ public class StaffService {
 
         if (request.getDepartment() != null) staff.setDepartment(request.getDepartment());
         if (request.getHighestQualification() != null) staff.setHighestQualification(request.getHighestQualification());
-        if (request.getTrcnLicenseNumber() != null) staff.setTrcnLicenseNumber(request.getTrcnLicenseNumber());
-        if (request.getTrcnVerified() != null) staff.setTrcnVerified(request.getTrcnVerified());
+        if (request.getTrcnLicenseNumber() != null) {
+            String number = request.getTrcnLicenseNumber().trim();
+            // A tick belongs to the number that was checked, so a new number starts unchecked
+            if (!number.equals(staff.getTrcnLicenseNumber())) staff.setTrcnVerified(false);
+            staff.setTrcnLicenseNumber(number.isEmpty() ? null : number);
+        }
+        if (request.getTrcnVerified() != null) {
+            if (request.getTrcnVerified() && (staff.getTrcnLicenseNumber() == null || staff.getTrcnLicenseNumber().isBlank())) {
+                throw new BusinessException("Enter the TRCN number before marking it as verified.");
+            }
+            staff.setTrcnVerified(request.getTrcnVerified());
+        }
         if (request.getDateOfBirth() != null) staff.setDateOfBirth(request.getDateOfBirth());
         if (request.getGender() != null) staff.setGender(request.getGender());
         if (request.getNextOfKin() != null) staff.setNextOfKin(request.getNextOfKin());

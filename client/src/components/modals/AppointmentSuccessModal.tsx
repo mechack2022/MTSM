@@ -18,6 +18,9 @@ interface AppointmentSuccessModalProps {
 export default function AppointmentSuccessModal({ isOpen, onClose, result, resending, onResend }: AppointmentSuccessModalProps) {
   if (!isOpen || !result) return null
   const { person, emailSent } = result
+  // Someone who was already on the staff keeps the login they had
+  const keeps = emailSent === null
+  const waiting = person.status === 'PENDING'
 
   return (
     <>
@@ -60,7 +63,7 @@ export default function AppointmentSuccessModal({ isOpen, onClose, result, resen
                 </h2>
                 <p className="text-sm text-gray-600 mt-1 leading-relaxed">
                   <span className="font-semibold text-gray-900">{formatPersonName(person.name)}</span>{' '}
-                  {emailSent ? 'is appointed, and their sign-in details have been emailed to them.' : 'is appointed, but the login email could not be sent. Use Resend Login Email below.'}
+                  {keeps ? `is now ${person.jobLabel} of ${formatOrgName(person.school)}.` : emailSent ? 'is appointed, and their sign-in details have been emailed to them.' : 'is appointed, but the login email could not be sent. Use Resend Login Email below.'}
                 </p>
               </div>
             </div>
@@ -132,15 +135,15 @@ export default function AppointmentSuccessModal({ isOpen, onClose, result, resen
                       </svg>
                     </div>
                     <div className="flex flex-col">
-                      <span className="text-xs font-semibold text-gray-900">Login Email</span>
-                      <span className="text-xs text-gray-600">{emailSent ? 'Sent to' : 'Not sent to'} {person.email}</span>
+                      <span className="text-xs font-semibold text-gray-900">{keeps ? 'Login' : 'Login Email'}</span>
+                      <span className="text-xs text-gray-600">{keeps ? 'Same email and password as before:' : emailSent ? 'Sent to' : 'Not sent to'} {person.email}</span>
                     </div>
                   </div>
-                  <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${emailSent ? 'bg-teal-100 text-teal-700' : 'bg-red-100 text-red-700'}`}>
+                  <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${keeps || emailSent ? 'bg-teal-100 text-teal-700' : 'bg-red-100 text-red-700'}`}>
                     <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={emailSent ? 'M5 13l4 4L19 7' : 'M6 18L18 6M6 6l12 12'} />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={keeps || emailSent ? 'M5 13l4 4L19 7' : 'M6 18L18 6M6 6l12 12'} />
                     </svg>
-                    <span>{emailSent ? 'Sent' : 'Not sent'}</span>
+                    <span>{keeps ? 'Kept' : emailSent ? 'Sent' : 'Not sent'}</span>
                   </div>
                 </div>
 
@@ -153,12 +156,12 @@ export default function AppointmentSuccessModal({ isOpen, onClose, result, resen
                       </svg>
                     </div>
                     <div className="flex flex-col">
-                      <span className="text-xs font-semibold text-gray-900">First Sign-in</span>
-                      <span className="text-xs text-gray-600">They choose their own password. The temporary one is only in their email</span>
+                      <span className="text-xs font-semibold text-gray-900">{waiting ? 'First Sign-in' : 'Next Sign-in'}</span>
+                      <span className="text-xs text-gray-600">{waiting ? 'They choose their own password. The temporary one is only in their email' : 'They sign out and in again to see their new menu'}</span>
                     </div>
                   </div>
                   <span className="px-2.5 py-1 rounded-full bg-gray-200 text-gray-700 text-[11px] font-bold">
-                    Pending
+                    {waiting ? 'Pending' : 'Needed'}
                   </span>
                 </div>
               </div>
@@ -167,6 +170,7 @@ export default function AppointmentSuccessModal({ isOpen, onClose, result, resen
 
           {/* 4. Actions Footer */}
           <div className="p-6 bg-gray-50 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-inner">
+            {waiting ? (
             <button
               onClick={onResend}
               disabled={resending}
@@ -181,6 +185,7 @@ export default function AppointmentSuccessModal({ isOpen, onClose, result, resen
               </svg>
               <span>{resending ? 'Sending...' : 'Resend Login Email'}</span>
             </button>
+            ) : <span />}
             <button
               onClick={onClose}
               className="w-full sm:w-auto px-6 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-all shadow-md"

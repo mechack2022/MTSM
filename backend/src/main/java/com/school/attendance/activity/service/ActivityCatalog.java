@@ -80,6 +80,7 @@ public final class ActivityCatalog {
             on("POST /staff/{id}/login/resend", Area.STAFF, "Sent a staff login email again"),
             key("PUT /staff/{id}/access", Area.STAFF, "Changed what a staff member can do"),
             key("POST /appointees", Area.STAFF, "Appointed a school leader"),
+            key("POST /appointees/{id}/appoint", Area.STAFF, "Appointed a staff member as a school leader"),
             on("PUT /appointees/{id}", Area.STAFF, "Changed a school leader's details"),
             key("POST /appointees/{id}/reassign", Area.STAFF, "Reassigned a school leader"),
             key("POST /appointees/{id}/suspend", Area.STAFF, "Suspended a school leader"),

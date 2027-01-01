@@ -61,6 +61,11 @@ public class StaffController {
             return ResponseEntity.badRequest().body(error);
         }
 
+        if (request.getPrimaryRole().isSeniorOffice()) {
+            throw new com.school.attendance.common.exception.BusinessException(
+                    request.getPrimaryRole().getDisplayName() + " " + StaffRole.SENIOR_OFFICE_NOTE);
+        }
+
         StaffResponse response = staffService.createStaff(
                 UUID.fromString(schoolId),
                 UUID.fromString(tenantId),

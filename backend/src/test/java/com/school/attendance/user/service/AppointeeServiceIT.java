@@ -86,6 +86,7 @@ class AppointeeServiceIT {
     @MockBean TeacherSubjectService teacherSubjects;
     @MockBean ClassArmRepository arms;
     @Autowired AppointeeService service;
+    @Autowired StaffService staffService;
     @Autowired StaffRepository staff;
     @Autowired UserRepository users;
     @Autowired EntityManager em;
@@ -266,9 +267,70 @@ class AppointeeServiceIT {
         assertThatThrownBy(() -> service.reassign(musa.getId(), new Reassign(south.getId(), StaffRole.PRINCIPAL, null, true)))
                 .isInstanceOf(BusinessException.class).hasMessageContaining("class teacher of SSS 1A");
         assertThat(musa.getSchoolId()).isEqualTo(north.getId());
-        service.reassign(musa.getId(), new Reassign(north.getId(), StaffRole.REGISTRAR, null, false)); // another office, same school
-        assertThat(musa.getAccessRole()).isEqualTo("REGISTRAR");
+        // A Registrar's login has no class register
+        assertThatThrownBy(() -> service.reassign(musa.getId(), new Reassign(north.getId(), StaffRole.REGISTRAR, null, false)))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("before they become Registrar");
+        service.reassign(musa.getId(), new Reassign(north.getId(), StaffRole.VICE_PRINCIPAL, null, false)); // another office, same school
+        assertThat(musa.getAccessRole()).isEqualTo("HEAD_TEACHER");
         verify(keycloak, never()).setUserAttribute(any(), any(), any());
+    }
+
+    @Test
+    void aTeacherAlreadyInTheSystemIsAppointedOnTheSameRecordAndLogin() {
+        Staff tobi = person(north, "Tobi", StaffRole.ENGLISH_TEACHER, "TEACHER", true);
+        ClassArm arm = new ClassArm();
+        arm.setFullName("SSS 1A");
+        doReturn(List.of(arm)).when(arms).findBySchoolIdAndLeadCaregiver(north.getId(), tobi.getId());
+
+        Result r = service.appointExisting(tobi.getId(), new AppointExisting(north.getId(), StaffRole.PRINCIPAL)); // keeps the class
+
+        assertThat(r.person().id()).isEqualTo(tobi.getId());
+        assertThat(r.person().appointee()).isTrue();
+        assertThat(r.person().status()).isEqualTo("ACTIVE");
+        assertThat(r.emailSent()).isNull();
+        verify(keycloak).replaceRealmRole(eq(tobi.getUserId().toString()), eq("principal"), any());
+        verify(keycloak, never()).createUserWithTenantAndSchool(any(), any(), any(), any(), any(), any(), any());
+        verify(keycloak, never()).setUserPassword(any(), any(), anyBoolean());
+        assertThat(staff.findAll()).hasSize(1);
+        assertThat(trail()).singleElement().satisfies(a -> {
+            assertThat(a.getEventTitle()).isEqualTo("Leader appointed");
+            assertThat(a.getChangeTo()).isEqualTo("Principal, North");
+        });
+        assertThatThrownBy(() -> service.appointExisting(tobi.getId(), new AppointExisting(south.getId(), StaffRole.PRINCIPAL)))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("class teacher of SSS 1A");
+    }
+
+    @Test
+    void appointingStaffWithoutALoginMakesOneAndAnotherTenantsStaffAreNotFound() {
+        Staff kemi = person(north, "Kemi", StaffRole.ENGLISH_TEACHER, "TEACHER", false);
+        kemi.setUserId(null);
+
+        Result r = service.appointExisting(kemi.getId(), new AppointExisting(south.getId(), StaffRole.BURSAR));
+
+        assertThat(r.emailSent()).isTrue();
+        assertThat(kemi.getSchoolId()).isEqualTo(south.getId());
+        verify(keycloak).assignRealmRoleStrict(kemi.getUserId().toString(), "staff");
+        UUID theirs = person(elsewhere, "Zara", StaffRole.ENGLISH_TEACHER, "TEACHER", true).getId();
+        assertThatThrownBy(() -> service.appointExisting(theirs, new AppointExisting(north.getId(), StaffRole.PRINCIPAL)))
+                .isInstanceOf(ResourceNotFoundException.class);
+        Staff gone = person(north, "Sule", StaffRole.ENGLISH_TEACHER, "TEACHER", true);
+        gone.setEmploymentStatus("TERMINATED");
+        assertThatThrownBy(() -> service.appointExisting(gone.getId(), new AppointExisting(north.getId(), StaffRole.PRINCIPAL)))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void aSchoolCannotGiveASeniorOfficeButKeepsTheLeadersItHas() {
+        assertThat(staffService.getRolesForSection(SchoolSection.JUNIOR_SECONDARY)).contains(StaffRole.FORM_TUTOR, StaffRole.HEAD_OF_DEPARTMENT)
+                .doesNotContainAnyElementsOf(StaffRole.SENIOR_OFFICES);
+        Staff tobi = person(north, "Tobi", StaffRole.ENGLISH_TEACHER, "TEACHER", true);
+        assertThatThrownBy(() -> staffService.updateStaff(tobi.getId(), north.getId(), UUID.randomUUID(),
+                com.school.attendance.user.dto.UpdateStaffRequest.builder().primaryRole(StaffRole.BURSAR).build()))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("Tenant Admin");
+        Staff musa = person(north, "Musa", StaffRole.PRINCIPAL, "PRINCIPAL", true);
+        staffService.updateStaff(musa.getId(), north.getId(), UUID.randomUUID(),
+                com.school.attendance.user.dto.UpdateStaffRequest.builder().primaryRole(StaffRole.PRINCIPAL).firstName("Moses").build());
+        assertThat(musa.getFirstName()).isEqualTo("Moses");
     }
 
     @Test

@@ -2,6 +2,8 @@
 
 The tenant admin appoints and looks after the leaders of every campus: Principal, Vice Principal, Head Teacher, Bursar and Registrar. Teachers and other staff belong to their school; they are listed under **All Staff** but only the school changes them.
 
+Schools can't give these five offices themselves: they are not in the job titles on Add Staff, and the staff import refuses them. A school adds the person with another job title, and the tenant admin then appoints them. Leaders who already hold an office keep it.
+
 ## What the page shows
 - **Total Appointees**: the leaders above, anyone a school gave a leader's access, and each school's School Admin.
 - **Campuses Covered**: campuses with a Principal or Head Teacher working there now.
@@ -9,7 +11,16 @@ The tenant admin appoints and looks after the leaders of every campus: Principal
 - **Export CSV** downloads the people listed at that moment.
 
 ## Appoint
-1. Press **Appoint Staff**, type the name, email and phone, and choose the campus and office. Only offices that fit the campus's sections are shown.
+Press **Appoint Staff** and choose who it is.
+
+**Existing staff**: someone already working at one of your campuses, such as a teacher.
+1. Search by name, email, staff ID, role or campus, and pick them.
+2. Choose the campus (theirs is filled in) and the office.
+3. They keep their staff record, staff number, email and password. They and the School Admin get an email, and their new menu shows after they sign out and in. Anyone without a login gets one.
+4. A new Principal, Vice Principal or Head Teacher can keep their class and lessons at the same campus. A Bursar or Registrar can't, because their login has no class or teaching pages: the school hands these over first. Another campus follows the rules under **Reassign**.
+
+**New person**: someone not in the system yet.
+1. Type the name, email and phone, and choose the campus and office. Only offices that fit the campus's sections are shown.
 2. The system makes the staff record, its staff number and the login, and emails the sign-in details. The temporary password is only in that email.
 3. The person shows as **Pending** until they sign in. **Resend** sends a new temporary password.
 

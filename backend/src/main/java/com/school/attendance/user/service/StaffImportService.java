@@ -132,6 +132,7 @@ public class StaffImportService {
             if (jobText != null) {
                 job = jobTitle(jobText);
                 if (job == null) problems.add("Unknown job title '" + jobText + "'. See the job titles in the sample file.");
+                else if (job.isSeniorOffice()) problems.add(job.getDisplayName() + " " + StaffRole.SENIOR_OFFICE_NOTE);
                 else if (section != null && !job.isApplicableForTier(section.getTierName())) {
                     problems.add(job.getDisplayName() + " isn't a job title in " + section.getDisplayName() + ".");
                 }

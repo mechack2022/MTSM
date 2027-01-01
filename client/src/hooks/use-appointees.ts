@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import api from '@/lib/api-client'
-import type { AppointeeOverview, AppointeeResult, AppointRequest, EditAppointeeRequest, ReassignRequest } from '@/lib/appointees/types'
+import type { AppointeeOverview, AppointeeResult, AppointExistingRequest, AppointRequest, EditAppointeeRequest, ReassignRequest } from '@/lib/appointees/types'
 
 const KEY = ['appointees']
 
@@ -21,6 +21,7 @@ function useChange<T>(send: (v: T) => Promise<{ data?: unknown }>) {
 }
 
 export const useAppoint = () => useChange((r: AppointRequest) => api.post('/appointees', r))
+export const useAppointExisting = () => useChange(({ id, ...r }: AppointExistingRequest) => api.post(`/appointees/${id}/appoint`, r))
 export const useEditAppointee = () => useChange(({ id, ...r }: EditAppointeeRequest & { id: string }) => api.put(`/appointees/${id}`, r))
 export const useReassignAppointee = () => useChange(({ id, ...r }: ReassignRequest & { id: string }) => api.post(`/appointees/${id}/reassign`, r))
 export const useSuspendAppointee = () => useChange((r: { id: string; suspend: boolean }) => api.post(`/appointees/${r.id}/${r.suspend ? 'suspend' : 'restore'}`))

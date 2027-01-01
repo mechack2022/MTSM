@@ -1,23 +1,26 @@
 // ============================================================================
 // APPOINT STAFF MEMBER MODAL
 // ============================================================================
-// The tenant admin appoints a school's leader: the staff record, their login and
-// the email with their sign-in details are made when this is sent.
+// The tenant admin appoints a school's leader: someone already on a school's staff,
+// who keeps their record and login, or a new person, whose staff record, login and
+// sign-in email are made when this is sent.
 
 import { useEffect, useState, FormEvent } from 'react'
 import { PhoneInput } from '@/components/forms/PhoneInput'
-import { formatOrgName } from '@/lib/format-name'
+import { formatOrgName, formatPersonName } from '@/lib/format-name'
 import { phoneFieldError } from '@/lib/validations/phone'
-import type { AppointeeCampus, AppointeeJob, AppointRequest, JobCode } from '@/lib/appointees/types'
+import { initialsOf, works, type Appointee, type AppointeeCampus, type AppointeeJob, type AppointExistingRequest, type AppointRequest, type JobCode } from '@/lib/appointees/types'
 
 interface AppointStaffModalProps {
   isOpen: boolean
   onClose: () => void
   campuses: AppointeeCampus[]
   jobs: AppointeeJob[]
+  people: Appointee[]
   isSubmitting: boolean
   /** The page closes the pop-up once it is saved; on an error the form keeps what was typed. */
   onSubmit: (data: AppointRequest) => void
+  onSubmitExisting: (data: AppointExistingRequest) => void
 }
 
 const OFFICES: { code: JobCode; title: string; text: string }[] = [
@@ -28,7 +31,7 @@ const OFFICES: { code: JobCode; title: string; text: string }[] = [
   { code: 'REGISTRAR', title: 'Campus Administrator / Registrar', text: 'Admissions & Learner Records' },
 ]
 
-export default function AppointStaffModal({ isOpen, onClose, campuses, jobs, isSubmitting, onSubmit }: AppointStaffModalProps) {
+export default function AppointStaffModal({ isOpen, onClose, campuses, jobs, people, isSubmitting, onSubmit, onSubmitExisting }: AppointStaffModalProps) {
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
@@ -37,10 +40,20 @@ export default function AppointStaffModal({ isOpen, onClose, campuses, jobs, isS
   const [nameError, setNameError] = useState<string | null>(null)
   const [phoneError, setPhoneError] = useState<string | null>(null)
 
+  const [mode, setMode] = useState<'existing' | 'new'>('existing')
+  const [search, setSearch] = useState('')
+  const [picked, setPicked] = useState<Appointee | null>(null)
+  const [emailOwner, setEmailOwner] = useState<Appointee | null>(null)
+
+  const staff = people.filter((p) => p.kind === 'STAFF' && works(p))
+  const q = search.trim().toLowerCase()
+  const found = staff.filter((p) => !q || [p.name, p.email, p.staffNumber ?? '', p.school, p.jobLabel].some((v) => v.toLowerCase().includes(q)))
+
   // A fresh form each time it opens, on the first campus still without a leader
   useEffect(() => {
     if (!isOpen) return
     setFullName(''); setEmail(''); setPhone(''); setNameError(null); setPhoneError(null)
+    setMode(staff.length ? 'existing' : 'new'); setSearch(''); setPicked(null); setEmailOwner(null)
     setCampus((campuses.find((c) => !c.led) ?? campuses[0])?.id ?? '')
     setRole('PRINCIPAL')
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -49,15 +62,32 @@ export default function AppointStaffModal({ isOpen, onClose, campuses, jobs, isS
   const offered = campuses.find((c) => c.id === campus)?.jobs ?? []
   const offices = OFFICES.filter((o) => offered.includes(o.code))
   const job = offices.some((o) => o.code === role) ? role : offices[0]?.code
-  const access = jobs.find((j) => j.code === job)?.accessLabel
+  const existing = mode === 'existing'
+  const access = existing && picked?.accessLabel === 'School Admin' ? picked.accessLabel : jobs.find((j) => j.code === job)?.accessLabel
+  const moves = existing && !!picked && picked.schoolId !== campus
+  const same = existing && !!picked && !moves && picked.job === job
+
+  const pick = (p: Appointee) => {
+    setPicked(p)
+    setCampus(p.schoolId)
+    setMode('existing')
+    setEmailOwner(null)
+  }
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
+    if (isSubmitting) return
+    if (existing) {
+      if (picked && job && !same) onSubmitExisting({ id: picked.id, schoolId: campus, job })
+      return
+    }
+    const owner = staff.find((p) => p.email.toLowerCase() === email.trim().toLowerCase()) ?? null
+    setEmailOwner(owner)
     const noName = fullName.trim().split(/\s+/).length < 2 ? 'Enter the first name and the last name' : null
     const noPhone = phoneFieldError(phone, { required: true })
     setNameError(noName)
     setPhoneError(noPhone)
-    if (noName || noPhone || !campus || !job || isSubmitting) return
+    if (owner || noName || noPhone || !campus || !job) return
     onSubmit({ fullName: fullName.trim(), email: email.trim(), phone, schoolId: campus, job })
   }
 
@@ -109,7 +139,79 @@ export default function AppointStaffModal({ isOpen, onClose, campuses, jobs, isS
               <span className="text-sm font-bold text-gray-900">Senior Executive Appointee Information</span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Someone already in the system, or a new person */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Who are you appointing?">
+              {([['existing', 'Existing staff', 'Already on the staff of one of your campuses'], ['new', 'New person', 'Not in the system yet']] as const).map(([value, title, text]) => {
+                const on = mode === value
+                return (
+                  <label key={value} className={`relative flex items-start p-3 rounded-xl border-2 cursor-pointer transition-all ${
+                    on ? 'border-blue-600 bg-blue-50' : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50'
+                  }`}>
+                    <input checked={on} className="sr-only peer" name="appointWho" type="radio" value={value} onChange={() => setMode(value)} />
+                    <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center mr-2.5 mt-0.5 flex-shrink-0 ${
+                      on ? 'border-blue-600 bg-blue-600' : 'border-gray-300 bg-white'
+                    }`}>
+                      <span className={`w-1.5 h-1.5 rounded-full bg-white ${on ? 'opacity-100' : 'opacity-0'}`}></span>
+                    </div>
+                    <div className="flex flex-col min-w-0">
+                      <span className={`text-xs font-bold leading-snug ${on ? 'text-blue-600' : 'text-gray-900'}`}>{title}</span>
+                      <span className="text-[11px] text-gray-600 leading-tight mt-0.5">{text}</span>
+                    </div>
+                  </label>
+                )
+              })}
+            </div>
+
+            {existing && (picked ? (
+              <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center shrink-0">{initialsOf(picked.name)}</div>
+                <div className="flex flex-col min-w-0 flex-1">
+                  <span className="text-sm font-semibold text-gray-900 truncate">{formatPersonName(picked.name)}</span>
+                  <span className="text-xs text-gray-600 truncate">{picked.jobLabel}, {formatOrgName(picked.school)}</span>
+                  <span className="text-xs text-gray-500 truncate">{picked.email}</span>
+                </div>
+                <button type="button" onClick={() => setPicked(null)} className="px-2.5 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100 rounded-lg transition-colors">Change</button>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <div className="relative flex items-center">
+                  <svg className="w-4 h-4 absolute left-3.5 text-gray-500 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                  </svg>
+                  <input
+                    className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-300 bg-gray-50 focus:bg-white text-gray-900 placeholder:text-gray-500 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none transition-all"
+                    aria-label="Search staff"
+                    placeholder="Search by name, email, staff ID, role or campus"
+                    type="text"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault() }}
+                  />
+                </div>
+                <div className="max-h-52 overflow-y-auto rounded-xl border border-gray-200 divide-y divide-gray-100">
+                  {found.map((p) => (
+                    <button key={p.id} type="button" onClick={() => pick(p)} className="w-full text-left px-3 py-2 flex items-center gap-3 hover:bg-gray-50 transition-colors">
+                      <span className="w-8 h-8 rounded-full bg-blue-100 text-blue-700 text-[11px] font-bold flex items-center justify-center shrink-0">{initialsOf(p.name)}</span>
+                      <span className="flex flex-col min-w-0 flex-1">
+                        <span className="text-sm font-semibold text-gray-900 truncate">{formatPersonName(p.name)}</span>
+                        <span className="text-xs text-gray-500 truncate">{p.email}</span>
+                      </span>
+                      <span className="flex flex-col items-end min-w-0 max-w-[45%]">
+                        <span className="text-xs font-medium text-gray-700 truncate max-w-full">{p.jobLabel}</span>
+                        <span className="text-[11px] text-gray-500 truncate max-w-full">{formatOrgName(p.school)}</span>
+                      </span>
+                    </button>
+                  ))}
+                  {!found.length && (
+                    <p className="px-3 py-6 text-center text-xs text-gray-500">
+                      {staff.length ? 'Nobody matches this search.' : 'No staff have been added yet.'} Choose <strong>New person</strong> to add someone.
+                    </p>
+                  )}
+                </div>
+              </div>
+            ))}
+
+            {!existing && <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Full Legal Name */}
               <div className="md:col-span-2 space-y-1.5">
                 <label className="block text-xs font-semibold text-gray-900" htmlFor="fullName">Full Legal Name</label>
@@ -144,9 +246,15 @@ export default function AppointStaffModal({ isOpen, onClose, campuses, jobs, isS
                     required
                     type="email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => { setEmail(e.target.value); setEmailOwner(null) }}
                   />
                 </div>
+                {emailOwner && (
+                  <span className="block text-[11px] text-red-600">
+                    This is {formatPersonName(emailOwner.name)}, already on the staff of {formatOrgName(emailOwner.school)}.{' '}
+                    <button type="button" onClick={() => pick(emailOwner)} className="font-bold underline">Appoint them</button>
+                  </span>
+                )}
               </div>
 
               {/* Nigerian Mobile Phone */}
@@ -162,7 +270,7 @@ export default function AppointStaffModal({ isOpen, onClose, campuses, jobs, isS
                 />
                 <span className="block text-[11px] text-gray-600">Kept on their staff record. Sign-in details go to the email</span>
               </div>
-            </div>
+            </div>}
           </div>
 
           {/* SECTION 2: Role & Campus Assignment */}
@@ -226,7 +334,9 @@ export default function AppointStaffModal({ isOpen, onClose, campuses, jobs, isS
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
                 <p className="text-[11px] text-gray-600 leading-relaxed">
-                  <strong className="text-gray-900 font-semibold">Notice:</strong> {access ? `This login will have ${access} access. ` : ''}Teachers and support staff are added by the school itself, in its own portal.
+                  <strong className="text-gray-900 font-semibold">Notice:</strong> {same ? `${formatPersonName(picked!.name)} already holds this office here. Choose another office or campus. ` : ''}
+                  {moves ? `${formatPersonName(picked!.name)} leaves ${formatOrgName(picked!.school)} at once. Their class and lessons there must be handed over first. ` : ''}
+                  {access ? `This login will have ${access} access. ` : ''}Teachers and support staff are added by the school itself, in its own portal.
                 </p>
               </div>
             </div>
@@ -253,7 +363,7 @@ export default function AppointStaffModal({ isOpen, onClose, campuses, jobs, isS
                       id="staffId"
                       readOnly
                       type="text"
-                      value="Given automatically when you appoint"
+                      value={!existing ? 'Given automatically when you appoint' : picked ? picked.staffNumber ?? '—' : 'Stays the same'}
                     />
                   </div>
                 </div>
@@ -270,7 +380,7 @@ export default function AppointStaffModal({ isOpen, onClose, campuses, jobs, isS
                   </div>
                   <div className="flex flex-col min-w-0">
                     <span className="text-xs font-bold text-gray-900">Email</span>
-                    <span className="text-[11px] text-gray-600 leading-tight">Sends their sign-in details to the address above</span>
+                    <span className="text-[11px] text-gray-600 leading-tight">{existing ? 'Tells them and the School Admin. Their email and password stay the same' : 'Sends their sign-in details to the address above'}</span>
                   </div>
                 </div>
               </div>
@@ -293,7 +403,7 @@ export default function AppointStaffModal({ isOpen, onClose, campuses, jobs, isS
               const form = document.getElementById('appointStaffForm') as HTMLFormElement
               if (form) form.requestSubmit()
             }}
-            disabled={isSubmitting || !job}
+            disabled={isSubmitting || !job || (existing && (!picked || same))}
             className="w-full sm:w-auto px-5 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm flex items-center justify-center gap-1.5 transition-all transform active:scale-[0.98] disabled:opacity-50"
             type="button"
           >
@@ -307,7 +417,7 @@ export default function AppointStaffModal({ isOpen, onClose, campuses, jobs, isS
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
                 </svg>
-                <span>+ Appoint Senior Leader &amp; Send Login</span>
+                <span>{existing ? '+ Appoint Senior Leader' : <>+ Appoint Senior Leader &amp; Send Login</>}</span>
               </>
             )}
           </button>

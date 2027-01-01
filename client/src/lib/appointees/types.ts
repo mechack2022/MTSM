@@ -28,6 +28,8 @@ export interface AppointeeOverview { people: Appointee[]; campuses: AppointeeCam
 export interface AppointeeResult { person: Appointee; emailSent: boolean | null }
 
 export interface AppointRequest { fullName: string; email: string; phone: string; schoolId: string; job: JobCode }
+/** Someone already on a school's staff, by their id */
+export interface AppointExistingRequest { id: string; schoolId: string; job: JobCode }
 export interface EditAppointeeRequest { fullName: string; email: string; phone: string | null; job: string }
 export interface ReassignRequest { schoolId: string; job: string; note: string; emailThem: boolean }
 

@@ -65,8 +65,7 @@ import java.util.stream.Collectors;
 public class AppointeeService {
 
     /** The offices a tenant admin fills, in the order the page shows them. */
-    static final List<StaffRole> OFFICES = List.of(StaffRole.PRINCIPAL, StaffRole.VICE_PRINCIPAL, StaffRole.HEAD_TEACHER,
-            StaffRole.BURSAR, StaffRole.REGISTRAR);
+    static final List<StaffRole> OFFICES = StaffRole.SENIOR_OFFICES;
 
     private final TenantContext context;
     private final StaffService staffService;
@@ -183,6 +182,13 @@ public class AppointeeService {
         return new Result(person(staff, school), staff.getInvitationSentAt() != null);
     }
 
+    /** Someone already on the staff of a school of the tenant: they keep their record, email and password. */
+    @Transactional
+    public Result appointExisting(UUID id, AppointExisting r) {
+        Staff staff = mine(id);
+        return change(staff, r.schoolId(), r.job(), null, true, isAppointee(staff) ? "Leader reassigned" : "Leader appointed");
+    }
+
     @Transactional
     public Result edit(UUID id, Edit r) {
         Staff staff = appointee(id);
@@ -229,16 +235,20 @@ public class AppointeeService {
     /** Another campus, another office, or both. It happens at once: the login opens the new school from the next sign-in. */
     @Transactional
     public Result reassign(UUID id, Reassign r) {
-        Staff staff = appointee(id);
+        return change(appointee(id), r.schoolId(), r.job(), r.note(), r.emailThem(), "Leader reassigned");
+    }
+
+    private Result change(Staff staff, UUID toSchool, StaffRole job, String typedNote, boolean emailThem, String title) {
+        UUID id = staff.getId();
         School from = school(staff.getSchoolId());
-        School to = school(r.schoolId());
+        School to = school(toSchool);
         boolean moves = !from.getId().equals(to.getId());
         StaffRole oldJob = staff.getPrimaryRole();
-        if (!moves && oldJob == r.job()) throw new BusinessException("Choose a different campus or a different office.");
-        if (!works(staff)) throw new BusinessException("Restore " + staff.getFullName() + "'s access before reassigning them.");
-        requireOffice(to, r.job());
+        if (!moves && oldJob == job) throw new BusinessException("Choose a different campus or a different office.");
+        if (!works(staff)) throw new BusinessException("Restore " + staff.getFullName() + "'s access first.");
+        requireOffice(to, job);
         if (moves) {
-            requireNothingLeft(staff, from);
+            requireNothingLeft(staff, from, "they can move");
             staff.setSchoolId(to.getId());
             // Today may already be on the old school's staff register, so the new one starts tomorrow
             staff.setDateOfEmployment(LocalDate.now().plusDays(1));
@@ -248,14 +258,17 @@ public class AppointeeService {
                 teacherSubjects.save(s);
             });
         }
-        giveOffice(staff, to, r.job());
-        String note = r.note() == null || r.note().isBlank() ? null : r.note().trim();
-        record(staff, to, "Leader reassigned", staff.getFullName() + " is now " + title(r.job()) + " of " + to.getName() + ".",
-                title(oldJob) + ", " + from.getName(), title(r.job()) + ", " + to.getName(), note);
+        giveOffice(staff, to, job);
+        String note = typedNote == null || typedNote.isBlank() ? null : typedNote.trim();
+        record(staff, to, title, staff.getFullName() + " is now " + title(job) + " of " + to.getName() + ".",
+                title(oldJob) + ", " + from.getName(), title(job) + ", " + to.getName(), note);
         staffRepository.flush();
         if (moves && hasLogin(staff)) keycloak.setUserAttribute(staff.getUserId().toString(), "school_id", to.getId().toString());
-        if (r.emailThem()) tellThem(staff, to, r.job(), moves, note);
-        return new Result(person(staff, to), null);
+        // Some staff records were added without a login
+        Boolean sent = hasLogin(staff) ? null
+                : staffService.createLogin(id, to.getId(), caller(), AccessRole.valueOf(staff.getAccessRole()), true).invitationSent();
+        if (emailThem) tellThem(staff, to, job, moves, note);
+        return new Result(person(staff, to), sent);
     }
 
     @Transactional
@@ -302,17 +315,23 @@ public class AppointeeService {
         boolean newJob = staff.getPrimaryRole() != job;
         SchoolSection section = sectionFor(school.getId(), job, staff.getSchoolSection());
         if (section == null) requireOffice(school, job);
+        AccessRole access = AccessRole.defaultFor(job);
+        // These logins have no class register, teaching or meetings pages, so nothing may be left on them
+        if (newJob && (access == AccessRole.STAFF || access == AccessRole.REGISTRAR)
+                && !AccessRole.SCHOOL_ADMIN.name().equals(staff.getAccessRole())) {
+            requireNothingLeft(staff, school, "they become " + title(job));
+        }
         staff.setSchoolSection(section);
         staff.setPrimaryRole(job);
         staff.setUpdatedBy(caller());
         staffRepository.save(staff);
         if (newJob && !AccessRole.SCHOOL_ADMIN.name().equals(staff.getAccessRole())) {
-            staffService.changeAccess(staff.getId(), school.getId(), caller(), AccessRole.defaultFor(job), true);
+            staffService.changeAccess(staff.getId(), school.getId(), caller(), access, true);
         }
     }
 
     /** Classes, lessons and meetings stay at the old school, so someone there has to take them over first. */
-    private void requireNothingLeft(Staff staff, School from) {
+    private void requireNothingLeft(Staff staff, School from, String before) {
         List<String> left = new ArrayList<>();
         List<String> arms = classArms.findBySchoolIdAndLeadCaregiver(from.getId(), staff.getId()).stream().map(ClassArm::getFullName).toList();
         if (!arms.isEmpty()) left.add("class teacher of " + String.join(", ", arms));
@@ -329,7 +348,7 @@ public class AppointeeService {
         if (booked > 0) left.add("due to meet parents (" + booked + ")");
         if (!left.isEmpty()) {
             throw new BusinessException(staff.getFullName() + " is still " + String.join(" and ", left) + ". "
-                    + from.getName() + " must hand this over before they can move.");
+                    + from.getName() + " must hand this over before " + before + ".");
         }
     }
 
@@ -337,7 +356,8 @@ public class AppointeeService {
         String line = staff.getFullName() + " is now " + title(job) + " of " + to.getName() + ".";
         String why = note == null ? "" : "\n\nNote: " + note;
         String own = "Dear " + staff.getFirstName() + ",\n\nYou are now " + title(job) + " of " + to.getName() + "."
-                + (moves ? " Sign out and in again to open your new school. Your email and password stay the same." : "") + why;
+                + (moves ? " Sign out and in again to open your new school." : " Sign out and in again to see your new menu.")
+                + " Your email and password stay the same." + why;
         String admin = users.findById(to.getSchoolHeadUserId()).map(User::getEmail).orElse(null);
         Runnable job2 = () -> {
             mail(staff.getEmail(), "Your new appointment: " + to.getName(), own);
@@ -425,10 +445,14 @@ public class AppointeeService {
 
     /** Someone else's staff are "not found"; a school's own staff are not the tenant admin's to change. */
     private Staff appointee(UUID id) {
-        Staff s = staffRepository.findByIdAndDeletedAtIsNull(id).filter(x -> x.getTenantId().equals(tenant()))
-                .orElseThrow(() -> new ResourceNotFoundException("Person not found"));
+        Staff s = mine(id);
         if (!isAppointee(s)) throw new BusinessException(s.getFullName() + " is managed by their school.");
         return s;
+    }
+
+    private Staff mine(UUID id) {
+        return staffRepository.findByIdAndDeletedAtIsNull(id).filter(x -> x.getTenantId().equals(tenant()))
+                .orElseThrow(() -> new ResourceNotFoundException("Person not found"));
     }
 
     private School school(UUID id) {

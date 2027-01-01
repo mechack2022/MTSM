@@ -1,6 +1,7 @@
 package com.school.attendance.user.controller;
 
 import com.school.attendance.user.dto.AppointeeDtos.Appoint;
+import com.school.attendance.user.dto.AppointeeDtos.AppointExisting;
 import com.school.attendance.user.dto.AppointeeDtos.Edit;
 import com.school.attendance.user.dto.AppointeeDtos.Overview;
 import com.school.attendance.user.dto.AppointeeDtos.Reassign;
@@ -32,6 +33,12 @@ public class AppointeeController {
     @ResponseStatus(HttpStatus.CREATED)
     public Result appoint(@Valid @RequestBody Appoint request) {
         return service.appoint(request);
+    }
+
+    /** Someone who already works at one of the tenant's schools, a teacher for example. */
+    @PostMapping("/{id}/appoint")
+    public Result appointExisting(@PathVariable UUID id, @Valid @RequestBody AppointExisting request) {
+        return service.appointExisting(id, request);
     }
 
     @PutMapping("/{id}")

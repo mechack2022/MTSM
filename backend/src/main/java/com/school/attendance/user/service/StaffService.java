@@ -243,6 +243,9 @@ public class StaffService {
             staff.setEmail(request.getEmail());
         }
 
+        if (request.getPrimaryRole() != null && request.getPrimaryRole() != staff.getPrimaryRole() && request.getPrimaryRole().isSeniorOffice()) {
+            throw new BusinessException(request.getPrimaryRole().getDisplayName() + " " + StaffRole.SENIOR_OFFICE_NOTE);
+        }
         if (request.getFirstName() != null) staff.setFirstName(request.getFirstName());
         if (request.getLastName() != null) staff.setLastName(request.getLastName());
         if (request.getPhone() != null) staff.setPhone(request.getPhone());
@@ -352,8 +355,9 @@ public class StaffService {
     }
 
     @Transactional(readOnly = true)
+    /** The job titles a school can give. Senior offices are the tenant admin's (Staff & Appointees). */
     public List<StaffRole> getRolesForSection(SchoolSection section) {
-        return StaffRole.getRolesForTier(section.getTierName());
+        return StaffRole.getRolesForTier(section.getTierName()).stream().filter(r -> !r.isSeniorOffice()).toList();
     }
 
     @Transactional

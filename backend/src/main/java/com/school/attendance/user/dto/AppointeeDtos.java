@@ -39,6 +39,10 @@ public final class AppointeeDtos {
                           @NotNull(message = "Choose the campus") UUID schoolId,
                           @NotNull(message = "Choose the office") StaffRole job) {}
 
+    /** Someone already on a school's staff takes an office, at their own campus or another. */
+    public record AppointExisting(@NotNull(message = "Choose the campus") UUID schoolId,
+                                  @NotNull(message = "Choose the office") StaffRole job) {}
+
     public record Edit(@NotBlank(message = "Enter the full name") @Size(max = 200) String fullName,
                        @NotBlank(message = "Enter the email") @Email(message = "Invalid email format") @Size(max = 100) String email,
                        @NigerianPhone String phone,

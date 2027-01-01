@@ -16,8 +16,8 @@ import { PageFooter } from '@/components/layout/PageFooter'
 import { TablePager, usePagination } from '@/components/table/TablePager'
 import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
 import { errorMessage } from '@/components/code-sets/ui'
-import { useAppoint, useAppointees, useEditAppointee, useReassignAppointee, useResendAppointee, useSuspendAppointee } from '@/hooks/use-appointees'
-import { STATUS, initialsOf, works, type Appointee, type AppointeeResult, type AppointRequest, type EditAppointeeRequest, type ReassignRequest } from '@/lib/appointees/types'
+import { useAppoint, useAppointExisting, useAppointees, useEditAppointee, useReassignAppointee, useResendAppointee, useSuspendAppointee } from '@/hooks/use-appointees'
+import { STATUS, initialsOf, works, type Appointee, type AppointeeResult, type AppointExistingRequest, type AppointRequest, type EditAppointeeRequest, type ReassignRequest } from '@/lib/appointees/types'
 import { formatOrgName, formatPersonName } from '@/lib/format-name'
 import { displayPhone } from '@/lib/validations/phone'
 
@@ -56,6 +56,7 @@ const failed = (e: unknown) => { toast.error(errorMessage(e, 'That could not be 
 export default function StaffAppointeesPage() {
   const { data, isLoading, isError, refetch } = useAppointees()
   const appoint = useAppoint()
+  const appointExisting = useAppointExisting()
   const edit = useEditAppointee()
   const reassign = useReassignAppointee()
   const suspend = useSuspendAppointee()
@@ -112,6 +113,9 @@ export default function StaffAppointeesPage() {
 
   const handleAppointStaff = (r: AppointRequest) =>
     appoint.mutate(r, { onSuccess: (done) => { setOpen(null); setAppointed(done) }, onError: failed })
+
+  const handleAppointExisting = (r: AppointExistingRequest) =>
+    appointExisting.mutate(r, { onSuccess: (done) => { setOpen(null); setAppointed(done) }, onError: failed })
 
   const handleSaveStaff = (r: EditAppointeeRequest) =>
     selectedStaff && edit.mutate({ id: selectedStaff.id, ...r }, {
@@ -502,8 +506,10 @@ export default function StaffAppointeesPage() {
         onClose={() => setOpen(null)}
         campuses={campuses}
         jobs={jobs}
-        isSubmitting={appoint.isPending}
+        people={people}
+        isSubmitting={appoint.isPending || appointExisting.isPending}
         onSubmit={handleAppointStaff}
+        onSubmitExisting={handleAppointExisting}
       />
 
       <EditStaffModal

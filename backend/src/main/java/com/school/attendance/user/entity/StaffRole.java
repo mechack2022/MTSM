@@ -102,6 +102,19 @@ public enum StaffRole {
         return applicableTiers.contains("ALL") || applicableTiers.contains(tier);
     }
 
+    /**
+     * The school's senior offices. The tenant admin fills them on Staff & Appointees; a school can't
+     * add staff with one, import it or change someone to it.
+     */
+    public static final List<StaffRole> SENIOR_OFFICES = List.of(PRINCIPAL, VICE_PRINCIPAL, HEAD_TEACHER, BURSAR, REGISTRAR);
+
+    public static final String SENIOR_OFFICE_NOTE =
+            "is a senior office. The Tenant Admin appoints it on Staff & Appointees. Add them with their other job title first, and the Tenant Admin can then appoint them.";
+
+    public boolean isSeniorOffice() {
+        return SENIOR_OFFICES.contains(this);
+    }
+
     public boolean isTeachingRole() {
         return category.equals("EARLY_YEARS")
             || category.equals("PRIMARY")

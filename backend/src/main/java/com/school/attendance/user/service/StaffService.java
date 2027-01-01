@@ -55,7 +55,7 @@ public class StaffService {
         return createStaff(schoolId, tenantId, createdBy, request, true);
     }
 
-    /** {@code byAdmin}: the School Admin is adding. Only they give School Admin, Principal or Head Teacher access. */
+    /** {@code byAdmin}: the School Admin, or the Tenant Admin appointing a leader, is adding. Only they give School Admin, Principal or Head Teacher access. */
     @Transactional
     public StaffResponse createStaff(UUID schoolId, UUID tenantId, UUID createdBy, CreateStaffRequest request, boolean byAdmin) {
         // Phones are stored as +234XXXXXXXXXX
@@ -414,7 +414,12 @@ public class StaffService {
         long count = staffRepository.countBySchoolId(schoolId);
         String sectionCode = section.getCode();
         String schoolCode = schoolId.toString().substring(0, 8).toUpperCase();
-        return String.format("%s-%s-%05d", schoolCode, sectionCode, count + 1);
+        // Someone deleted, or moved to another school, leaves the count lower than the last number given
+        String number;
+        do {
+            number = String.format("%s-%s-%05d", schoolCode, sectionCode, ++count);
+        } while (staffRepository.existsByStaffNumber(number));
+        return number;
     }
 
     private void releaseClass(Staff staff, String why, UUID by) {
@@ -425,7 +430,7 @@ public class StaffService {
         java.util.Set<String> roles = auth == null ? java.util.Set.of()
                 : auth.getAuthorities().stream().map(a -> a.getAuthority()).collect(java.util.stream.Collectors.toSet());
         String role = roles.contains("ROLE_SCHOOL_ADMIN") ? "SCHOOL_ADMIN" : roles.contains("ROLE_PRINCIPAL") ? "PRINCIPAL"
-                : roles.contains("ROLE_HEAD_TEACHER") ? "HEAD_TEACHER" : "SCHOOL_ADMIN";
+                : roles.contains("ROLE_HEAD_TEACHER") ? "HEAD_TEACHER" : roles.contains("ROLE_TENANT_ADMIN") ? "TENANT_ADMIN" : "SCHOOL_ADMIN";
         List<String> released = service.releaseLeader(staff, why, new com.school.attendance.classmanagement.dto.ArmActor(by, name, role));
         if (!released.isEmpty()) log.info("{} no longer leads {}", staff.getFullName(), released);
     }

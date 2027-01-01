@@ -1,12 +1,12 @@
 // ============================================================================
 // STAFF & APPOINTEES PAGE
 // ============================================================================
-// Tenant Admin page to manage appointed school leadership and staff
-// across all campuses
+// The tenant admin's leaders in every campus: School Admins, principals, head
+// teachers, bursars and registrars. Other staff are listed but belong to their school.
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
-import AppointStaffModal, { AppointStaffFormData } from '@/components/modals/AppointStaffModal'
+import AppointStaffModal from '@/components/modals/AppointStaffModal'
 import EditStaffModal from '@/components/modals/EditStaffModal'
 import ReassignStaffModal from '@/components/modals/ReassignStaffModal'
 import AppointmentSuccessModal from '@/components/modals/AppointmentSuccessModal'
@@ -15,205 +15,131 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { PageFooter } from '@/components/layout/PageFooter'
 import { TablePager, usePagination } from '@/components/table/TablePager'
 import { UnifiedSidebar } from '@/components/layout/UnifiedSidebar'
-interface StaffMember {
-  id: string
-  name: string
-  email: string
-  role: string
-  campus: string
-  phone: string
-  status: 'Active' | 'Pending'
-  initials: string
-  avatarColor: string
-  staffId?: string
-  monthlyLimit?: string
-  photoUrl?: string
-  permissions?: {
-    reportCardSignOff: boolean
-    staffHiring: boolean
-  }
+import { errorMessage } from '@/components/code-sets/ui'
+import { useAppoint, useAppointees, useEditAppointee, useReassignAppointee, useResendAppointee, useSuspendAppointee } from '@/hooks/use-appointees'
+import { STATUS, initialsOf, works, type Appointee, type AppointeeResult, type AppointRequest, type EditAppointeeRequest, type ReassignRequest } from '@/lib/appointees/types'
+import { formatOrgName, formatPersonName } from '@/lib/format-name'
+import { displayPhone } from '@/lib/validations/phone'
+
+type Filter = 'all' | 'principals' | 'bursars' | 'registrars' | 'pending' | 'staff'
+
+const FILTERS: Record<Filter, (p: Appointee) => boolean> = {
+  all: (p) => p.appointee,
+  principals: (p) => p.job === 'PRINCIPAL' || p.job === 'VICE_PRINCIPAL' || p.job === 'HEAD_TEACHER',
+  bursars: (p) => p.job === 'BURSAR',
+  registrars: (p) => p.job === 'REGISTRAR',
+  pending: (p) => p.appointee && p.status === 'PENDING',
+  staff: () => true,
 }
 
+const AVATARS = ['bg-blue-100 text-blue-700', 'bg-teal-100 text-teal-700', 'bg-purple-100 text-purple-700', 'bg-gray-100 text-gray-700']
+const avatarOf = (p: Appointee) =>
+  p.status === 'PENDING' ? 'bg-amber-100 text-amber-800' : AVATARS[[...p.id].reduce((n, c) => n + c.charCodeAt(0), 0) % AVATARS.length]
+
+function downloadCsv(rows: Appointee[]) {
+  // A leading = + - @ would run as a formula in Excel
+  const esc = (v: unknown) => { const s = String(v ?? ''); return `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"` }
+  const lines = [
+    ['Name', 'Email', 'Phone', 'Role', 'App access', 'Campus', 'Staff ID', 'Status'],
+    ...rows.map((p) => [formatPersonName(p.name), p.email, displayPhone(p.phone), p.jobLabel, p.accessLabel, formatOrgName(p.school), p.staffNumber, STATUS[p.status].label]),
+  ]
+  const url = URL.createObjectURL(new Blob(['\uFEFF' + lines.map((x) => x.map(esc).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'staff-and-appointees.csv'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
+const failed = (e: unknown) => { toast.error(errorMessage(e, 'That could not be saved. Try again.')) }
+
 export default function StaffAppointeesPage() {
+  const { data, isLoading, isError, refetch } = useAppointees()
+  const appoint = useAppoint()
+  const edit = useEditAppointee()
+  const reassign = useReassignAppointee()
+  const suspend = useSuspendAppointee()
+  const resend = useResendAppointee()
+
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedCampus, setSelectedCampus] = useState('all')
-  const [filterRole, setFilterRole] = useState<'all' | 'principals' | 'bursars' | 'registrars' | 'pending'>('all')
-  const [isAppointModalOpen, setIsAppointModalOpen] = useState(false)
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false)
-  const [isReassignModalOpen, setIsReassignModalOpen] = useState(false)
-  const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false)
-  const [selectedStaff, setSelectedStaff] = useState<StaffMember | null>(null)
-  const [newAppointee, setNewAppointee] = useState<any>(null)
+  const [filterRole, setFilterRole] = useState<Filter>('all')
+  const [open, setOpen] = useState<'appoint' | 'edit' | 'reassign' | null>(null)
+  const [selectedStaff, setSelectedStaff] = useState<Appointee | null>(null)
+  const [appointed, setAppointed] = useState<AppointeeResult | null>(null)
+  const [menu, setMenu] = useState<{ staff: Appointee; top: number; right: number } | null>(null)
 
-  // Dummy data
-  const staffMembers: StaffMember[] = [
-    {
-      id: '1',
-      name: 'Mrs. Folake Balogun',
-      email: 'f.balogun@cjet.schools.ng',
-      role: 'Principal / Head of School',
-      campus: 'Crown Jewel High School – Lekki',
-      phone: '+234 802 334 5678',
-      status: 'Active',
-      initials: 'FB',
-      avatarColor: 'bg-blue-100 text-blue-700',
-      staffId: 'CJET-STF-001',
-      monthlyLimit: '1,500,000',
-      photoUrl: 'https://lh3.googleusercontent.com/aida-public/AB6AXuAmTUl-rzWFmdCx44hviaKsO-qisyvrTyr4T4cJKn94NXF5Z-jA_XcF1uU4AC2WTa26sREKyPPn7N4SvP6wZBOQJJ766cRfiqAphgJwbro5WrRX322FP-Xki9ELex-84tPNG8-GduIQq330zaMl7ZgtVyj8bNfUzxKGX0Kq5VARBq2Yb1d4GCSuh1-0oTdyp2uUhbQunKD8Nk5oK8xpQnN70YHyNt7OdjAw2tCrukrrWkhvg4xH-vE7',
-      permissions: {
-        reportCardSignOff: true,
-        staffHiring: true,
-      },
-    },
-    {
-      id: '2',
-      name: 'Mr. Kenneth Okafor',
-      email: 'k.okafor@cjet.schools.ng',
-      role: 'Vice Principal (Academic)',
-      campus: 'Ikeja Prep',
-      phone: '+234 803 411 9022',
-      status: 'Active',
-      initials: 'KO',
-      avatarColor: 'bg-teal-100 text-teal-700',
-    },
-    {
-      id: '3',
-      name: 'Dr. Amina Bello',
-      email: 'a.bello@cjet.schools.ng',
-      role: 'Principal',
-      campus: 'Abuja Academy',
-      phone: '+234 809 778 2210',
-      status: 'Active',
-      initials: 'AB',
-      avatarColor: 'bg-purple-100 text-purple-700',
-    },
-    {
-      id: '4',
-      name: 'Mr. Babatunde Alabi',
-      email: 'b.alabi@cjet.schools.ng',
-      role: 'Bursar & Chief Accountant',
-      campus: 'Lekki High School',
-      phone: '+234 814 209 1184',
-      status: 'Active',
-      initials: 'BA',
-      avatarColor: 'bg-gray-100 text-gray-700',
-    },
-    {
-      id: '5',
-      name: 'Mrs. Ngozi Eze',
-      email: 'n.eze@cjet.schools.ng',
-      role: 'Registrar',
-      campus: 'Ikeja Prep',
-      phone: '+234 805 667 3349',
-      status: 'Active',
-      initials: 'NE',
-      avatarColor: 'bg-gray-100 text-gray-700',
-    },
-    {
-      id: '6',
-      name: 'Miss Fatima Yusuf',
-      email: 'f.yusuf@cjet.schools.ng',
-      role: 'Vice Principal (Learner Affairs)',
-      campus: 'Abuja Academy',
-      phone: '+234 812 443 7891',
-      status: 'Pending',
-      initials: 'FY',
-      avatarColor: 'bg-amber-100 text-amber-800',
-    },
-  ]
+  // The row menu floats over the table, so it closes when anything moves
+  useEffect(() => {
+    if (!menu) return
+    const close = () => setMenu(null)
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('resize', close)
+    window.addEventListener('keydown', key)
+    return () => {
+      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('resize', close)
+      window.removeEventListener('keydown', key)
+    }
+  }, [menu])
 
-  // Filter staff
-  const filteredStaff = staffMembers.filter(staff => {
-    const matchesSearch =
-      staff.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      staff.email.toLowerCase().includes(searchTerm.toLowerCase())
+  const people = data?.people ?? []
+  const campuses = data?.campuses ?? []
+  const jobs = data?.jobs ?? []
+  const q = searchTerm.trim().toLowerCase()
+  const filteredStaff = people.filter((p) =>
+    FILTERS[filterRole](p)
+    && (selectedCampus === 'all' || p.schoolId === selectedCampus)
+    && (!q || p.name.toLowerCase().includes(q) || p.email.toLowerCase().includes(q)))
 
-    const matchesCampus =
-      selectedCampus === 'all' || staff.campus === selectedCampus
+  const totalAppointees = people.filter((p) => p.appointee && p.status !== 'INACTIVE' && p.status !== 'TERMINATED').length
+  const pendingInvites = people.filter(FILTERS.pending).length
+  const led = campuses.filter((c) => c.led).length
+  const notLed = campuses.filter((c) => !c.led).map((c) => formatOrgName(c.name))
+  const shown = (n: number | string) => (data ? n : '—')
 
-    const matchesRole =
-      filterRole === 'all' ||
-      (filterRole === 'principals' && staff.role.toLowerCase().includes('principal')) ||
-      (filterRole === 'bursars' && staff.role.toLowerCase().includes('bursar')) ||
-      (filterRole === 'registrars' && staff.role.toLowerCase().includes('registrar')) ||
-      (filterRole === 'pending' && staff.status === 'Pending')
-
-    return matchesSearch && matchesCampus && matchesRole
-  })
-
-  const totalAppointees = staffMembers.length
-  const pendingInvites = staffMembers.filter(s => s.status === 'Pending').length
-
-  const handleResendInvite = (name: string) => {
-    toast.success(`Invitation resent to ${name}`)
+  const openFor = (what: 'edit' | 'reassign', staff: Appointee) => {
+    setSelectedStaff(staff)
+    setOpen(what)
   }
 
-  const handleAppointStaff = (data: AppointStaffFormData) => {
-    console.log('New staff appointment:', data)
-
-    // Map campus codes to full names
-    const campusMap: Record<string, string> = {
-      'lekki': 'Crown Jewel High School – Lekki',
-      'ikeja': 'Crown Jewel Preparatory – Ikeja',
-      'abuja': 'Crown Jewel Academy – Abuja (Asokoro)',
-      'central': 'Central Academic Trust Secretariat'
-    }
-
-    // Map role codes to display names
-    const roleMap: Record<string, string> = {
-      'principal': 'Principal / Head of School',
-      'vice_principal': 'Vice Principal / Deputy Head',
-      'bursar_director': 'Bursar / Director of Finance',
-      'registrar_director': 'Campus Administrator / Registrar'
-    }
-
-    // Store the new appointee data for the success modal
-    setNewAppointee({
-      fullName: data.fullName,
-      designation: roleMap[data.role] || data.role,
-      campus: campusMap[data.campus] || data.campus,
-      staffId: data.staffId || 'CJET-STF-NEW',
-      monthlyLimit: '1,500,000',
-      phone: data.phone,
-      email: data.email,
-      initials: data.fullName.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()
+  const handleResend = (staff: Appointee) =>
+    resend.mutate(staff.id, {
+      onSuccess: (r) => r.emailSent ? toast.success(`Login email sent to ${staff.email}`) : toast(`${formatPersonName(staff.name)} has already signed in, so no email was sent.`),
+      onError: failed,
     })
 
-    // Close appointment modal and open success modal
-    setIsAppointModalOpen(false)
-    setIsSuccessModalOpen(true)
+  const handleAppointStaff = (r: AppointRequest) =>
+    appoint.mutate(r, { onSuccess: (done) => { setOpen(null); setAppointed(done) }, onError: failed })
+
+  const handleSaveStaff = (r: EditAppointeeRequest) =>
+    selectedStaff && edit.mutate({ id: selectedStaff.id, ...r }, {
+      onSuccess: (done) => {
+        setOpen(null)
+        if (done.emailSent === false) toast.error('Saved, but the login email could not be sent. Use Resend.')
+        else toast.success(`Changes saved for ${formatPersonName(done.person.name)}`)
+      },
+      onError: failed,
+    })
+
+  const handleConfirmReassignment = (r: ReassignRequest) =>
+    selectedStaff && reassign.mutate({ id: selectedStaff.id, ...r }, {
+      onSuccess: ({ person }) => { setOpen(null); toast.success(`${formatPersonName(person.name)} is now ${person.jobLabel} of ${formatOrgName(person.school)}`) },
+      onError: failed,
+    })
+
+  const handleSuspendStaff = (staff: Appointee) => {
+    const name = formatPersonName(staff.name)
+    const stop = works(staff)
+    if (stop && !confirm(`Suspend ${name}? They can't sign in until you restore them. If they are a class teacher, the class will need a new one.`)) return
+    suspend.mutate({ id: staff.id, suspend: stop }, {
+      onSuccess: () => { setOpen(null); toast.success(stop ? `${name} can no longer sign in` : `${name} can sign in again`) },
+      onError: failed,
+    })
   }
 
-  const handleEditStaff = (staff: StaffMember) => {
-    setSelectedStaff(staff)
-    setIsEditModalOpen(true)
-  }
-
-  const handleSaveStaff = (updatedStaff: any) => {
-    console.log('Updated staff data:', updatedStaff)
-    toast.success(`Changes saved successfully for ${updatedStaff.name}`)
-  }
-
-  const handleReassignStaff = (staff: StaffMember) => {
-    setSelectedStaff(staff)
-    setIsReassignModalOpen(true)
-  }
-
-  const handleConfirmReassignment = (data: { staffId: string; newCampus: string; newRole: string; effectiveDate: string; handoverNote: string; sendNotification: boolean }) => {
-    console.log('Reassignment data:', data)
-    // Find the staff member to get their name for the toast message
-    const staff = staffMembers.find(s => s.id === data.staffId)
-    if (staff) {
-      toast.success(`${staff.name} successfully reassigned to ${data.newCampus}`)
-    } else {
-      toast.success(`Staff successfully reassigned to ${data.newCampus}`)
-    }
-  }
-
-  const handleSuspendStaff = (staffId: string) => {
-    console.log('Suspending staff:', staffId)
-    toast.success('Staff access suspended successfully')
-  }
+  const canManage = (p: Appointee) => p.appointee && p.kind === 'STAFF'
 
   const pager = usePagination(filteredStaff, { pageSize: 10, resetOn: [searchTerm, selectedCampus, filterRole] })
   return (
@@ -237,15 +163,20 @@ export default function StaffAppointeesPage() {
               </p>
             </div>
             <div className="flex items-center gap-3 shrink-0">
-              <button className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 font-semibold text-xs tracking-wide shadow-sm hover:border-gray-300 transition-all">
+              <button
+                onClick={() => downloadCsv(filteredStaff)}
+                disabled={!filteredStaff.length}
+                title="Downloads the people listed below"
+                className="disabled:opacity-50 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 font-semibold text-xs tracking-wide shadow-sm hover:border-gray-300 transition-all">
                 <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                 </svg>
                 <span>Export CSV</span>
               </button>
               <button
-                onClick={() => setIsAppointModalOpen(true)}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs tracking-wide shadow-md transition-all"
+                onClick={() => setOpen('appoint')}
+                disabled={!campuses.length}
+                className="disabled:opacity-50 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs tracking-wide shadow-md transition-all"
               >
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
@@ -267,8 +198,8 @@ export default function StaffAppointeesPage() {
                 </div>
               </div>
               <div className="mt-3">
-                <span className="font-bold text-3xl text-gray-900">{totalAppointees}</span>
-                <p className="text-xs text-gray-500 mt-1">Principals, Vice Principals, Bursars</p>
+                <span className="font-bold text-3xl text-gray-900">{shown(totalAppointees)}</span>
+                <p className="text-xs text-gray-500 mt-1">School Admins, Principals, Bursars, Registrars</p>
               </div>
             </div>
 
@@ -283,10 +214,16 @@ export default function StaffAppointeesPage() {
               </div>
               <div className="mt-3">
                 <div className="flex items-baseline gap-2">
-                  <span className="font-bold text-3xl text-gray-900">3 of 3</span>
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold">100% Assigned</span>
+                  <span className="font-bold text-3xl text-gray-900">{shown(`${led} of ${campuses.length}`)}</span>
+                  {campuses.length > 0 && (
+                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${notLed.length ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>
+                      {Math.round((led / campuses.length) * 100)}% Assigned
+                    </span>
+                  )}
                 </div>
-                <p className="text-xs text-gray-500 mt-1">Lekki, Ikeja & Abuja campuses</p>
+                <p className="text-xs text-gray-500 mt-1 truncate" title={notLed.join(', ')}>
+                  {!campuses.length ? 'With a Principal or Head Teacher' : notLed.length ? `No Principal or Head Teacher: ${notLed.join(', ')}` : 'Each has a Principal or Head Teacher'}
+                </p>
               </div>
             </div>
 
@@ -301,10 +238,10 @@ export default function StaffAppointeesPage() {
               </div>
               <div className="mt-3">
                 <div className="flex items-baseline gap-2">
-                  <span className="font-bold text-3xl text-gray-900">{pendingInvites}</span>
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-xs font-semibold">Awaiting Acceptance</span>
+                  <span className="font-bold text-3xl text-gray-900">{shown(pendingInvites)}</span>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-xs font-semibold">Awaiting First Sign-in</span>
                 </div>
-                <p className="text-xs text-gray-500 mt-1">Invitations delivered</p>
+                <p className="text-xs text-gray-500 mt-1">Leaders who haven't signed in yet</p>
               </div>
             </div>
           </section>
@@ -331,9 +268,7 @@ export default function StaffAppointeesPage() {
                   onChange={(e) => setSelectedCampus(e.target.value)}
                 >
                   <option value="all">All Campuses</option>
-                  <option value="Lekki High School">Lekki High School</option>
-                  <option value="Ikeja Prep">Ikeja Prep</option>
-                  <option value="Abuja Academy">Abuja Academy</option>
+                  {campuses.map((c) => <option key={c.id} value={c.id}>{formatOrgName(c.name)}</option>)}
                 </select>
                 <svg className="w-4 h-4 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -390,7 +325,17 @@ export default function StaffAppointeesPage() {
                 }`}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-                Pending Invites ({pendingInvites})
+                Pending Invites ({shown(pendingInvites)})
+              </button>
+              <button
+                onClick={() => setFilterRole('staff')}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all ${
+                  filterRole === 'staff'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+                }`}
+              >
+                All Staff
               </button>
             </div>
           </section>
@@ -410,58 +355,77 @@ export default function StaffAppointeesPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 text-gray-800 text-sm">
+                  {!pager.pageRows.length && (
+                    <tr>
+                      <td colSpan={6} className="py-12 px-6 text-center text-sm text-gray-500">
+                        {isLoading ? 'Loading...' : isError ? (
+                          <>
+                            The list could not be loaded.{' '}
+                            <button onClick={() => refetch()} className="font-semibold text-blue-600 hover:underline">Try again</button>
+                          </>
+                        ) : q || selectedCampus !== 'all' ? 'Nobody matches this search.'
+                          : filterRole === 'pending' ? 'Everyone has signed in.'
+                          : filterRole === 'staff' || filterRole === 'all' ? 'Nobody has been added yet.'
+                          : 'Nobody holds this office yet. Use Appoint Staff to add someone.'}
+                      </td>
+                    </tr>
+                  )}
                   {pager.pageRows.map((staff) => (
                     <tr
-                      key={staff.id}
+                      key={`${staff.id}-${staff.schoolId}`}
                       className={`transition-colors ${
-                        staff.status === 'Pending'
+                        staff.status === 'PENDING'
                           ? 'hover:bg-amber-50/40 bg-amber-50/15'
                           : 'hover:bg-gray-50/80'
                       }`}
                     >
                       <td className="py-4 px-6">
                         <div className="flex items-center gap-3">
-                          <div className={`w-9 h-9 rounded-full ${staff.avatarColor} font-bold text-xs flex items-center justify-center shrink-0`}>
-                            {staff.initials}
+                          <div className={`w-9 h-9 rounded-full ${avatarOf(staff)} font-bold text-xs flex items-center justify-center shrink-0`}>
+                            {initialsOf(staff.name)}
                           </div>
                           <div className="flex flex-col min-w-0">
-                            <span className="font-semibold text-gray-900 truncate">{staff.name}</span>
+                            <span className="font-semibold text-gray-900 truncate">{formatPersonName(staff.name)}</span>
                             <span className="text-xs text-gray-500 truncate">{staff.email}</span>
                           </div>
                         </div>
                       </td>
                       <td className="py-4 px-6">
-                        <span className="font-medium text-gray-800 text-xs">{staff.role}</span>
+                        <span className="font-medium text-gray-800 text-xs">{staff.jobLabel}</span>
                       </td>
                       <td className="py-4 px-6">
-                        <span className="text-xs text-gray-600">{staff.campus}</span>
+                        <span className="text-xs text-gray-600">{formatOrgName(staff.school)}</span>
                       </td>
                       <td className="py-4 px-6 font-mono text-xs text-gray-600">
-                        {staff.phone}
+                        {staff.phone ? displayPhone(staff.phone) : '—'}
                       </td>
                       <td className="py-4 px-6">
-                        {staff.status === 'Active' ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Active
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 text-xs font-semibold">
-                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span> Pending
-                          </span>
-                        )}
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${STATUS[staff.status].pill}`}>
+                          <span className={`w-1.5 h-1.5 rounded-full ${STATUS[staff.status].dot}`}></span> {STATUS[staff.status].label}
+                        </span>
                       </td>
                       <td className="py-4 px-6 text-right">
                         <div className="inline-flex items-center gap-2">
-                          {staff.status === 'Active' ? (
+                          {!staff.appointee ? (
+                            <span className="text-xs text-gray-400 whitespace-nowrap">Managed by the school</span>
+                          ) : staff.status === 'PENDING' ? (
+                            <button
+                              onClick={() => handleResend(staff)}
+                              disabled={resend.isPending}
+                              className="px-2.5 py-1 text-xs font-semibold text-amber-700 hover:bg-amber-100 rounded-lg transition-colors disabled:opacity-50"
+                            >
+                              Resend
+                            </button>
+                          ) : !canManage(staff) ? null : works(staff) ? (
                             <>
                               <button
-                                onClick={() => handleReassignStaff(staff)}
+                                onClick={() => openFor('reassign', staff)}
                                 className="px-2.5 py-1 text-xs font-semibold text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
                               >
                                 Reassign
                               </button>
                               <button
-                                onClick={() => handleEditStaff(staff)}
+                                onClick={() => openFor('edit', staff)}
                                 className="px-2.5 py-1 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
                               >
                                 Edit
@@ -469,13 +433,22 @@ export default function StaffAppointeesPage() {
                             </>
                           ) : (
                             <button
-                              onClick={() => handleResendInvite(staff.name)}
-                              className="px-2.5 py-1 text-xs font-semibold text-amber-700 hover:bg-amber-100 rounded-lg transition-colors"
+                              onClick={() => handleSuspendStaff(staff)}
+                              disabled={suspend.isPending}
+                              className="px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors disabled:opacity-50"
                             >
-                              Resend
+                              Restore
                             </button>
                           )}
-                          <button className="p-1 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100">
+                          <button
+                            aria-label={`More for ${formatPersonName(staff.name)}`}
+                            aria-haspopup="menu"
+                            onClick={(e) => {
+                              const r = e.currentTarget.getBoundingClientRect()
+                              setMenu({ staff, top: Math.min(r.bottom + 4, window.innerHeight - 190), right: window.innerWidth - r.right })
+                            }}
+                            className="p-1 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100"
+                          >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
                             </svg>
@@ -488,41 +461,81 @@ export default function StaffAppointeesPage() {
               </table>
             </div>
 
-            <TablePager pager={pager} noun="appointed staff" />
+            <TablePager pager={pager} noun={filterRole === 'staff' ? 'staff' : 'appointed staff'} />
           </section>
         </main>
         <PageFooter />
       </div>
 
-      {/* Appoint Staff Modal */}
+      {/* Row menu */}
+      {menu && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setMenu(null)} />
+          <div role="menu" style={{ top: menu.top, right: menu.right }} className="fixed z-50 w-44 py-1.5 bg-white border border-gray-200 rounded-xl shadow-lg text-xs font-medium text-gray-700">
+            {canManage(menu.staff) && (
+              <>
+                <button role="menuitem" onClick={() => { openFor('edit', menu.staff); setMenu(null) }} className="w-full text-left px-3.5 py-2 hover:bg-gray-50">Edit details</button>
+                {works(menu.staff) && <button role="menuitem" onClick={() => { openFor('reassign', menu.staff); setMenu(null) }} className="w-full text-left px-3.5 py-2 hover:bg-gray-50">Reassign</button>}
+              </>
+            )}
+            <button
+              role="menuitem"
+              onClick={() => {
+                navigator.clipboard.writeText(menu.staff.email).then(() => toast.success('Email copied'), () => toast.error('The email could not be copied'))
+                setMenu(null)
+              }}
+              className="w-full text-left px-3.5 py-2 hover:bg-gray-50"
+            >
+              Copy email
+            </button>
+            {canManage(menu.staff) && (
+              <button role="menuitem" onClick={() => { const p = menu.staff; setMenu(null); handleSuspendStaff(p) }} className={`w-full text-left px-3.5 py-2 hover:bg-gray-50 ${works(menu.staff) ? 'text-red-600' : 'text-emerald-700'}`}>
+                {works(menu.staff) ? 'Suspend access' : 'Restore access'}
+              </button>
+            )}
+          </div>
+        </>
+      )}
+
       <AppointStaffModal
-        isOpen={isAppointModalOpen}
-        onClose={() => setIsAppointModalOpen(false)}
+        isOpen={open === 'appoint'}
+        onClose={() => setOpen(null)}
+        campuses={campuses}
+        jobs={jobs}
+        isSubmitting={appoint.isPending}
         onSubmit={handleAppointStaff}
       />
 
-      {/* Edit Staff Modal */}
       <EditStaffModal
-        isOpen={isEditModalOpen}
-        onClose={() => setIsEditModalOpen(false)}
+        isOpen={open === 'edit'}
+        onClose={() => setOpen(null)}
         staff={selectedStaff}
+        campuses={campuses}
+        jobs={jobs}
+        busy={edit.isPending || suspend.isPending}
         onSave={handleSaveStaff}
         onSuspend={handleSuspendStaff}
       />
 
-      {/* Reassign Staff Modal */}
       <ReassignStaffModal
-        isOpen={isReassignModalOpen}
-        onClose={() => setIsReassignModalOpen(false)}
+        isOpen={open === 'reassign'}
+        onClose={() => setOpen(null)}
         staff={selectedStaff}
+        campuses={campuses}
+        jobs={jobs}
+        busy={reassign.isPending}
         onReassign={handleConfirmReassignment}
       />
 
-      {/* Appointment Success Modal */}
       <AppointmentSuccessModal
-        isOpen={isSuccessModalOpen}
-        onClose={() => setIsSuccessModalOpen(false)}
-        appointee={newAppointee}
+        isOpen={!!appointed}
+        onClose={() => setAppointed(null)}
+        result={appointed}
+        resending={resend.isPending}
+        onResend={() => appointed && resend.mutate(appointed.person.id, {
+          onSuccess: (r) => { setAppointed(r.emailSent === false ? { ...r, emailSent: true } : r); toast.success(`Login email sent to ${r.person.email}`) },
+          onError: failed,
+        })}
       />
     </div>
   )

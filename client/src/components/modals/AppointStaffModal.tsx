@@ -1,71 +1,64 @@
 // ============================================================================
 // APPOINT STAFF MEMBER MODAL
 // ============================================================================
-// High-fidelity modal for appointing senior school executives (Principals,
-// Vice Principals, Bursars, Registrars) under Crown Jewel Education Trust
+// The tenant admin appoints a school's leader: the staff record, their login and
+// the email with their sign-in details are made when this is sent.
 
-import { useState, FormEvent } from 'react'
-import toast from 'react-hot-toast'
+import { useEffect, useState, FormEvent } from 'react'
 import { PhoneInput } from '@/components/forms/PhoneInput'
+import { formatOrgName } from '@/lib/format-name'
+import { phoneFieldError } from '@/lib/validations/phone'
+import type { AppointeeCampus, AppointeeJob, AppointRequest, JobCode } from '@/lib/appointees/types'
 
 interface AppointStaffModalProps {
   isOpen: boolean
   onClose: () => void
-  onSubmit: (data: AppointStaffFormData) => void
+  campuses: AppointeeCampus[]
+  jobs: AppointeeJob[]
+  isSubmitting: boolean
+  /** The page closes the pop-up once it is saved; on an error the form keeps what was typed. */
+  onSubmit: (data: AppointRequest) => void
 }
 
-export interface AppointStaffFormData {
-  fullName: string
-  email: string
-  phone: string
-  campus: string
-  role: string
-  staffId: string
-}
+const OFFICES: { code: JobCode; title: string; text: string }[] = [
+  { code: 'PRINCIPAL', title: 'Principal / Head of School', text: 'Chief Executive & Academic Officer' },
+  { code: 'VICE_PRINCIPAL', title: 'Vice Principal / Deputy Head', text: 'Academic & Curricular Governance' },
+  { code: 'HEAD_TEACHER', title: 'Head Teacher', text: 'Leads the primary or junior section' },
+  { code: 'BURSAR', title: 'Bursar / Director of Finance', text: 'Financial Oversight' },
+  { code: 'REGISTRAR', title: 'Campus Administrator / Registrar', text: 'Admissions & Learner Records' },
+]
 
-export default function AppointStaffModal({ isOpen, onClose, onSubmit }: AppointStaffModalProps) {
+export default function AppointStaffModal({ isOpen, onClose, campuses, jobs, isSubmitting, onSubmit }: AppointStaffModalProps) {
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
-  const [campus, setCampus] = useState('lekki')
-  const [role, setRole] = useState('principal')
-  const [staffId, setStaffId] = useState('CJET-STF-085')
-  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [campus, setCampus] = useState('')
+  const [role, setRole] = useState<JobCode>('PRINCIPAL')
+  const [nameError, setNameError] = useState<string | null>(null)
+  const [phoneError, setPhoneError] = useState<string | null>(null)
 
-  const handleRegenerateStaffId = () => {
-    const campusPrefix = campus.toUpperCase().slice(0, 3) || 'LEK'
-    const randomNum = Math.floor(100 + Math.random() * 900)
-    setStaffId(`CJET-${campusPrefix}-${randomNum}`)
-  }
+  // A fresh form each time it opens, on the first campus still without a leader
+  useEffect(() => {
+    if (!isOpen) return
+    setFullName(''); setEmail(''); setPhone(''); setNameError(null); setPhoneError(null)
+    setCampus((campuses.find((c) => !c.led) ?? campuses[0])?.id ?? '')
+    setRole('PRINCIPAL')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen])
 
-  const handleSubmit = async (e: FormEvent) => {
+  const offered = campuses.find((c) => c.id === campus)?.jobs ?? []
+  const offices = OFFICES.filter((o) => offered.includes(o.code))
+  const job = offices.some((o) => o.code === role) ? role : offices[0]?.code
+  const access = jobs.find((j) => j.code === job)?.accessLabel
+
+  const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
-    setIsSubmitting(true)
-
-    // Simulate credential dispatch
-    await new Promise(resolve => setTimeout(resolve, 1200))
-
-    const formData: AppointStaffFormData = {
-      fullName,
-      email,
-      phone,
-      campus,
-      role,
-      staffId,
-    }
-
-    onSubmit(formData)
-    setIsSubmitting(false)
-
-    // Reset form
-    setFullName('')
-    setEmail('')
-    setPhone('')
-    setCampus('lekki')
-    setRole('principal')
-    setStaffId('CJET-STF-085')
-
-    onClose()
+    const noName = fullName.trim().split(/\s+/).length < 2 ? 'Enter the first name and the last name' : null
+    const noPhone = phoneFieldError(phone, { required: true })
+    setNameError(noName)
+    setPhoneError(noPhone)
+    if (noName || noPhone || !campus || !job || isSubmitting) return
+    onSubmit({ fullName: fullName.trim(), email: email.trim(), phone, schoolId: campus, job })
   }
 
   if (!isOpen) return null
@@ -91,7 +84,7 @@ export default function AppointStaffModal({ isOpen, onClose, onSubmit }: Appoint
                 </span>
               </div>
               <p className="text-sm text-gray-600 mt-1">
-                Appoint and confer executive mandates for Heads of School, Principals, and Executive Directors under Crown Jewel Education Trust.
+                Appoint the Principal, Head Teacher, Bursar or Registrar of one of your campuses.
               </p>
             </div>
           </div>
@@ -127,13 +120,14 @@ export default function AppointStaffModal({ isOpen, onClose, onSubmit }: Appoint
                   <input
                     className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-300 bg-gray-50 focus:bg-white text-gray-900 placeholder:text-gray-500 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none transition-all"
                     id="fullName"
-                    placeholder="e.g. Engr. Daniel Adeleke"
+                    placeholder="e.g. Daniel Adeleke"
                     required
                     type="text"
                     value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
+                    onChange={(e) => { setFullName(e.target.value); setNameError(null) }}
                   />
                 </div>
+                {nameError && <span className="block text-[11px] text-red-600">{nameError}</span>}
               </div>
 
               {/* Official Email Address */}
@@ -146,7 +140,7 @@ export default function AppointStaffModal({ isOpen, onClose, onSubmit }: Appoint
                   <input
                     className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-300 bg-gray-50 focus:bg-white text-gray-900 placeholder:text-gray-500 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none transition-all"
                     id="staffEmail"
-                    placeholder="d.adeleke@crownjewel-edu.ng"
+                    placeholder="e.g. d.adeleke@yourschool.ng"
                     required
                     type="email"
                     value={email}
@@ -162,10 +156,11 @@ export default function AppointStaffModal({ isOpen, onClose, onSubmit }: Appoint
                   id="phoneNumber"
                   required
                   value={phone}
-                  onChange={setPhone}
+                  onChange={(v) => { setPhone(v); setPhoneError(null) }}
+                  error={phoneError}
                   className="w-full pr-4 py-2 rounded-lg border border-gray-300 bg-gray-50 focus:bg-white text-gray-900 placeholder:text-gray-500 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none transition-all"
                 />
-                <span className="block text-[11px] text-gray-600">Used for direct WhatsApp &amp; SMS credential dispatch</span>
+                <span className="block text-[11px] text-gray-600">Kept on their staff record. Sign-in details go to the email</span>
               </div>
             </div>
           </div>
@@ -191,10 +186,7 @@ export default function AppointStaffModal({ isOpen, onClose, onSubmit }: Appoint
                     value={campus}
                     onChange={(e) => setCampus(e.target.value)}
                   >
-                    <option value="lekki">Crown Jewel High School – Lekki</option>
-                    <option value="ikeja">Crown Jewel Preparatory – Ikeja</option>
-                    <option value="abuja">Crown Jewel Academy – Abuja (Asokoro)</option>
-                    <option value="central">Central Academic Trust Secretariat</option>
+                    {campuses.map((c) => <option key={c.id} value={c.id}>{formatOrgName(c.name)}</option>)}
                   </select>
                   <svg className="w-4 h-4 absolute right-3 text-gray-500 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -206,97 +198,25 @@ export default function AppointStaffModal({ isOpen, onClose, onSubmit }: Appoint
               <div className="space-y-2">
                 <label className="block text-xs font-semibold text-gray-900">Senior Executive Appointed Office</label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {/* Option 1: Principal / Head of School */}
-                  <label className={`relative flex items-start p-3 rounded-xl border-2 cursor-pointer transition-all ${
-                    role === 'principal' ? 'border-blue-600 bg-blue-50' : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50'
-                  }`}>
-                    <input
-                      checked={role === 'principal'}
-                      className="sr-only peer"
-                      name="appointedRole"
-                      type="radio"
-                      value="principal"
-                      onChange={(e) => setRole(e.target.value)}
-                    />
-                    <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center mr-2.5 mt-0.5 flex-shrink-0 ${
-                      role === 'principal' ? 'border-blue-600 bg-blue-600' : 'border-gray-300 bg-white'
-                    }`}>
-                      <span className={`w-1.5 h-1.5 rounded-full bg-white ${role === 'principal' ? 'opacity-100' : 'opacity-0'}`}></span>
-                    </div>
-                    <div className="flex flex-col min-w-0">
-                      <span className={`text-xs font-bold leading-snug ${role === 'principal' ? 'text-blue-600' : 'text-gray-900'}`}>Principal / Head of School</span>
-                      <span className="text-[11px] text-gray-600 leading-tight mt-0.5">Chief Executive &amp; Academic Officer</span>
-                    </div>
-                  </label>
-
-                  {/* Option 2: Vice Principal / Deputy Head */}
-                  <label className={`relative flex items-start p-3 rounded-xl border-2 cursor-pointer transition-all ${
-                    role === 'vice_principal' ? 'border-blue-600 bg-blue-50' : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50'
-                  }`}>
-                    <input
-                      checked={role === 'vice_principal'}
-                      className="sr-only peer"
-                      name="appointedRole"
-                      type="radio"
-                      value="vice_principal"
-                      onChange={(e) => setRole(e.target.value)}
-                    />
-                    <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center mr-2.5 mt-0.5 flex-shrink-0 ${
-                      role === 'vice_principal' ? 'border-blue-600 bg-blue-600' : 'border-gray-300 bg-white'
-                    }`}>
-                      <span className={`w-1.5 h-1.5 rounded-full bg-white ${role === 'vice_principal' ? 'opacity-100' : 'opacity-0'}`}></span>
-                    </div>
-                    <div className="flex flex-col min-w-0">
-                      <span className={`text-xs font-bold leading-snug ${role === 'vice_principal' ? 'text-blue-600' : 'text-gray-900'}`}>Vice Principal / Deputy Head</span>
-                      <span className="text-[11px] text-gray-600 leading-tight mt-0.5">Academic &amp; Curricular Governance</span>
-                    </div>
-                  </label>
-
-                  {/* Option 3: Bursar / Director of Finance */}
-                  <label className={`relative flex items-start p-3 rounded-xl border-2 cursor-pointer transition-all ${
-                    role === 'bursar_director' ? 'border-blue-600 bg-blue-50' : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50'
-                  }`}>
-                    <input
-                      checked={role === 'bursar_director'}
-                      className="sr-only peer"
-                      name="appointedRole"
-                      type="radio"
-                      value="bursar_director"
-                      onChange={(e) => setRole(e.target.value)}
-                    />
-                    <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center mr-2.5 mt-0.5 flex-shrink-0 ${
-                      role === 'bursar_director' ? 'border-blue-600 bg-blue-600' : 'border-gray-300 bg-white'
-                    }`}>
-                      <span className={`w-1.5 h-1.5 rounded-full bg-white ${role === 'bursar_director' ? 'opacity-100' : 'opacity-0'}`}></span>
-                    </div>
-                    <div className="flex flex-col min-w-0">
-                      <span className={`text-xs font-bold leading-snug ${role === 'bursar_director' ? 'text-blue-600' : 'text-gray-900'}`}>Bursar / Director of Finance</span>
-                      <span className="text-[11px] text-gray-600 leading-tight mt-0.5">Financial Oversight &amp; Trust Audits</span>
-                    </div>
-                  </label>
-
-                  {/* Option 4: Campus Administrator / Registrar */}
-                  <label className={`relative flex items-start p-3 rounded-xl border-2 cursor-pointer transition-all ${
-                    role === 'registrar_director' ? 'border-blue-600 bg-blue-50' : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50'
-                  }`}>
-                    <input
-                      checked={role === 'registrar_director'}
-                      className="sr-only peer"
-                      name="appointedRole"
-                      type="radio"
-                      value="registrar_director"
-                      onChange={(e) => setRole(e.target.value)}
-                    />
-                    <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center mr-2.5 mt-0.5 flex-shrink-0 ${
-                      role === 'registrar_director' ? 'border-blue-600 bg-blue-600' : 'border-gray-300 bg-white'
-                    }`}>
-                      <span className={`w-1.5 h-1.5 rounded-full bg-white ${role === 'registrar_director' ? 'opacity-100' : 'opacity-0'}`}></span>
-                    </div>
-                    <div className="flex flex-col min-w-0">
-                      <span className={`text-xs font-bold leading-snug ${role === 'registrar_director' ? 'text-blue-600' : 'text-gray-900'}`}>Campus Administrator / Registrar</span>
-                      <span className="text-[11px] text-gray-600 leading-tight mt-0.5">Institutional Governance &amp; Compliance</span>
-                    </div>
-                  </label>
+                  {offices.map((o) => {
+                    const on = o.code === job
+                    return (
+                      <label key={o.code} className={`relative flex items-start p-3 rounded-xl border-2 cursor-pointer transition-all ${
+                        on ? 'border-blue-600 bg-blue-50' : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50'
+                      }`}>
+                        <input checked={on} className="sr-only peer" name="appointedRole" type="radio" value={o.code} onChange={() => setRole(o.code)} />
+                        <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center mr-2.5 mt-0.5 flex-shrink-0 ${
+                          on ? 'border-blue-600 bg-blue-600' : 'border-gray-300 bg-white'
+                        }`}>
+                          <span className={`w-1.5 h-1.5 rounded-full bg-white ${on ? 'opacity-100' : 'opacity-0'}`}></span>
+                        </div>
+                        <div className="flex flex-col min-w-0">
+                          <span className={`text-xs font-bold leading-snug ${on ? 'text-blue-600' : 'text-gray-900'}`}>{o.title}</span>
+                          <span className="text-[11px] text-gray-600 leading-tight mt-0.5">{o.text}</span>
+                        </div>
+                      </label>
+                    )
+                  })}
                 </div>
               </div>
 
@@ -306,7 +226,7 @@ export default function AppointStaffModal({ isOpen, onClose, onSubmit }: Appoint
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
                 <p className="text-[11px] text-gray-600 leading-relaxed">
-                  <strong className="text-gray-900 font-semibold">Notice:</strong> Hiring of teaching faculty, subject specialists, and support staff is delegated to the respective Campus Principal via their School Portal.
+                  <strong className="text-gray-900 font-semibold">Notice:</strong> {access ? `This login will have ${access} access. ` : ''}Teachers and support staff are added by the school itself, in its own portal.
                 </p>
               </div>
             </div>
@@ -316,38 +236,26 @@ export default function AppointStaffModal({ isOpen, onClose, onSubmit }: Appoint
           <div className="space-y-4 pt-1">
             <div className="flex items-center gap-2.5 pb-0.5">
               <div className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-bold shadow-sm">3</div>
-              <span className="text-sm font-bold text-gray-900">Board Resolution &amp; Executive Mandate</span>
+              <span className="text-sm font-bold text-gray-900">Staff ID &amp; Login</span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-              {/* Staff Identification Number with Auto-Gen */}
+              {/* Staff number: made by the system */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-gray-900" htmlFor="staffId">Board Resolution / Staff ID</label>
+                <label className="block text-xs font-semibold text-gray-900" htmlFor="staffId">Staff ID</label>
                 <div className="flex gap-2">
                   <div className="relative flex-1">
                     <svg className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-blue-600 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
                     </svg>
                     <input
-                      className="w-full pl-9 pr-3 py-2 rounded-lg border border-gray-300 bg-gray-50 focus:bg-white text-gray-900 text-xs tracking-wider uppercase font-bold focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none transition-all"
+                      className="w-full pl-9 pr-3 py-2 rounded-lg border border-gray-300 bg-gray-100 text-gray-500 text-xs font-semibold focus:outline-none"
                       id="staffId"
-                      required
+                      readOnly
                       type="text"
-                      value={staffId}
-                      onChange={(e) => setStaffId(e.target.value)}
+                      value="Given automatically when you appoint"
                     />
                   </div>
-                  <button
-                    onClick={handleRegenerateStaffId}
-                    className="px-3 py-2 rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-600 border border-blue-200 text-xs font-semibold flex items-center gap-1 transition-colors"
-                    title="Auto-generate next ID"
-                    type="button"
-                  >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                    </svg>
-                    <span>Auto-Gen</span>
-                  </button>
                 </div>
               </div>
 
@@ -361,8 +269,8 @@ export default function AppointStaffModal({ isOpen, onClose, onSubmit }: Appoint
                     </svg>
                   </div>
                   <div className="flex flex-col min-w-0">
-                    <span className="text-xs font-bold text-gray-900">WhatsApp &amp; Email Dispatch</span>
-                    <span className="text-[11px] text-gray-600 leading-tight">Auto-sends activation link &amp; OTP</span>
+                    <span className="text-xs font-bold text-gray-900">Email</span>
+                    <span className="text-[11px] text-gray-600 leading-tight">Sends their sign-in details to the address above</span>
                   </div>
                 </div>
               </div>
@@ -385,21 +293,21 @@ export default function AppointStaffModal({ isOpen, onClose, onSubmit }: Appoint
               const form = document.getElementById('appointStaffForm') as HTMLFormElement
               if (form) form.requestSubmit()
             }}
-            disabled={isSubmitting}
+            disabled={isSubmitting || !job}
             className="w-full sm:w-auto px-5 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm flex items-center justify-center gap-1.5 transition-all transform active:scale-[0.98] disabled:opacity-50"
             type="button"
           >
             {isSubmitting ? (
               <>
                 <svg className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" viewBox="0 0 24 24"></svg>
-                <span>Dispatching Credentials...</span>
+                <span>Appointing...</span>
               </>
             ) : (
               <>
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
                 </svg>
-                <span>+ Appoint Senior Leader &amp; Dispatch Mandate</span>
+                <span>+ Appoint Senior Leader &amp; Send Login</span>
               </>
             )}
           </button>

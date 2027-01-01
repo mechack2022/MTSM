@@ -79,6 +79,12 @@ public final class ActivityCatalog {
             on("POST /staff/{id}/login", Area.STAFF, "Created a staff login"),
             on("POST /staff/{id}/login/resend", Area.STAFF, "Sent a staff login email again"),
             key("PUT /staff/{id}/access", Area.STAFF, "Changed what a staff member can do"),
+            key("POST /appointees", Area.STAFF, "Appointed a school leader"),
+            on("PUT /appointees/{id}", Area.STAFF, "Changed a school leader's details"),
+            key("POST /appointees/{id}/reassign", Area.STAFF, "Reassigned a school leader"),
+            key("POST /appointees/{id}/suspend", Area.STAFF, "Suspended a school leader"),
+            key("POST /appointees/{id}/restore", Area.STAFF, "Restored a school leader"),
+            on("POST /appointees/{id}/resend", Area.STAFF, "Sent a school leader's login email again"),
             on("POST /staff/activate-account", Area.STAFF, "Activated their account"),
             // Attendance
             on("PUT /attendance/students/arms/{armId}/register", Area.ATTENDANCE, "Saved a class register"),

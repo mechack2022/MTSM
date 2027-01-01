@@ -1,57 +1,49 @@
 // ============================================================================
 // REASSIGN STAFF MODAL
 // ============================================================================
-// Modal for reassigning staff to different campuses
+// The tenant admin moves a leader to another campus or office. It happens at once.
 
 import { useState, useEffect } from 'react'
-
-interface StaffAppointee {
-  id: string
-  name: string
-  phone: string
-  email: string
-  role: string
-  campus: string
-  staffId?: string
-  initials?: string
-  avatarColor?: string
-}
+import { formatOrgName, formatPersonName } from '@/lib/format-name'
+import { initialsOf, type Appointee, type AppointeeCampus, type AppointeeJob, type ReassignRequest } from '@/lib/appointees/types'
 
 interface ReassignStaffModalProps {
   isOpen: boolean
   onClose: () => void
-  staff: StaffAppointee | null
-  onReassign: (data: { staffId: string; newCampus: string; newRole: string; effectiveDate: string; handoverNote: string; sendNotification: boolean }) => void
+  staff: Appointee | null
+  campuses: AppointeeCampus[]
+  jobs: AppointeeJob[]
+  busy: boolean
+  /** The page closes the pop-up once it is saved. */
+  onReassign: (data: ReassignRequest) => void
 }
 
-export default function ReassignStaffModal({ isOpen, onClose, staff, onReassign }: ReassignStaffModalProps) {
-  const [newCampus, setNewCampus] = useState('Crown Jewel Academy - Abuja')
-  const [effectiveDate, setEffectiveDate] = useState('06 Jan 2026 (Start of Term 2)')
-  const [newRole, setNewRole] = useState('Principal / Head of School')
+export default function ReassignStaffModal({ isOpen, onClose, staff, campuses, jobs, busy, onReassign }: ReassignStaffModalProps) {
+  const [newCampus, setNewCampus] = useState('')
+  const [newRole, setNewRole] = useState('')
   const [handoverNote, setHandoverNote] = useState('')
   const [sendNotification, setSendNotification] = useState(true)
 
   useEffect(() => {
-    if (staff) {
-      // Set defaults when staff changes
-      setNewRole(staff.role)
-      setHandoverNote('')
-      setSendNotification(true)
-    }
-  }, [staff])
+    if (!isOpen || !staff) return
+    setNewCampus((campuses.find((c) => c.id !== staff.schoolId) ?? campuses[0])?.id ?? '')
+    setNewRole(staff.job ?? '')
+    setHandoverNote('')
+    setSendNotification(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, staff])
 
   if (!isOpen || !staff) return null
 
+  const offered = campuses.find((c) => c.id === newCampus)?.jobs ?? []
+  const options = jobs.filter((j) => offered.includes(j.code))
+  const job = options.some((o) => o.code === newRole) ? newRole : options[0]?.code ?? ''
+  const same = newCampus === staff.schoolId && job === staff.job
+  const today = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+
   const handleReassign = () => {
-    onReassign({
-      staffId: staff.id,
-      newCampus,
-      newRole,
-      effectiveDate,
-      handoverNote,
-      sendNotification,
-    })
-    onClose()
+    if (!job || same || busy) return
+    onReassign({ schoolId: newCampus, job, note: handoverNote.trim(), emailThem: sendNotification })
   }
 
   return (
@@ -77,7 +69,7 @@ export default function ReassignStaffModal({ isOpen, onClose, staff, onReassign 
               <div className="flex flex-col">
                 <h2 className="text-xl font-bold text-gray-900">Reassign Appointed Leader</h2>
                 <p className="text-sm text-gray-600 mt-0.5">
-                  Transfer or assign <span className="font-semibold text-gray-900">{staff.name}</span> to a different school or campus branch within Crown Jewel Education Trust.
+                  Transfer or assign <span className="font-semibold text-gray-900">{formatPersonName(staff.name)}</span> to a different campus or office.
                 </p>
               </div>
             </div>
@@ -96,18 +88,18 @@ export default function ReassignStaffModal({ isOpen, onClose, staff, onReassign 
           <div className="px-6 py-1">
             <div className="bg-blue-50 p-4 rounded-2xl flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className={`w-10 h-10 rounded-full ${staff.avatarColor || 'bg-blue-100 text-blue-700'} flex items-center justify-center font-bold text-sm shadow-sm`}>
-                  {staff.initials || staff.name.split(' ').map(n => n[0]).join('').slice(0, 2)}
+                <div className={`w-10 h-10 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-sm shadow-sm`}>
+                  {initialsOf(staff.name)}
                 </div>
                 <div className="flex flex-col">
                   <span className="text-xs font-bold text-blue-700 uppercase tracking-wide">Current Assignment</span>
-                  <span className="text-base font-semibold text-gray-900">{staff.campus}</span>
+                  <span className="text-base font-semibold text-gray-900">{formatOrgName(staff.school)}</span>
                 </div>
               </div>
               <div className="flex items-center gap-6">
                 <div className="flex flex-col">
                   <span className="text-xs font-bold text-gray-500 uppercase">Current Role</span>
-                  <span className="text-sm text-gray-900 font-semibold">{staff.role}</span>
+                  <span className="text-sm text-gray-900 font-semibold">{staff.jobLabel}</span>
                 </div>
               </div>
             </div>
@@ -131,9 +123,7 @@ export default function ReassignStaffModal({ isOpen, onClose, staff, onReassign 
                     value={newCampus}
                     onChange={(e) => setNewCampus(e.target.value)}
                   >
-                    <option value="Crown Jewel Academy - Abuja">Crown Jewel Academy - Abuja Campus</option>
-                    <option value="Crown Jewel High School – Lekki">Crown Jewel High School - Lekki</option>
-                    <option value="Ikeja Prep">Crown Jewel Prep - Ikeja</option>
+                    {campuses.map((c) => <option key={c.id} value={c.id}>{formatOrgName(c.name)}{c.id === staff.schoolId ? ' (current)' : ''}</option>)}
                   </select>
                   <svg className="w-5 h-5 absolute right-3 top-3 text-gray-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -153,8 +143,8 @@ export default function ReassignStaffModal({ isOpen, onClose, staff, onReassign 
                   <input
                     className="w-full bg-gray-50 text-gray-900 text-sm rounded-xl px-3.5 py-2.5 pr-10 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500 transition-all font-medium"
                     type="text"
-                    value={effectiveDate}
-                    onChange={(e) => setEffectiveDate(e.target.value)}
+                    readOnly
+                    value={`${today} (at once)`}
                   />
                   <svg className="w-5 h-5 absolute right-3 top-3 text-gray-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
@@ -174,14 +164,10 @@ export default function ReassignStaffModal({ isOpen, onClose, staff, onReassign 
               <div className="relative">
                 <select
                   className="w-full appearance-none bg-gray-50 text-gray-900 text-sm rounded-xl px-3.5 py-2.5 pr-10 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500 transition-all cursor-pointer"
-                  value={newRole}
+                  value={job}
                   onChange={(e) => setNewRole(e.target.value)}
                 >
-                  <option value="Principal / Head of School">Principal / Head of School</option>
-                  <option value="Vice Principal (Academic)">Vice Principal (Academic)</option>
-                  <option value="Campus Director">Campus Director / Executive Head</option>
-                  <option value="Academic Quality Advisor">Academic Quality Advisor</option>
-                  <option value="Vice Principal (Student Affairs)">Vice Principal (Learner Affairs)</option>
+                  {options.map((o) => <option key={o.code} value={o.code}>{o.label}</option>)}
                 </select>
                 <svg className="w-5 h-5 absolute right-3 top-3 text-gray-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -203,6 +189,7 @@ export default function ReassignStaffModal({ isOpen, onClose, staff, onReassign 
               <textarea
                 className="w-full bg-gray-50 text-gray-900 text-sm rounded-xl px-3.5 py-2.5 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500 transition-all resize-none leading-relaxed"
                 rows={3}
+                maxLength={1000}
                 value={handoverNote}
                 onChange={(e) => setHandoverNote(e.target.value)}
                 placeholder="Enter handover notes and transition details..."
@@ -221,8 +208,8 @@ export default function ReassignStaffModal({ isOpen, onClose, staff, onReassign 
                 />
               </div>
               <label className="flex flex-col cursor-pointer select-none" htmlFor="notify-check">
-                <span className="text-sm font-semibold text-gray-900 leading-tight">Send automated transfer notification & WhatsApp briefing</span>
-                <span className="text-xs text-gray-600 mt-0.5">Dispatches official digital transfer memo to appointee and receiving campus administration.</span>
+                <span className="text-sm font-semibold text-gray-900 leading-tight">Email them about the change</span>
+                <span className="text-xs text-gray-600 mt-0.5">Goes to the appointee and the School Admin of the new campus, with your note.</span>
               </label>
             </div>
 
@@ -236,14 +223,14 @@ export default function ReassignStaffModal({ isOpen, onClose, staff, onReassign 
                 Cancel
               </button>
               <button
-                onClick={handleReassign}
-                className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-all shadow-md flex items-center gap-2"
-                type="button"
+                disabled={!job || same || busy}
+                className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-all shadow-md flex items-center gap-2 disabled:opacity-50"
+                type="submit"
               >
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
-                <span>Confirm & Reassign Campus</span>
+                <span>{busy ? 'Reassigning...' : 'Confirm & Reassign'}</span>
               </button>
             </div>
           </form>

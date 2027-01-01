@@ -315,7 +315,7 @@ public class StaffController {
     }
 
     @PostMapping("/activate-account")
-    @PreAuthorize("hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER', 'TEACHER', 'STAFF', 'SUBJECT_TEACHER', 'CLASS_TEACHER')")
+    @PreAuthorize("hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL', 'HEAD_TEACHER', 'REGISTRAR', 'TEACHER', 'STAFF', 'SUBJECT_TEACHER', 'CLASS_TEACHER')")
     public ResponseEntity<StaffResponse> activateAccount(
             @org.springframework.security.core.annotation.AuthenticationPrincipal Jwt jwt) {
         log.info("Staff activation request - JWT claims: {}", jwt.getClaims());

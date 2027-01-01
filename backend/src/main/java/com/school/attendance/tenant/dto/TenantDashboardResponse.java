@@ -61,7 +61,9 @@ public record TenantDashboardResponse(
         int remainingQuota,           // studentQuota - totalCurrentStudents
 
         // Staff Statistics
-        int totalCurrentTeachers,     // Sum of all current teachers
+        int totalCurrentTeachers,     // Teachers working now, those on leave included
+        int teachersOnLeave,
+        int schoolLeaders,            // Principals and Head Teachers
 
         // Capacity Usage
         double quotaUsageRate         // (totalCurrentStudents / studentQuota) * 100

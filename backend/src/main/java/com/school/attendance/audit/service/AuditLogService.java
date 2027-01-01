@@ -42,7 +42,7 @@ public class AuditLogService {
 
         Page<AuditLog> auditLogs = auditLogRepository.searchAuditLogs(
                 tenantId,
-                searchTerm,
+                searchTerm == null ? "" : searchTerm.trim(),
                 category,
                 schoolId,
                 severity,

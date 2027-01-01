@@ -27,13 +27,14 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, UUID> {
     Page<AuditLog> findByTenantIdAndSeverityOrderByEventTimestampDesc(
             UUID tenantId, String severity, Pageable pageable);
 
+    /** {@code searchTerm} must not be null: Postgres can't tell the type of a null there. "" matches every row. */
     @Query("SELECT a FROM AuditLog a WHERE a.tenantId = :tenantId " +
            "AND (:searchTerm IS NULL OR LOWER(a.userName) LIKE LOWER(CONCAT('%', :searchTerm, '%')) " +
            "OR LOWER(a.eventTitle) LIKE LOWER(CONCAT('%', :searchTerm, '%')) " +
            "OR LOWER(a.eventDescription) LIKE LOWER(CONCAT('%', :searchTerm, '%')) " +
            "OR LOWER(a.ipAddress) LIKE LOWER(CONCAT('%', :searchTerm, '%'))) " +
            "AND (:category IS NULL OR a.category = :category) " +
-           "AND (:schoolId IS NULL OR a.schoolId = :schoolId) " +
+           "AND (CAST(:schoolId AS string) IS NULL OR a.schoolId = :schoolId) " +
            "AND (:severity IS NULL OR a.severity = :severity) " +
            "ORDER BY a.eventTimestamp DESC")
     Page<AuditLog> searchAuditLogs(

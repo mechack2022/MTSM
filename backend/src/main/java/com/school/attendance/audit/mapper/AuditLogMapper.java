@@ -36,6 +36,7 @@ public class AuditLogMapper {
 
         return AuditLogResponse.builder()
                 .id(entity.getId())
+                .schoolId(entity.getSchoolId())
                 .timestamp(formatTimestamp(entity.getEventTimestamp()))
                 .date(entity.getEventTimestamp().format(DATE_FORMATTER))
                 .userName(entity.getUserName())

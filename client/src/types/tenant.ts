@@ -97,6 +97,8 @@ export interface TenantDashboardStatistics {
   availableSeats: number
   occupancyRate: number
   totalCurrentTeachers: number
+  teachersOnLeave: number
+  schoolLeaders: number
   remainingQuota: number
   quotaUsageRate: number
 }

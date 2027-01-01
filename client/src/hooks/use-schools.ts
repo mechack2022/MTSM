@@ -75,6 +75,7 @@ export function useCreateSchool() {
 
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.schools.all })
+      queryClient.invalidateQueries({ queryKey: ['tenant', 'dashboard'] })
       toast.success(`School "${data.name}" created successfully!`)
     },
 
@@ -101,6 +102,7 @@ export function useUpdateSchool() {
 
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.schools.all })
+      queryClient.invalidateQueries({ queryKey: ['tenant', 'dashboard'] })
       queryClient.invalidateQueries({ queryKey: queryKeys.schools.detail(data.id) })
       toast.success(`School "${data.name}" updated successfully!`)
     },
@@ -122,6 +124,7 @@ export function useActivateSchool() {
 
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.schools.all })
+      queryClient.invalidateQueries({ queryKey: ['tenant', 'dashboard'] })
       queryClient.invalidateQueries({ queryKey: queryKeys.schools.detail(data.id) })
       toast.success(`School "${data.name}" activated successfully!`)
     },
@@ -143,6 +146,7 @@ export function useDeactivateSchool() {
 
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.schools.all })
+      queryClient.invalidateQueries({ queryKey: ['tenant', 'dashboard'] })
       queryClient.invalidateQueries({ queryKey: queryKeys.schools.detail(data.id) })
       toast.success(`School "${data.name}" deactivated successfully!`)
     },
